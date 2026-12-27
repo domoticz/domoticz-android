@@ -33,6 +33,9 @@
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
+        <item name="snackbarStyle">@style/Widget.Dz.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Dz.Snackbar.TextView</item>
+        <item name="snackbarButtonStyle">@style/Widget.Dz.Snackbar.Button</item>
         <item name="toolbarTextColor">@color/white</item>
         <item name="appToolbarOverlay">@style/AppThemeToolbarStyle</item>
         <item name="listviewRowBackground">@color/white</item>
@@ -75,6 +78,9 @@
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
+        <item name="snackbarStyle">@style/Widget.Dz.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Dz.Snackbar.TextView</item>
+        <item name="snackbarButtonStyle">@style/Widget.Dz.Snackbar.Button</item>
         <item name="android:actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="actionBarStyle">@style/AppThemeDarkActionBar</item>
         <item name="toolbarTextColor">@color/white</item>
@@ -155,6 +161,9 @@
         <item name="android:alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="alertDialogTheme">@style/AlertDialogTheme</item>
         <item name="bottomSheetDialogTheme">@style/AppTheme.BottomSheetDialog</item>
+        <item name="snackbarStyle">@style/Widget.Dz.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Dz.Snackbar.TextView</item>
+        <item name="snackbarButtonStyle">@style/Widget.Dz.Snackbar.Button</item>
         <item name="appBarLayoutStyle">@style/AppTheme.AppBarLayout</item>
         <item name="collapsingToolbarLayoutStyle">@style/AppTheme.CollapsingToolbar</item>
         <item name="bottomNavigationStyle">@style/AppTheme.BottomNavigationView</item>
@@ -771,5 +780,23 @@
         <item name="android:backgroundDimEnabled">false</item>
         <item name="android:windowAnimationStyle">@null</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="snackbarStyle">@style/Widget.Dz.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Dz.Snackbar.TextView</item>
+        <item name="snackbarButtonStyle">@style/Widget.Dz.Snackbar.Button</item>
     </style>
+
+    <!-- The message bar (see ui/message): rounded, floating, centred on wide windows, its action below a long text -->
+    <style name="Widget.Dz.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="shapeAppearance">@style/ShapeAppearance.Dz.Snackbar</item>
+        <item name="android:maxWidth">600dp</item>
+        <item name="android:layout_gravity">bottom|center_horizontal</item>
+        <item name="maxActionInlineWidth">96dp</item>
+    </style>
+
+    <!-- the text is never cut off, also not at the largest font size -->
+    <style name="Widget.Dz.Snackbar.TextView" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:maxLines">10</item>
+    </style>
+
+    <style name="Widget.Dz.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar" />
 </resources>

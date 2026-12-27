@@ -16,6 +16,7 @@ import nl.hnogames.domoticz.ui.device.DeviceKey
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.history.UserRights
 import nl.hnogames.domoticz.ui.device.range.RangeEditorSheet
+import nl.hnogames.domoticz.ui.message.AppMessages
 import nl.hnogames.domoticz.ui.sheet.openSheet
 
 /**
@@ -103,6 +104,7 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
     override fun onStart() {
         super.onStart()
         openSheet(dialog, halfInPortrait = true)
+        AppMessages.sheetShown(this)
         val key = key()
         val host = host()
         if (key == null || host == null) {
@@ -116,6 +118,7 @@ class DeviceDetailSheet : AppCompatDialogFragment() {
     override fun onStop() {
         // a level or setpoint still waiting for its pause goes out while the host is reachable
         content?.flush()
+        AppMessages.sheetStopped(this)
         subscription?.cancel()
         subscription = null
         super.onStop()

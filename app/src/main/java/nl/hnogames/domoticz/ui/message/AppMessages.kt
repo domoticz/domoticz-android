@@ -1,0 +1,227 @@
+package nl.hnogames.domoticz.ui.message
+
+import android.app.Activity
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.fragment.app.DialogFragment
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.snackbar.Snackbar
+import nl.hnogames.domoticz.MainActivity
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.helpers.StaticHelper
+import java.lang.ref.WeakReference
+import com.google.android.material.R as MaterialR
+
+/**
+ * Shows the messages of the app: a bar above what is open, or a toast when there is no screen. [show] may be called
+ * from any thread; everything else is for the main thread.
+ */
+object AppMessages {
+    private const val TAG = "AppMessages"
+
+    /** A screen which goes this soon takes the message along before it was read. */
+    private const val UNREAD_MS = 2_000L
+    private const val ICON_GAP_DP = 12
+
+    /** The bar of the last message; [owner] is the activity or the sheet it is on. */
+    private class Shown(
+        val bar: Snackbar, val message: AppMessage, val owner: Any, val duration: Int, val at: Long,
+        val text: String, val carried: Boolean,
+    )
+
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private var screen = WeakReference<Activity>(null)
+    private var lockable = WeakReference<MainActivity>(null)
+    private val sheets = ArrayList<WeakReference<DialogFragment>>()
+    private var shown: Shown? = null
+
+    /**
+     * [near] is a view of the screen the message is about. [callback] hears what happens to the bar; it hears nothing
+     * when no bar is shown.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun show(context: Context?, message: AppMessage, near: View? = null, callback: Snackbar.Callback? = null) {
+        val app = context?.applicationContext ?: return
+        // posted also from the main thread: a screen which is closed right after the call is then known to close
+        main.post {
+            try {
+                deliver(app, message, near, callback, MessageRules.duration(message))
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    fun resumed(activity: Activity) {
+        screen = WeakReference(activity)
+        if (activity is MainActivity) lockable = WeakReference(activity)
+    }
+
+    fun paused(activity: Activity) {
+        if (screen.get() === activity) screen.clear()
+    }
+
+    /** The screen is covered or closed: a message it could hardly show is told again as a toast. */
+    fun stopped(activity: Activity) {
+        val last = shown ?: return
+        if (last.owner !== activity || !last.bar.isShownOrQueued) return
+        if (SystemClock.elapsedRealtime() - last.at >= UNREAD_MS) return
+        shown = null
+        toast(activity.applicationContext, last.text, last.duration)
+    }
+
+    fun sheetShown(sheet: DialogFragment) {
+        sheets.removeAll { it.get() == null || it.get() === sheet }
+        sheets.add(WeakReference(sheet))
+    }
+
+    fun sheetStopped(sheet: DialogFragment) {
+        sheets.removeAll { it.get() == null || it.get() === sheet }
+        val last = shown ?: return
+        if (!sheet.isRemoving || last.owner !== sheet || !last.bar.isShownOrQueued) return
+        shown = null
+        // one with a callback stays as it is: a second bar would tell it twice
+        if (last.carried) return
+        val left = if (last.duration == MessageRules.STICKY) {
+            MessageRules.STICKY
+        } else {
+            (last.duration - (SystemClock.elapsedRealtime() - last.at)).toInt()
+        }
+        if (left != MessageRules.STICKY && left <= 0) return
+        val app = sheet.context?.applicationContext ?: return
+        last.bar.dismiss()
+        main.post {
+            try {
+                deliver(app, last.message, null, null, left)
+            } catch (e: RuntimeException) {
+                Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun deliver(app: Context, message: AppMessage, near: View?, callback: Snackbar.Callback?, duration: Int) {
+        val text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
+        if (text.isBlank()) return
+        val resumed = screen.get()
+        val activity = resumed?.takeUnless { it.isFinishing || it.isDestroyed }
+        val locked = (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
+        val sheet = activity?.let { openSheet(it) }
+        val anchored = near != null && activity != null && near.isShown && near.rootView === activity.window.decorView
+        val place = MessageRules.place(
+            locked, activity != null, sheet != null, anchored, message.hasAction,
+            activity?.hasWindowFocus() == true,
+        )
+        if (place == MessageRules.Place.NOWHERE) return
+        if (place == MessageRules.Place.TOAST || activity == null) return toast(app, text, duration)
+
+        val window = activity.window.decorView
+        val sheetRoot = if (place == MessageRules.Place.SHEET) sheet?.dialog?.window?.decorView else null
+        val offer = hasButton(window) || sheetRoot != null && hasButton(sheetRoot)
+        val owner: Any = if (sheetRoot != null) sheet!! else activity
+        val last = shown?.takeIf { it.owner === owner && it.bar.isShownOrQueued }
+        when (MessageRules.replace(message, last?.message, offer)) {
+            MessageRules.Replace.KEEP -> return
+            MessageRules.Replace.TOAST -> return toast(app, text, duration)
+            MessageRules.Replace.SHOW -> Unit
+        }
+        val host = when {
+            sheetRoot != null -> views(sheetRoot).firstOrNull { it is CoordinatorLayout }
+                ?: sheetRoot.findViewById(android.R.id.content)
+            anchored -> near
+            else -> screenHost(window)
+        } ?: return toast(app, text, duration)
+        val bar = try {
+            Snackbar.make(host, text, duration)
+        } catch (e: IllegalArgumentException) {
+            return toast(app, text, duration)
+        }
+        decorate(bar, message.kind)
+        if (message.hasAction) bar.setAction(message.actionLabel) { message.action?.run() }
+        callback?.let { bar.addCallback(it) }
+        if (sheetRoot == null) anchor(window)?.let { bar.anchorView = it }
+        bar.show()
+        shown = Shown(bar, message, owner, duration, SystemClock.elapsedRealtime(), text, callback != null)
+    }
+
+    private fun toast(app: Context, text: String, duration: Int) {
+        val length = if (duration == MessageRules.SHORT) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+        Toast.makeText(app, text, length).show()
+    }
+
+    private fun hosts(app: Context): List<String> = try {
+        val server = StaticHelper.getServerUtil(app).activeServer
+        listOfNotNull(
+            MessageText.hostOf(server?.remoteServerUrl), MessageText.hostOf(server?.localServerUrl),
+        )
+    } catch (e: Exception) {
+        Log.e(TAG, "No server: ${e.javaClass.simpleName}")
+        emptyList()
+    }
+
+    /** The newest sheet which shows on [activity]. */
+    private fun openSheet(activity: Activity): DialogFragment? = sheets.asReversed()
+        .mapNotNull { it.get() }
+        .firstOrNull { it.dialog?.isShowing == true && it.activity === activity }
+
+    private fun views(root: View): Sequence<View> = sequence {
+        val queue = ArrayDeque<View>()
+        queue.add(root)
+        while (queue.isNotEmpty()) {
+            val view = queue.removeFirst()
+            if (view.visibility != View.VISIBLE) continue
+            yield(view)
+            if (view is ViewGroup) for (i in 0 until view.childCount) queue.add(view.getChildAt(i))
+        }
+    }
+
+    /** Whether a bar with a button shows in [root], also one which was not made here. */
+    private fun hasButton(root: View): Boolean = views(root).any { it.id == MaterialR.id.snackbar_action }
+
+    private fun isFloatingButton(view: View) = view is FloatingActionButton || view is ExtendedFloatingActionButton
+
+    /** The layout which moves a floating button out of the way, else the outermost one, else the content. */
+    private fun screenHost(window: View): View? {
+        val layouts = views(window).filterIsInstance<CoordinatorLayout>().toList()
+        return layouts.firstOrNull { layout ->
+            (0 until layout.childCount).any { isFloatingButton(layout.getChildAt(it)) }
+        } ?: layouts.firstOrNull() ?: window.findViewById(android.R.id.content)
+    }
+
+    /** What the bar has to stay above: the bottom navigation, or a floating button which does not move by itself. */
+    private fun anchor(window: View): View? {
+        // under the keyboard these are hidden, and a bar above them would be too
+        if (ViewCompat.getRootWindowInsets(window)?.isVisible(WindowInsetsCompat.Type.ime()) == true) return null
+        window.findViewById<View>(R.id.BottomNavigation)?.takeIf { it.isShown && it.height > 0 }?.let { return it }
+        return views(window).firstOrNull { isFloatingButton(it) && it.parent !is CoordinatorLayout && it.height > 0 }
+    }
+
+    private fun decorate(bar: Snackbar, kind: MessageKind) {
+        val view = bar.view.findViewById<TextView>(MaterialR.id.snackbar_text) ?: return
+        val (icon, tint) = when (kind) {
+            MessageKind.SUCCESS -> R.drawable.check_24px to MaterialR.attr.colorPrimaryInverse
+            MessageKind.INFO -> R.drawable.info_24px to MaterialR.attr.colorPrimaryInverse
+            MessageKind.ERROR -> R.drawable.error_outline_24px to MaterialR.attr.colorErrorContainer
+            MessageKind.UNDO -> R.drawable.undo_24px to MaterialR.attr.colorPrimaryInverse
+        }
+        val drawable = AppCompatResources.getDrawable(view.context, icon)?.mutate() ?: return
+        drawable.setTint(MaterialColors.getColor(view, tint))
+        view.setCompoundDrawablesRelativeWithIntrinsicBounds(drawable, null, null, null)
+        view.compoundDrawablePadding = (ICON_GAP_DP * view.resources.displayMetrics.density).toInt()
+        view.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+    }
+}

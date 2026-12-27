@@ -2381,4 +2381,5 @@
         <item quantity="one">Turn off %1$d sensor? Its device stays in Domoticz.</item>
         <item quantity="other">Turn off %1$d sensors? Their devices stay in Domoticz.</item>
     </plurals>
+    <string name="message_hidden">The details of this message are hidden, as they hold a server address.</string>
 </resources>

@@ -15,6 +15,10 @@ import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.View;
 import android.widget.Toast;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
@@ -484,10 +488,7 @@ public class UsefulBits {
 
 
     public static void showSimpleToast(Context context, String message, int length) {
-        try {
-            Toast.makeText(context, message, length).show();
-        } catch (Exception ex) {
-        }
+        AppMessages.show(context, new AppMessage(message, MessageKind.INFO, length == Toast.LENGTH_LONG));
     }
 
     public static void showSnackbar(final Context context, View coordinatorLayout, final int message_resource_id, int length) {
@@ -499,56 +500,30 @@ public class UsefulBits {
     }
 
     public static void showSnackbar(Context context, View coordinatorLayout, final String message, int length) {
-        try {
-            if (context != null && coordinatorLayout != null && !UsefulBits.isEmpty(message))
-                Snackbar.make(coordinatorLayout, message, length).show();
-        } catch (Exception ex) {
-        }
+        if (context != null && coordinatorLayout != null && !UsefulBits.isEmpty(message))
+            AppMessages.show(context, barMessage(message, length, null, null), coordinatorLayout);
     }
 
 
     public static void showSnackbarWithAction(Context context, View coordinatorLayout, final String message, int length,
                                               Snackbar.Callback callback,
                                               View.OnClickListener onclickListener, String actiontext) {
-        try {
-            if (context != null &&
-                    coordinatorLayout != null &&
-                    !UsefulBits.isEmpty(message)) {
-                if (onclickListener == null || UsefulBits.isEmpty(actiontext)) {
-                    if (callback != null) {
-                        Snackbar.make(coordinatorLayout, message, length)
-                                .setCallback(callback)
-                                .show();
-                    } else {
-                        Snackbar.make(coordinatorLayout, message, length)
-                                .show();
-                    }
-                } else {
-                    if (callback != null) {
-                        Snackbar.make(coordinatorLayout, message, length)
-                                .setAction(actiontext, onclickListener)
-                                .setCallback(callback)
-                                .show();
-                    } else {
-                        Snackbar.make(coordinatorLayout, message, length)
-                                .setAction(actiontext, onclickListener)
-                                .show();
-                    }
-                }
-            }
-        } catch (Exception ex) {
-        }
+        if (context == null || coordinatorLayout == null || UsefulBits.isEmpty(message))
+            return;
+        Runnable action = onclickListener == null ? null : () -> onclickListener.onClick(coordinatorLayout);
+        AppMessages.show(context, barMessage(message, length, actiontext, action), coordinatorLayout, callback);
+    }
+
+    private static AppMessage barMessage(String message, int length, String actionText, Runnable action) {
+        return new AppMessage(message, MessageKind.INFO, length == Snackbar.LENGTH_LONG, actionText, action,
+                null, length == Snackbar.LENGTH_INDEFINITE);
     }
 
     public static void showPremiumToast(Context context, final String category) {
-        try {
-            new Handler().postDelayed(() -> {
-                String message = category + " " + context.getString(R.string.premium_feature);
-                Toast.makeText(context, message, Toast.LENGTH_LONG).show();
-            }, (300));
-        } catch (Exception ex) {
-            Log.e(TAG, "No Toast shown: " + ex.getMessage());
-        }
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            String message = category + " " + context.getString(R.string.premium_feature);
+            AppMessages.show(context, new AppMessage(message, MessageKind.INFO, true));
+        }, 300);
     }
 
     public static void openPremiumAppStore(Context context, SubscriptionsListener listener) {

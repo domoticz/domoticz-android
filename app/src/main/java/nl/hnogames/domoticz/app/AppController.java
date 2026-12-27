@@ -7,6 +7,7 @@ import nl.hnogames.domoticz.sensors.SensorEvents;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.app.Activity;
 import android.app.Application;
 import android.app.NotificationChannel;
@@ -644,6 +645,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityStopped(@NonNull Activity activity) {
+            AppMessages.INSTANCE.stopped(activity);
             numStarted--;
             if (numStarted == 0) {
                 isInBackground = true;
@@ -654,6 +656,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityResumed(@NonNull Activity activity) {
+            AppMessages.INSTANCE.resumed(activity);
             // A resumed activity means the app is in the foreground and may start the foreground service
             if (!beaconScanningStarted && mSharedPrefs != null
                     && KindMasterPrefs.isActive(AppController.this, StarterKind.BEACON)
@@ -668,7 +671,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityPaused(@NonNull Activity activity) {
-
+            AppMessages.INSTANCE.paused(activity);
         }
 
         @Override

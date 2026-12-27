@@ -5,6 +5,7 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import nl.hnogames.domoticz.ui.message.AppMessages
 
 /**
  * Every bottom sheet of the app. It opens fully: as high as its content, scrolling when that is more than the window.
@@ -17,6 +18,12 @@ abstract class AppBottomSheet : BottomSheetDialogFragment() {
     override fun onStart() {
         super.onStart()
         openSheet(dialog, halfInPortrait)
+        AppMessages.sheetShown(this)
+    }
+
+    override fun onStop() {
+        AppMessages.sheetStopped(this)
+        super.onStop()
     }
 }
 

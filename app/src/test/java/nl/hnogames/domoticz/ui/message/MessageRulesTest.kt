@@ -1,0 +1,71 @@
+package nl.hnogames.domoticz.ui.message
+
+import nl.hnogames.domoticz.ui.message.MessageRules.Place
+import nl.hnogames.domoticz.ui.message.MessageRules.Replace
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MessageRulesTest {
+    private fun message(
+        text: String = "a", kind: MessageKind = MessageKind.INFO, action: Boolean = false, sticky: Boolean = false,
+        long: Boolean = false, key: String? = null,
+    ) = AppMessage(
+        text, kind, long, if (action) "Undo" else null, if (action) Runnable {} else null, key, sticky,
+    )
+
+    private fun place(
+        locked: Boolean = false, resumed: Boolean = true, sheet: Boolean = false, anchored: Boolean = false,
+        hasAction: Boolean = false, focused: Boolean = true,
+    ) = MessageRules.place(locked, resumed, sheet, anchored, hasAction, focused)
+
+    @Test
+    fun nothingShowsOverTheAppLock() {
+        assertEquals(Place.NOWHERE, place(locked = true))
+        assertEquals(Place.NOWHERE, place(locked = true, resumed = false))
+        assertEquals(Place.NOWHERE, place(locked = true, sheet = true, hasAction = true))
+    }
+
+    @Test
+    fun theBarGoesToWhatIsOnTop() {
+        assertEquals(Place.SCREEN, place())
+        assertEquals(Place.TOAST, place(resumed = false, hasAction = true))
+        assertEquals(Place.SHEET, place(sheet = true, focused = false))
+        // a dialog may cover the screen
+        assertEquals(Place.TOAST, place(focused = false))
+        assertEquals(Place.SCREEN, place(focused = false, anchored = true))
+        assertEquals(Place.SCREEN, place(focused = false, hasAction = true))
+    }
+
+    @Test
+    fun howLongItStays() {
+        assertEquals(MessageRules.SHORT, MessageRules.duration(message()))
+        assertEquals(MessageRules.LONG, MessageRules.duration(message(long = true)))
+        assertEquals(MessageRules.WITH_ACTION, MessageRules.duration(message(action = true)))
+        assertEquals(MessageRules.STICKY, MessageRules.duration(message(action = true, sticky = true)))
+    }
+
+    @Test
+    fun theSameMessageIsNotToldAgain() {
+        assertEquals(Replace.KEEP, MessageRules.replace(message(), message(), false))
+        assertEquals(Replace.SHOW, MessageRules.replace(message("b"), message(), false))
+        assertEquals(Replace.SHOW, MessageRules.replace(message(key = "k"), message(), false))
+        // a new action is not the old one
+        assertEquals(Replace.SHOW, MessageRules.replace(message(action = true), message(action = true), true))
+    }
+
+    @Test
+    fun newsDoesNotTakeThePlaceOfAnOffer() {
+        val held = listOf(
+            message(action = true), message(sticky = true), message(kind = MessageKind.UNDO),
+        )
+        held.forEach {
+            assertEquals(Replace.TOAST, MessageRules.replace(message("b"), it, false))
+            assertEquals(Replace.TOAST, MessageRules.replace(message("b", MessageKind.SUCCESS), it, false))
+            assertEquals(Replace.SHOW, MessageRules.replace(message("b", MessageKind.ERROR), it, false))
+            assertEquals(Replace.SHOW, MessageRules.replace(message("b", action = true), it, false))
+        }
+        // a bar with a button which was not made here
+        assertEquals(Replace.TOAST, MessageRules.replace(message(), null, true))
+        assertEquals(Replace.SHOW, MessageRules.replace(message(), null, false))
+    }
+}

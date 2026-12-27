@@ -1,0 +1,51 @@
+package nl.hnogames.domoticz.ui.message
+
+/** Where a message goes, what it replaces and how long it stays. */
+object MessageRules {
+    const val SHORT = 4_000
+    const val LONG = 7_000
+    const val WITH_ACTION = 10_000
+
+    /** Snackbar.LENGTH_INDEFINITE. */
+    const val STICKY = -2
+
+    enum class Place { NOWHERE, TOAST, SHEET, SCREEN }
+
+    enum class Replace { SHOW, KEEP, TOAST }
+
+    fun duration(message: AppMessage): Int = when {
+        message.sticky -> STICKY
+        message.hasAction -> WITH_ACTION
+        message.long -> LONG
+        else -> SHORT
+    }
+
+    /**
+     * [locked]: the app lock is pending, and nothing may show over it. [resumed]: there is a screen to show on.
+     * [sheet]: one of the app's sheets is open on it. [anchored]: the caller named a view of the screen. [focused]:
+     * the screen's own window has the focus; without it a dialog may cover a bar on the screen.
+     */
+    fun place(
+        locked: Boolean, resumed: Boolean, sheet: Boolean, anchored: Boolean, hasAction: Boolean, focused: Boolean,
+    ): Place = when {
+        locked -> Place.NOWHERE
+        !resumed -> Place.TOAST
+        sheet -> Place.SHEET
+        !focused && !anchored && !hasAction -> Place.TOAST
+        else -> Place.SCREEN
+    }
+
+    /**
+     * [current] is the message of this kind of bar which still shows. [offer] says that some bar on the screen has a
+     * button, such as Undo: news without one does not take its place, and is told beside it.
+     */
+    fun replace(next: AppMessage, current: AppMessage?, offer: Boolean): Replace {
+        if (current != null && !next.hasAction && !current.hasAction &&
+            current.key == next.key && current.text == next.text
+        ) return Replace.KEEP
+        val held = offer || current != null &&
+            (current.sticky || current.hasAction || current.kind == MessageKind.UNDO)
+        val news = next.kind == MessageKind.SUCCESS || next.kind == MessageKind.INFO
+        return if (held && news && !next.hasAction) Replace.TOAST else Replace.SHOW
+    }
+}
