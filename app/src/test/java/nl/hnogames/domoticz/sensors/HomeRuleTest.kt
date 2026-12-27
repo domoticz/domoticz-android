@@ -115,4 +115,22 @@ class HomeRuleTest {
         run()
         assertEquals(4, asked)
     }
+
+    @Test
+    fun noLocationInDomoticzIsAskedAgainAfterAnHour() {
+        val answers = HomeAnswers()
+        var now = 0L
+        var set: Position? = null
+        fun run() = RunHome("a", ask = { set }, cached = { null }, elapsed = { now }, answers = answers).home()
+        assertEquals(null, run()!!.home)
+        set = Position(10.0, 20.0)
+        now += HomeAnswers.KEEP_NONE_MS - 1
+        assertEquals(null, run()!!.home)
+        now += 1
+        assertEquals(10.0, run()!!.home!!.latitude, 0.0)
+        // a found one still holds for a day
+        set = null
+        now += HomeAnswers.KEEP_MS - 1
+        assertEquals(10.0, run()!!.home!!.latitude, 0.0)
+    }
 }

@@ -16,14 +16,19 @@ interface PlaceSource {
     fun places(): List<NamedPlace>? = null
 }
 
-/** The answers of this process, so that each server is asked at most once a day. */
+/**
+ * The answers of this process, so that each server is asked at most once a day; once an hour while it has no location
+ * set, so that setting one there soon counts.
+ */
 class HomeAnswers : HomeSource {
     private val kept = HashMap<String, Pair<HomeAnswer, Long>>()
     private var last: HomeAnswer? = null
 
     @Synchronized
     fun fresh(server: String, now: Long): HomeAnswer? =
-        kept[server]?.takeIf { now - it.second in 0 until KEEP_MS }?.first
+        kept[server]?.takeIf { (answer, at) ->
+            now - at in 0 until if (answer.home == null) KEEP_NONE_MS else KEEP_MS
+        }?.first
 
     @Synchronized
     fun keep(server: String, answer: HomeAnswer, now: Long) {
@@ -43,6 +48,7 @@ class HomeAnswers : HomeSource {
 
     companion object {
         const val KEEP_MS = 24 * 60 * 60 * 1000L
+        const val KEEP_NONE_MS = 60 * 60 * 1000L
     }
 }
 
@@ -50,7 +56,7 @@ class HomeAnswers : HomeSource {
 val LastRunHome = HomeAnswers()
 
 /**
- * Home for one run: an answer of the last day, else asked now. When that fails, what the app knew of the server
+ * Home for one run: an answer which still holds, else asked now. When that fails, what the app knew of the server
  * before is used, and the next run asks again.
  */
 class RunHome(
