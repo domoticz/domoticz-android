@@ -76,19 +76,6 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
 
-    private fun phoneFacts(context: Context, needs: SensorNeeds): PhoneFacts {
-        fun granted(permission: String) =
-            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
-        val location = context.getSystemService(LocationManager::class.java)
-        return PhoneFacts(
-            permission = needs.feature?.let { PermissionGate.isUsable(context, it) } ?: true,
-            precise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
-            background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-                granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
-            locationOn = location != null && LocationManagerCompat.isLocationEnabled(location),
-        )
-    }
-
     private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {
         if (PermissionGate.isUsable(context, Feature.LOCAL_NETWORK)) return false
         // resolves host names, which the check after it then knows
@@ -100,6 +87,20 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
     companion object {
         private const val TAG = "SensorWorker"
         private val GATE = RunGate()
+
+        /** What the phone allows now, for a sensor with these needs. */
+        fun phoneFacts(context: Context, needs: SensorNeeds): PhoneFacts {
+            fun granted(permission: String) =
+                ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+            val location = context.getSystemService(LocationManager::class.java)
+            return PhoneFacts(
+                permission = needs.feature?.let { PermissionGate.isUsable(context, it) } ?: true,
+                precise = granted(Manifest.permission.ACCESS_FINE_LOCATION),
+                background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+                    granted(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                locationOn = location != null && LocationManagerCompat.isLocationEnabled(location),
+            )
+        }
 
         /** For "Only on Wi-Fi": a cable counts too. */
         fun onWifi(context: Context): Boolean {

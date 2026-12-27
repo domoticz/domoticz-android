@@ -216,6 +216,17 @@ class SensorStore(
         if (!currentSeen()) write { it.put(CURRENT_SEEN, true) }
     }
 
+    /**
+     * Forgets what was last sent for [sensor], on every server: for a location which the phone should not keep once
+     * its sensor is off.
+     */
+    fun forgetSent(sensor: PhoneSensor): Boolean = write { document ->
+        val records = document.optJSONArray(SERVERS) ?: return@write
+        for (i in 0 until records.length()) {
+            records.getJSONObject(i).optJSONObject(DEVICES)?.optJSONObject(sensor.id)?.remove(SENT)
+        }
+    }
+
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
 
     fun setResult(result: SensorResult, at: Long): Boolean = write {

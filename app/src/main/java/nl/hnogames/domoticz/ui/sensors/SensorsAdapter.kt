@@ -185,6 +185,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.REFUSED -> context.getString(R.string.sensors_banner_refused)
             SensorsBanner.FAILED -> context.getString(R.string.sensors_banner_failed, row.server)
             SensorsBanner.REDIRECTED -> context.getString(R.string.sensors_banner_redirected, row.server)
+            SensorsBanner.CONFIRM_LOCATION -> context.getString(R.string.sensors_banner_confirm, row.server)
             SensorsBanner.OVERDUE -> context.getString(R.string.sensors_banner_overdue)
             SensorsBanner.HELD -> null
             SensorsBanner.PAUSED -> context.getString(R.string.sensors_banner_paused)
@@ -203,6 +204,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.SERVER_GONE -> R.string.sensors_choose_server
             SensorsBanner.LOCAL_NETWORK -> R.string.sensors_allow
             SensorsBanner.OVERDUE -> R.string.sensors_battery_settings
+            SensorsBanner.CONFIRM_LOCATION -> R.string.sensors_review
             SensorsBanner.PAUSED -> R.string.upgrade
             else -> R.string.sensors_try_again
         }
@@ -270,6 +272,12 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.UNREADABLE -> context.getString(R.string.sensors_no_reading)
             SensorStatus.UNSEEN -> context.getString(R.string.sensors_unseen)
             SensorStatus.WAITING_WIFI -> context.getString(R.string.sensors_waiting_wifi)
+            SensorStatus.CONFIRM -> context.getString(R.string.sensors_status_confirm)
+            SensorStatus.NEEDS_PERMISSION -> context.getString(R.string.sensors_status_permission)
+            SensorStatus.NEEDS_PRECISE -> context.getString(R.string.sensors_status_precise)
+            SensorStatus.NEEDS_BACKGROUND -> context.getString(R.string.sensors_status_background)
+            SensorStatus.LOCATION_OFF -> context.getString(R.string.sensors_status_location_off)
+            SensorStatus.NOT_SECURE -> context.getString(R.string.sensors_status_not_secure)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

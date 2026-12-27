@@ -2237,6 +2237,23 @@
     <string name="sensors_banner_refused">Domoticz did not add the device. Check that it accepts new hardware.</string>
     <string name="sensors_banner_failed">Sending to %1$s failed. Check the server settings.</string>
     <string name="sensors_banner_redirected">Location is not sent: %1$s redirects to another address. Enter that address in the server settings.</string>
+    <string name="sensors_banner_confirm">Location is not sent until you confirm it for %1$s.</string>
+    <string name="sensors_review">Review</string>
+    <string name="sensors_warning_title">Send your location?</string>
+    <string name="sensors_warning_text">Domoticz collects location data to send your address, coordinates, distance to home and the names of your places to %1$s, even when the app is closed or not in use. It is kept in the history of that server, and other users of it may see it. To find the address, your position may also be sent to Google. You can turn this off at any time.</string>
+    <string name="sensors_warning_agree">Agree</string>
+    <string name="sensors_status_confirm">Confirm first</string>
+    <string name="sensors_status_permission">Needs permission</string>
+    <string name="sensors_status_precise">Needs precise location</string>
+    <string name="sensors_status_background">Needs location access all the time</string>
+    <string name="sensors_status_location_off">Location is off</string>
+    <string name="sensors_status_not_secure">Not sent: the connection is not encrypted.</string>
+    <string name="sensors_detail_not_secure">Not sent: the connection to this server is not encrypted. Use https or your home network.</string>
+    <string name="sensors_location_history">Turning this off does not erase what Domoticz already has. \"Remove from Domoticz\" does.</string>
+    <plurals name="sensors_need_permission">
+        <item quantity="one">%d needs a permission: turn it on one by one.</item>
+        <item quantity="other">%d need a permission: turn them on one by one.</item>
+    </plurals>
     <string name="sensors_banner_held">Sending is paused until %1$s.</string>
     <string name="sensors_banner_paused">Your premium has ended. Premium sensors are paused, your choices are kept.</string>
     <string name="sensors_continue">Continue with these</string>

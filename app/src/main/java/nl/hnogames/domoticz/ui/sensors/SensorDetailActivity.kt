@@ -10,10 +10,17 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
+import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.sensors.AddressVerdict
+import nl.hnogames.domoticz.sensors.GateFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorBlock
+import nl.hnogames.domoticz.sensors.SensorGate
+import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.SensorStore
@@ -28,6 +35,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
     private lateinit var sensor: PhoneSensor
     private lateinit var readings: SensorsViewModel
     private lateinit var removal: RemovalFlow
+    private lateinit var access: SensorAccess
 
     // kept here: the preferences only hold it weakly
     private val stored = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> refresh() }
@@ -51,7 +59,8 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         setTitle(ui.name)
         text(R.id.sensor_name, getString(ui.name))
         text(R.id.sensor_premium, if (sensor.premium) getString(R.string.sensors_premium) else null)
-        text(R.id.sensor_note, ui.note?.let(::getString))
+        val history = if (sensor.location) getString(R.string.sensors_location_history) else null
+        text(R.id.sensor_note, listOfNotNull(ui.note?.let(::getString), history).joinToString("\n").ifEmpty { null })
         // only numbers have an amount they change by
         findViewById<View>(R.id.change_card).visibility = if (sensor.threshold != null) View.VISIBLE else View.GONE
         findViewById<View>(R.id.wifi_card).visibility = if (sensor.mayWaitForWifi) View.VISIBLE else View.GONE
@@ -61,6 +70,13 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         removal = RemovalFlow(this) { refresh() }
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> removal.confirmed(action) }
         removal.listen()
+        val manager = PermissionManager.forActivity(this) { _, granted -> access.permission(granted) }
+        access = SensorAccess(this, store, manager, savedInstanceState) {
+            if (store.state()?.on == true) SensorScheduler.runNow(this)
+            refresh()
+        }
+        access.listen()
+        findViewById<View>(R.id.blocked_action).setOnClickListener { unblock(manager) }
         findViewById<View>(R.id.remove).setOnClickListener { removal.start(sensor) }
         findViewById<RadioGroup>(R.id.change_group).setOnCheckedChangeListener { _, checked ->
             val factor = factors[checked] ?: return@setOnCheckedChangeListener
@@ -74,6 +90,12 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             // what was held back goes now
             if (!on && store.state()?.on == true) SensorScheduler.runNow(this)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // not there when the page closed itself right away
+        if (::access.isInitialized) access.save(outState)
     }
 
     override fun onResume() {
@@ -130,7 +152,67 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             findViewById<RadioGroup>(R.id.change_group).check(it.key)
         }
         findViewById<MaterialSwitch>(R.id.wifi_only).isChecked = options.wifiOnly
+        showBlock()
         readings.want(listOf(sensor))
+    }
+
+    /** What keeps this sensor from being sent; only for one which is on. */
+    private fun block(): SensorBlock? {
+        val state = store.state() ?: return null
+        val needs = sensor.needs
+        if (!state.chosen(sensor) || (!needs.location && needs.feature == null)) return null
+        val servers = ServerUtil(this).serverList.orEmpty()
+        val server = SensorsModel.serverToUse(state.server, servers)
+        val consented = server?.let { SensorGate.consented(state.consent, it, servers) } == true
+        val target = SensorsModel.target(state.server, servers)
+        val address = if (needs.location) target?.let(readings::address) else null
+        return SensorGate.block(
+            needs, GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE),
+        )
+    }
+
+    private fun showBlock() {
+        val block = block()
+        val status = block?.let(SensorsModel::statusOf)
+        findViewById<View>(R.id.blocked_card).visibility = if (status == null) View.GONE else View.VISIBLE
+        if (status == null) return
+        text(
+            R.id.blocked_text,
+            getString(
+                when (block) {
+                    SensorBlock.CONSENT -> R.string.sensors_status_confirm
+                    SensorBlock.PERMISSION -> R.string.sensors_status_permission
+                    SensorBlock.PRECISE -> R.string.sensors_status_precise
+                    SensorBlock.BACKGROUND -> R.string.sensors_status_background
+                    SensorBlock.LOCATION_OFF -> R.string.sensors_status_location_off
+                    else -> R.string.sensors_detail_not_secure
+                },
+            ),
+        )
+        val action = when (block) {
+            SensorBlock.CONSENT -> R.string.sensors_review
+            SensorBlock.PERMISSION, SensorBlock.PRECISE, SensorBlock.BACKGROUND -> R.string.perm_fix
+            SensorBlock.LOCATION_OFF -> R.string.perm_sys_open_settings
+            else -> null
+        }
+        findViewById<MaterialButton>(R.id.blocked_action).apply {
+            visibility = if (action == null) View.GONE else View.VISIBLE
+            action?.let(::setText)
+        }
+    }
+
+    private fun unblock(manager: PermissionManager) {
+        when (block()) {
+            SensorBlock.CONSENT -> {
+                val servers = ServerUtil(this).serverList.orEmpty()
+                val server = SensorsModel.serverToUse(store.state()?.server, servers) ?: return
+                if (access.ask(null, sensor.needs, server, servers)) refresh()
+            }
+            SensorBlock.PERMISSION, SensorBlock.PRECISE, SensorBlock.BACKGROUND ->
+                sensor.needs.feature?.let { manager.request(it) }
+            SensorBlock.LOCATION_OFF -> access.locationSettings()
+            else -> Unit
+        }
     }
 
     private fun text(id: Int, value: String?) = findViewById<TextView>(id).run {

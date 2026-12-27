@@ -28,7 +28,12 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.sensors.AddressVerdict
+import nl.hnogames.domoticz.sensors.GateFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorBlock
+import nl.hnogames.domoticz.sensors.SensorGate
+import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticz.sensors.SensorActions
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPolicy
@@ -57,6 +62,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var store: SensorStore
     private lateinit var removal: RemovalFlow
     private lateinit var manager: PermissionManager
+    private lateinit var access: SensorAccess
     private lateinit var adapter: SensorsAdapter
     private lateinit var readings: SensorsViewModel
     private var noMatch = false
@@ -94,10 +100,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         store = SensorStore.of(this)
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
         readings.read.observe(this) { refresh() }
-        manager = PermissionManager.forActivity(this) { _, _ ->
+        manager = PermissionManager.forActivity(this) { feature, granted ->
+            if (feature != Feature.LOCAL_NETWORK) access.permission(granted)
             if (store.state()?.on == true) SensorScheduler.runNow(this)
             refresh()
         }
+        access = SensorAccess(this, store, manager, savedInstanceState, ::allowed)
+        access.listen()
         adapter = SensorsAdapter(this)
         findViewById<RecyclerView>(R.id.sensor_list).apply {
             layoutManager = LinearLayoutManager(this@SensorsActivity)
@@ -140,6 +149,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         outState.putString(STATE_PENDING_NAME, pendingName)
         outState.putStringArray(STATE_GROUPS, openGroups.toTypedArray())
         outState.putString(STATE_QUERY, query)
+        access.save(outState)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -235,6 +245,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val servers = servers()
         val target = target(state, servers)
         val moment = SensorStore.moment(this)
+        val consented = consented(state, servers)
         val rows =
             SensorsModel.rows(
                 state = state,
@@ -254,6 +265,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 up = moment.up,
                 boot = moment.boot,
                 onWifi = SensorWorker.onWifi(this),
+                blocked = { block(it, target, consented) },
+                consented = consented,
             )
         adapter.submit(rows)
         // once, when a search turns up empty
@@ -261,6 +274,31 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         if (none && !noMatch) announce(getString(R.string.sensors_no_match))
         noMatch = none
         readings.want(adapter.sensors())
+    }
+
+    /** The server which the warning is about: the chosen one, else the only one there is. */
+    private fun warned(state: SensorState?, servers: List<ServerInfo>): ServerInfo? =
+        SensorsModel.serverToUse(state?.server, servers)
+
+    private fun consented(state: SensorState?, servers: List<ServerInfo>): Boolean =
+        warned(state, servers)?.let { SensorGate.consented(state?.consent, it, servers) } == true
+
+    private fun block(sensor: PhoneSensor, target: ServerInfo?, consented: Boolean): SensorBlock? {
+        val needs = sensor.needs
+        if (!needs.location && needs.feature == null) return null
+        // nothing is looked up for a sensor which needs no safe address
+        val address = if (needs.location) target?.let(readings::address) else null
+        return SensorGate.block(
+            needs, GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE),
+        )
+    }
+
+    /** All is allowed: the sensor which waited for that goes on. */
+    private fun allowed(sensor: PhoneSensor?) {
+        val state = store.state() ?: return
+        if (sensor != null && !state.chosen(sensor)) turn(sensor, true)
+        if (state.on) SensorScheduler.runNow(this)
+        refresh()
     }
 
     private fun supported(sensor: PhoneSensor): Boolean = Build.VERSION.SDK_INT >= sensor.minApi &&
@@ -442,8 +480,34 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 .show()
             return
         }
+        if (on && !mayAsk(sensor, state)) return
+        turn(sensor, on)
+    }
+
+    /** False while the warning or a permission is being asked for [sensor], which then stays off. */
+    private fun mayAsk(sensor: PhoneSensor, state: SensorState): Boolean {
+        val needs = sensor.needs
+        if (!needs.location && needs.feature == null) return true
+        val servers = servers()
+        val server = warned(state, servers)
+        if (server == null) {
+            if (configured().isEmpty()) {
+                Snackbar.make(findViewById<View>(R.id.coordinatorLayout), R.string.sensors_banner_no_server, Snackbar.LENGTH_LONG)
+                    .setAction(R.string.sensors_add_server) { addServer() }
+                    .show()
+            } else {
+                chooseServer(SERVER_CHANGE)
+            }
+            return false
+        }
+        return access.ask(sensor, needs, server, servers)
+    }
+
+    private fun turn(sensor: PhoneSensor, on: Boolean) {
+        val state = store.state() ?: return
         store.setChoice(sensor, on)
         if (on) change { SensorActions.turnedOn(it, sensor) }
+        else if (sensor.location) store.forgetSent(sensor)
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
         val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)
@@ -457,19 +521,39 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     override fun turnGroup(group: SensorCategory?, on: Boolean) {
         val state = store.state() ?: return
-        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
-        if (sensors.isEmpty() || !mayTurn(sensors, on)) return
+        val (sensors, asking) = groupSensors(group, on, state)
+        if (sensors.isEmpty()) {
+            if (asking > 0) {
+                Snackbar.make(findViewById<View>(R.id.coordinatorLayout), needPermission(asking), Snackbar.LENGTH_LONG)
+                    .show()
+            }
+            return
+        }
+        if (!mayTurn(sensors, on)) return
         val server = target(state, servers())?.serverName
         val count = sensors.size
-        val message = when {
+        val question = when {
             !on -> resources.getQuantityString(R.plurals.sensors_turn_off_question, count, count)
             server == null -> resources.getQuantityString(R.plurals.sensors_turn_on_question, count, count)
             else -> resources.getQuantityString(R.plurals.sensors_turn_on_question_server, count, count, server)
         }
+        val message = if (asking > 0) question + "\n\n" + needPermission(asking) else question
         val title = getString(if (on) R.string.sensors_turn_on_all else R.string.sensors_turn_off_all)
         RoutineConfirmDialog.show(
             supportFragmentManager, if (on) GROUP_ON else GROUP_OFF, group?.name.orEmpty(), title, message, title,
         )
+    }
+
+    private fun needPermission(count: Int) =
+        resources.getQuantityString(R.plurals.sensors_need_permission, count, count)
+
+    /** Which sensors turning a group changes, and how many are left out as something is to be asked first. */
+    private fun groupSensors(group: SensorCategory?, on: Boolean, state: SensorState): Pair<List<PhoneSensor>, Int> {
+        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
+        if (!on) return sensors to 0
+        val consented = consented(state, servers())
+        val (ready, asking) = SensorsModel.withoutQuestions(sensors, consented) { PermissionGate.isUsable(this, it) }
+        return ready to asking.size
     }
 
     /** Nothing of a group is turned on while it holds a sensor which needs premium. */
@@ -481,10 +565,11 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     private fun setGroup(group: SensorCategory?, on: Boolean) {
         val state = store.state() ?: return
-        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
+        val sensors = groupSensors(group, on, state).first
         if (sensors.isEmpty() || !mayTurn(sensors, on)) return
         store.setChoices(sensors, on)
         if (on) change { record -> sensors.fold(record, SensorActions::turnedOn) }
+        else sensors.filter { it.location }.forEach { store.forgetSent(it) }
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
         val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)
@@ -511,6 +596,12 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             SensorsBanner.PAUSED -> return upgrade()
             SensorsBanner.SERVER_GONE -> return chooseServer(SERVER_CHANGE)
             SensorsBanner.LOCAL_NETWORK -> return manager.request(Feature.LOCAL_NETWORK)
+            SensorsBanner.CONFIRM_LOCATION -> {
+                val servers = servers()
+                val server = warned(store.state(), servers) ?: return
+                if (access.ask(null, SensorAccess.LOCATION, server, servers)) allowed(null)
+                return
+            }
             SensorsBanner.EXISTING_PHONE -> {
                 val servers = servers()
                 val target = target(store.state(), servers) ?: return

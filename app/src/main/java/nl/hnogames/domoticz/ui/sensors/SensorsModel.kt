@@ -1,9 +1,13 @@
 package nl.hnogames.domoticz.ui.sensors
 
 import androidx.work.WorkInfo
+import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.sensors.ChosenServer
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorBlock
+import nl.hnogames.domoticz.sensors.SensorNeeds
+import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticz.sensors.SensorBackoff
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorIdentity
@@ -23,6 +27,8 @@ import java.util.Locale
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
     NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED, REDIRECTED,
+    /** The location warning was not agreed to for this server. */
+    CONFIRM_LOCATION,
     OVERDUE,
     /** Sending waits after a refusal, and nothing above says why. */
     HELD,
@@ -34,7 +40,8 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
-enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI }
+enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI,
+    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
@@ -175,6 +182,11 @@ object SensorsModel {
         up: Long = 0,
         boot: Int = 0,
         onWifi: Boolean = true,
+        /** What keeps a chosen sensor from being sent, see [SensorGate]. */
+        blocked: (PhoneSensor) -> SensorBlock? = { null },
+        /** Whether the location warning was agreed to for the chosen server. */
+        consented: Boolean = true,
+        needs: (PhoneSensor) -> SensorNeeds = { it.needs },
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -203,7 +215,10 @@ object SensorsModel {
         val shown = if (serverCount == 0) {
             SensorsBanner.NO_SERVER
         } else {
-            banner(state, known, serverGone, paused, late, until > 0)
+            val unconfirmed = !consented && PhoneSensor.values().any {
+                needs(it).location && supported(it) && SensorPolicy.sends(it, state.chosen(it), paused)
+            }
+            banner(state, known, serverGone, paused, late, until > 0, unconfirmed)
         }
         shown?.let {
             rows += SensorsRow.Banner(
@@ -229,8 +244,10 @@ object SensorsModel {
             val seen = read(sensor)
             val chosen = state.chosen(sensor)
             val device = known.devices[sensor]
+            val block = if (chosen) blocked(sensor)?.let(::statusOf) else null
             val sensorStatus = when {
                 chosen && !SensorPolicy.sends(sensor, chosen, paused) -> SensorStatus.PAUSED
+                block != null -> block
                 state.on && chosen && device?.problem == DeviceProblem.MISSING -> SensorStatus.MISSING
                 state.on && chosen && device?.problem == DeviceProblem.DIFFERENT -> SensorStatus.DIFFERENT
                 state.on && chosen && device?.problem == DeviceProblem.FORBIDDEN -> SensorStatus.FORBIDDEN
@@ -284,6 +301,24 @@ object SensorsModel {
         supported(it) && (group == null || it.group == group) && chosen(it) != on
     }
 
+    /** How a row tells a block; null for one which is nothing to tell, as the next run tries again. */
+    fun statusOf(block: SensorBlock): SensorStatus? = when (block) {
+        SensorBlock.CONSENT -> SensorStatus.CONFIRM
+        SensorBlock.PERMISSION -> SensorStatus.NEEDS_PERMISSION
+        SensorBlock.PRECISE -> SensorStatus.NEEDS_PRECISE
+        SensorBlock.BACKGROUND -> SensorStatus.NEEDS_BACKGROUND
+        SensorBlock.LOCATION_OFF -> SensorStatus.LOCATION_OFF
+        SensorBlock.NOT_SECURE -> SensorStatus.NOT_SECURE
+        SensorBlock.ADDRESS_UNKNOWN -> null
+    }
+
+    /** Those of [sensors] which can go on as they are, and those for which something is to be asked first. */
+    fun withoutQuestions(
+        sensors: List<PhoneSensor>, consented: Boolean, needs: (PhoneSensor) -> SensorNeeds = { it.needs },
+        usable: (Feature) -> Boolean,
+    ): Pair<List<PhoneSensor>, List<PhoneSensor>> =
+        sensors.partition { askStep(needs(it), consented, usable) == AskStep.NONE }
+
     /** A group is changed as a whole or not at all. */
     fun mayChangeAll(sensors: List<PhoneSensor>, premium: Boolean, on: Boolean): Boolean =
         sensors.all { SensorPolicy.mayChange(it, premium, on) }
@@ -306,6 +341,7 @@ object SensorsModel {
 
     private fun banner(
         state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean, held: Boolean,
+        unconfirmed: Boolean,
     ): SensorsBanner? {
         val last = state.lastResult
         val active = if (!state.on) {
@@ -327,6 +363,7 @@ object SensorsModel {
                     SensorsBanner.REFUSED -> last == SensorResult.REFUSED
                     SensorsBanner.FAILED -> last == SensorResult.FAILED
                     SensorsBanner.REDIRECTED -> last == SensorResult.REDIRECTED
+                    SensorsBanner.CONFIRM_LOCATION -> unconfirmed
                     SensorsBanner.OVERDUE -> late
                     SensorsBanner.HELD -> held
                     SensorsBanner.PAUSED -> false

@@ -7,9 +7,13 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
+import nl.hnogames.domoticz.sensors.AddressVerdict
+import nl.hnogames.domoticz.sensors.DomoticzVirtualDevices
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SafeAddress
 import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import java.util.concurrent.Executors
 
 /** Reads the sensors of the page away from the main thread and keeps the answers over a rotation. */
@@ -27,7 +31,34 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
 
     fun seen(sensor: PhoneSensor): Seen? = cache.get(sensor)
 
-    fun expire() = cache.expire()
+    fun expire() {
+        cache.expire()
+        lookedUp = null
+    }
+
+    private var lookedUp: String? = null
+    private var verdict: Pair<String, AddressVerdict>? = null
+
+    /**
+     * Whether private values may go to [server]; null until that was looked up. It is looked up once per [expire], and
+     * [read] tells when the answer is there.
+     */
+    fun address(server: ServerInfo): AddressVerdict? {
+        val key = server.serverUniqueId + "\n" + server.serverName
+        if (lookedUp != key) {
+            lookedUp = key
+            executor.execute {
+                val found = runCatching {
+                    SafeAddress.check(DomoticzVirtualDevices(getApplication(), server).origin())
+                }.getOrDefault(AddressVerdict.UNKNOWN)
+                main.post {
+                    verdict = key to found
+                    changes.value = Unit
+                }
+            }
+        }
+        return verdict?.takeIf { it.first == key }?.second
+    }
 
     /** Asks the phone for those without a fresh answer; wishes which come close together are read at once. */
     fun want(sensors: List<PhoneSensor>) {

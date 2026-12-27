@@ -6,6 +6,9 @@ import nl.hnogames.domoticz.sensors.FoundPhone
 import nl.hnogames.domoticz.sensors.Moment
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.Sent
+import nl.hnogames.domoticz.sensors.SensorBlock
+import nl.hnogames.domoticz.sensors.SensorNeeds
+import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPrefs
 import nl.hnogames.domoticz.sensors.SensorOptions
@@ -46,10 +49,19 @@ class SensorsModelTest {
         now: Long = 0,
         onWifi: Boolean = true,
         read: (PhoneSensor) -> Seen? = { Seen(if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1")) },
+        blocked: (PhoneSensor) -> SensorBlock? = { null },
+        consented: Boolean = true,
+        needs: (PhoneSensor) -> SensorNeeds = { it.needs },
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
         { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now, onWifi = onWifi,
+        blocked = blocked, consented = consented, needs = needs,
     )
+
+    /** The battery level stands for a location sensor. */
+    private val locationNeeds: (PhoneSensor) -> SensorNeeds = {
+        if (it == PhoneSensor.BATTERY_LEVEL) SensorAccess.LOCATION else SensorNeeds()
+    }
 
     private fun List<SensorsRow>.sensors() = filterIsInstance<SensorsRow.Sensor>().map { it.sensor }
     private fun List<SensorsRow>.headers() = filterIsInstance<SensorsRow.Header>()
@@ -65,6 +77,75 @@ class SensorsModelTest {
     private fun device(sent: Long = 0, problem: DeviceProblem? = null) = StoredDevice(
         "name", DeviceRef(1, 2, "t", "s"), if (sent > 0) Sent(0, "1", sent) else null, problem,
     )
+
+    @Test
+    fun aBlockedSensorSaysWhatItWaitsFor() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.BATTERY_LEVEL, true)
+        val expected = mapOf(
+            SensorBlock.CONSENT to SensorStatus.CONFIRM,
+            SensorBlock.PERMISSION to SensorStatus.NEEDS_PERMISSION,
+            SensorBlock.PRECISE to SensorStatus.NEEDS_PRECISE,
+            SensorBlock.BACKGROUND to SensorStatus.NEEDS_BACKGROUND,
+            SensorBlock.LOCATION_OFF to SensorStatus.LOCATION_OFF,
+            SensorBlock.NOT_SECURE to SensorStatus.NOT_SECURE,
+            // nothing to tell: the next run looks the name up again
+            SensorBlock.ADDRESS_UNKNOWN to SensorStatus.NONE,
+        )
+        assertEquals(SensorBlock.values().toSet(), expected.keys)
+        expected.forEach { (block, status) ->
+            val row = rows(blocked = { block }).sensor(PhoneSensor.BATTERY_LEVEL)
+            assertEquals(block.name, status, row.status)
+        }
+        // a sensor which is off asks for nothing
+        store.setChoice(PhoneSensor.BATTERY_LEVEL, false)
+        val off = rows(blocked = { SensorBlock.PERMISSION }).sensor(PhoneSensor.BATTERY_LEVEL)
+        assertEquals(SensorStatus.NONE, off.status)
+    }
+
+    @Test
+    fun turningAGroupOnLeavesOutWhatIsToBeAsked() {
+        val sensors = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING)
+        fun split(consented: Boolean, usable: Boolean) =
+            SensorsModel.withoutQuestions(sensors, consented, locationNeeds) { usable }
+        val ready = listOf(PhoneSensor.CHARGING) to listOf(PhoneSensor.BATTERY_LEVEL)
+        assertEquals(ready, split(consented = false, usable = true))
+        assertEquals(ready, split(consented = true, usable = false))
+        assertEquals(sensors to emptyList<PhoneSensor>(), split(consented = true, usable = true))
+    }
+
+    @Test
+    fun theWarningComesBeforeThePermission() {
+        val needs = SensorAccess.LOCATION
+        assertEquals(AskStep.WARNING, askStep(needs, false) { true })
+        assertEquals(AskStep.PERMISSION, askStep(needs, true) { false })
+        assertEquals(AskStep.NONE, askStep(needs, true) { true })
+        assertEquals(AskStep.NONE, askStep(SensorNeeds(), false) { false })
+    }
+
+    @Test
+    fun anotherServerAsksToConfirmLocationAgain() {
+        store.setOn(true)
+        store.setServer("o", "Other")
+        store.setChoice(PhoneSensor.BATTERY_LEVEL, true)
+        assertEquals(SensorsBanner.CONFIRM_LOCATION, rows(consented = false, needs = locationNeeds).banner())
+        assertNull(rows(consented = true, needs = locationNeeds).banner())
+        // without a location sensor there is nothing to confirm
+        assertNull(rows(consented = false).banner())
+    }
+
+    @Test
+    fun turningALocationSensorOffForgetsWhatItSent() {
+        val server = ServerInfo().apply { serverName = "Home" }
+        store.update(server, listOf(server)) {
+            it.with(PhoneSensor.BATTERY_LEVEL, device(sent = 1)).with(PhoneSensor.CHARGING, device(sent = 1))
+        }
+        store.forgetSent(PhoneSensor.BATTERY_LEVEL)
+        val record = store.record(server, listOf(server))!!
+        assertNull(record.devices[PhoneSensor.BATTERY_LEVEL]?.sent)
+        assertNotNull(record.devices[PhoneSensor.BATTERY_LEVEL]?.ref)
+        assertNotNull(record.devices[PhoneSensor.CHARGING]?.sent)
+    }
 
     @Test
     fun runsSpacedOutAfterFailuresSayUntilWhen() {
