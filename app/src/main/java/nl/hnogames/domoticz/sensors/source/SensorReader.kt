@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors.source
 
 import android.content.Context
+import nl.hnogames.domoticz.sensors.LocationRule
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.SensorStore
@@ -30,6 +31,7 @@ class SensorReader(
     private val network: NetworkSource = object : NetworkSource {},
     private val motion: MotionSource = object : MotionSource {},
     private val current: CurrentNote = MemoryCurrentNote(),
+    private val location: LocationSource = object : LocationSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     private fun battery(): BatteryRaw? = source.battery()?.takeIf { it.present }
@@ -143,6 +145,7 @@ class SensorReader(
             PhoneSensor.PROXIMITY -> motion.value(Motion.PROXIMITY)?.let(NetworkMapping::proximity)
             PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
             PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
+            PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Words.of(LocationRule.text(it)) }
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
@@ -153,8 +156,8 @@ class SensorReader(
     }
 
     companion object {
-        /** A reader of this phone. */
-        fun of(context: Context) = SensorReader(
+        /** A reader of this phone. Only a run gives a [location] which asks the phone for one. */
+        fun of(context: Context, location: LocationSource = LastRunLocation) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
             current = SensorStore.of(context).let { store ->
@@ -163,6 +166,7 @@ class SensorReader(
                     override fun note() = store.noteCurrent()
                 }
             },
+            location = location,
         )
     }
 }

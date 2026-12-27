@@ -125,12 +125,14 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             ?.let { store.record(it, servers) }?.devices?.get(sensor)
 
         val seen = readings.seen(sensor)
+        val value = SensorsModel.shown(sensor, seen?.value, device?.sent)
         text(
             R.id.value_now,
             when {
+                value != null -> SensorText.value(this, sensor, value)
                 seen == null -> ""
-                seen.value == null -> getString(R.string.sensors_no_reading)
-                else -> SensorText.value(this, sensor, seen.value)
+                sensor.location -> getString(R.string.sensors_not_yet)
+                else -> getString(R.string.sensors_no_reading)
             },
         )
         text(

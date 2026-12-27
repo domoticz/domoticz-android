@@ -14,7 +14,7 @@ object ForegroundRun {
     private const val MOST_MINUTES = 15
     private val APP_OPEN = listOf(
         PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE,
-    )
+    ) + PhoneSensor.values().filter { it.location }
 
     /** Not more often than every 15 minutes, or the interval when that is shorter. */
     fun due(state: SensorState, paused: Boolean, now: Long, up: Long = 0, boot: Int = 0): Boolean {
@@ -24,6 +24,21 @@ object ForegroundRun {
         ) return false
         val wait = minOf(MOST_MINUTES, state.intervalMinutes) * 60_000L
         return now - state.foregroundAt !in 0 until wait
+    }
+
+    /** Whether a sensor which tells where the phone is would be sent. */
+    fun locates(state: SensorState?, paused: Boolean): Boolean = state != null && state.on &&
+        PhoneSensor.values().any { it.location && SensorPolicy.sends(it, state.chosen(it), paused) }
+
+    /** The phone entered or left a place: a run is asked for when a sensor tells where it is. */
+    @JvmStatic
+    fun placeChanged(context: Context) {
+        val app = context.applicationContext
+        try {
+            if (locates(SensorStore.of(app).state(), EntitlementRepository.isPaused())) SensorScheduler.runNow(app)
+        } catch (e: Exception) {
+            Log.e(TAG, "Start failed: ${e.javaClass.simpleName}")
+        }
     }
 
     /** Returns at once: the app's start does not wait for it. */

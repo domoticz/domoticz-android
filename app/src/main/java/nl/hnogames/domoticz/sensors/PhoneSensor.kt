@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -141,7 +141,9 @@ enum class PhoneSensor(
     AIR_PRESSURE("air_pressure", true, SensorDeviceType.BAROMETER, "Air pressure", 0.5, SensorCategory.SURROUNDINGS),
     PROXIMITY("proximity", true, SensorDeviceType.custom("cm"), "Proximity", 1.0, SensorCategory.SURROUNDINGS),
     ANDROID_AUTO("android_auto", true, SensorDeviceType.SWITCH, "Android Auto", null, SensorCategory.CAR, icon = 9),
-    FOLD_STATE("fold_state", true, SensorDeviceType.TEXT, "Fold state", null, SensorCategory.SCREEN, minApi = 30);
+    FOLD_STATE("fold_state", true, SensorDeviceType.TEXT, "Fold state", null, SensorCategory.SCREEN, minApi = 30),
+    COORDINATES("coordinates", true, SensorDeviceType.TEXT, "Coordinates", null, SensorCategory.LOCATION,
+        location = true, feature = Feature.SENSOR_LOCATION);
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

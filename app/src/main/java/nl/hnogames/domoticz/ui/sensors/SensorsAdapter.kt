@@ -158,6 +158,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         SensorCategory.NETWORK -> R.string.sensors_group_network
         SensorCategory.SURROUNDINGS -> R.string.sensors_group_surroundings
         SensorCategory.CAR -> R.string.sensors_group_car
+        SensorCategory.LOCATION -> R.string.sensors_group_location
     }
 
     private fun masterStatus(context: Context, row: SensorsRow.Master) = when (row.status) {

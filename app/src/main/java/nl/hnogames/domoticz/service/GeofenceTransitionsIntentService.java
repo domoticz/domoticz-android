@@ -22,6 +22,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.containers.NotificationInfo;
 import nl.hnogames.domoticz.routines.StarterEvent;
+import nl.hnogames.domoticz.sensors.ForegroundRun;
 import nl.hnogames.domoticz.utils.GeofenceStateStore;
 import nl.hnogames.domoticz.utils.GeofenceTransitionGate;
 import nl.hnogames.domoticz.utils.GeofenceTransitionRule;
@@ -73,6 +74,7 @@ public class GeofenceTransitionsIntentService extends JobIntentService {
                 Log.e(TAG, "Location Services error: " + errorCode);
             } else {
                 int transitionType = geoFenceEvent.getGeofenceTransition();
+                ForegroundRun.placeChanged(context);
                 GeofenceTransitionGate gate = new GeofenceTransitionGate(new GeofenceStateStore.Prefs(context));
                 if (Geofence.GEOFENCE_TRANSITION_ENTER == transitionType || Geofence.GEOFENCE_TRANSITION_DWELL == transitionType) {
                     final List<Geofence> triggering = geoFenceEvent.getTriggeringGeofences();

@@ -2129,6 +2129,7 @@
     <string name="sensors_group_network">Network</string>
     <string name="sensors_group_surroundings">Surroundings</string>
     <string name="sensors_group_car">Car</string>
+    <string name="sensors_group_location">Location</string>
     <string name="sensors_group_count">%1$d of %2$d on</string>
     <string name="sensors_expanded">Expanded</string>
     <string name="sensors_collapsed">Collapsed</string>
@@ -2212,6 +2213,8 @@
     <string name="sensors_name_android_auto">Android Auto</string>
     <string name="sensors_name_fold_state">Fold state</string>
     <string name="sensors_note_app_open">Android only gives this value while the app is open.</string>
+    <string name="sensors_name_coordinates">Coordinates</string>
+    <string name="sensors_note_location">Android may send later.</string>
     <string name="sensors_value_on">On</string>
     <string name="sensors_value_off">Off</string>
     <string name="sensors_value_percent">%1$s%%</string>

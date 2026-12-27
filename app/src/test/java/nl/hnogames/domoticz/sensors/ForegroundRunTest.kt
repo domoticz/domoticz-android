@@ -27,6 +27,16 @@ class ForegroundRunTest {
     }
 
     @Test
+    fun aLocationSensorIsAskedForWithTheAppOnScreenAndAtAPlace() {
+        assertTrue(ForegroundRun.due(state(sensor = PhoneSensor.COORDINATES), false, hour))
+        assertTrue(ForegroundRun.locates(state(sensor = PhoneSensor.COORDINATES), false))
+        assertFalse(ForegroundRun.locates(state(sensor = PhoneSensor.COORDINATES), true))
+        assertFalse(ForegroundRun.locates(state(on = false, sensor = PhoneSensor.COORDINATES), false))
+        assertFalse(ForegroundRun.locates(state(sensor = PhoneSensor.LIGHT), false))
+        assertFalse(ForegroundRun.locates(null, false))
+    }
+
+    @Test
     fun alsoWhenTheRunsAreOverdue() {
         val late = SensorState(true, 15, emptyMap(), null, null, null, null, 0, lastOkAt = hour)
         assertFalse(ForegroundRun.due(late, false, 2 * hour))

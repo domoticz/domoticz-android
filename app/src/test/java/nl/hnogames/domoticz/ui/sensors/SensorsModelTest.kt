@@ -36,6 +36,20 @@ class SensorsModelTest {
         }
     })
 
+    @Test
+    fun aLocationSensorShowsWhatWasLastSentWhenNoRunHasAPosition() {
+        val sent = Sent(0, "10.00000, 20.00000", 1)
+        assertTrue(SensorsModel.shown(PhoneSensor.COORDINATES, null, sent)?.svalue == sent.svalue)
+        assertTrue(SensorsModel.shown(PhoneSensor.COORDINATES, SensorValue(0, "a"), sent)?.svalue == "a")
+        assertNull(SensorsModel.shown(PhoneSensor.COORDINATES, null, null))
+        assertNull(SensorsModel.shown(PhoneSensor.BATTERY_LEVEL, null, Sent(0, "5", 1)))
+        store.setOn(true)
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        val row = rows(read = { Seen(null) }).filterIsInstance<SensorsRow.Sensor>()
+            .first { it.sensor == PhoneSensor.COORDINATES }
+        assertTrue(row.status == SensorStatus.NONE && !row.asked)
+    }
+
     private fun rows(
         record: ServerRecord = ServerRecord(),
         serverGone: Boolean = false,

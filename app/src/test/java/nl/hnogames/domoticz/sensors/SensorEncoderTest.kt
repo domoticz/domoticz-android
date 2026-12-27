@@ -133,6 +133,7 @@ class SensorEncoderTest {
                 "proximity|Proximity|f31f|1;cm",
                 "android_auto|Android Auto|f449|null",
                 "fold_state|Fold state|f313|null",
+                "coordinates|Coordinates|f313|null",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

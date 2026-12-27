@@ -18,6 +18,7 @@ import nl.hnogames.domoticz.sensors.SendPlan
 import nl.hnogames.domoticz.sensors.StoredDevice
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
+import nl.hnogames.domoticz.sensors.Sent
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -253,12 +254,15 @@ object SensorsModel {
                 state.on && chosen && device?.problem == DeviceProblem.FORBIDDEN -> SensorStatus.FORBIDDEN
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
-                seen != null && seen.value == null -> SensorStatus.UNREADABLE
+                seen != null && seen.value == null && !sensor.location -> SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
-            return SensorsRow.Sensor(sensor, chosen, seen?.value, sensorStatus, device?.sent?.at ?: 0L, seen != null)
+            val value = shown(sensor, seen?.value, device?.sent)
+            // the line of a position which no run has asked for yet stays empty
+            val asked = seen != null && (value != null || !sensor.location)
+            return SensorsRow.Sensor(sensor, chosen, value, sensorStatus, device?.sent?.at ?: 0L, asked)
         }
 
         var found = false
@@ -328,6 +332,13 @@ object SensorsModel {
     /** For a search which does not mind case or accents. */
     private fun fold(text: String): String =
         MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase(Locale.ROOT)
+
+    /**
+     * The value a page shows. The pages never ask for a position, so without one of a run in this process it is the one
+     * which was last sent.
+     */
+    fun shown(sensor: PhoneSensor, seen: SensorValue?, sent: Sent?): SensorValue? =
+        seen ?: sent?.takeIf { sensor.location }?.let { SensorValue(it.nvalue, it.svalue) }
 
     /** Whether "Only on Wi-Fi" keeps back a value which would be sent now. */
     fun waitsForWifi(

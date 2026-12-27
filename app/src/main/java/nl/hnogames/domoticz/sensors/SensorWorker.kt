@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -19,6 +20,9 @@ import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
+import nl.hnogames.domoticz.sensors.source.AndroidFusedLocation
+import nl.hnogames.domoticz.sensors.source.LastRunLocation
+import nl.hnogames.domoticz.sensors.source.RunLocation
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -62,7 +66,10 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             store = store,
             servers = servers,
             connect = { DomoticzVirtualDevices(context, it) },
-            reader = SensorReader.of(context),
+            reader = SensorReader.of(
+                context,
+                RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
+            ),
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },
