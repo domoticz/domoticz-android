@@ -9,6 +9,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import nl.hnogames.domoticz.sensors.AddressVerdict
 import nl.hnogames.domoticz.sensors.DomoticzVirtualDevices
+import nl.hnogames.domoticz.sensors.HomeConnection
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SafeAddress
 import nl.hnogames.domoticz.sensors.SensorEncoder
@@ -49,7 +50,10 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
             lookedUp = key
             executor.execute {
                 val found = runCatching {
-                    SafeAddress.check(DomoticzVirtualDevices(getApplication(), server).origin())
+                    SafeAddress.check(
+                        DomoticzVirtualDevices(getApplication(), server).origin(),
+                        home = { HomeConnection.of(getApplication(), server) },
+                    )
                 }.getOrDefault(AddressVerdict.UNKNOWN)
                 main.post {
                     verdict = key to found

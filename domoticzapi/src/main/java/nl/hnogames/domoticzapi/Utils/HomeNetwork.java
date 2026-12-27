@@ -37,10 +37,15 @@ public final class HomeNetwork {
             wifi = factory.create();
         if (!wifi.isConnected() || localSsid == null)
             return false;
-        String current = normalize(wifi.currentSsid());
+        return isHomeName(localSsid, wifi.currentSsid());
+    }
+
+    /** Whether [name], as Android gives it, is one of the home networks. */
+    public static boolean isHomeName(Set<String> homeNames, String name) {
+        String current = normalize(name);
         if (current.isEmpty())
             return false;
-        for (String ssid : localSsid) {
+        for (String ssid : homeNames) {
             if (normalize(ssid).equals(current))
                 return true;
         }

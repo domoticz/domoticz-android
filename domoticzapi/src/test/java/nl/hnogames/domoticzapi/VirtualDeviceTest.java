@@ -3,6 +3,7 @@ package nl.hnogames.domoticzapi;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static nl.hnogames.domoticzapi.FakePrefs.server;
 
@@ -16,6 +17,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.net.InetAddress;
 import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,6 +26,9 @@ import java.util.Map;
 
 import nl.hnogames.domoticzapi.Utils.AddressChangedException;
 import nl.hnogames.domoticzapi.Utils.RedirectedException;
+import nl.hnogames.domoticzapi.Utils.PlainHttpGuard;
+import nl.hnogames.domoticzapi.Utils.PlainHttpRefusedException;
+import nl.hnogames.domoticzapi.Utils.Redirects;
 import nl.hnogames.domoticzapi.Containers.DevicesInfo;
 import nl.hnogames.domoticzapi.Containers.HardwareInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
@@ -101,6 +106,7 @@ public class VirtualDeviceTest {
         }
     }
 
+    private final PlainHttpGuard guard = host -> InetAddress.getByName("127.0.0.1");
     private final FakePrefs prefs = new FakePrefs();
     private final Queued queue = new Queued();
     private final Answer answer = new Answer();
@@ -242,12 +248,12 @@ public class VirtualDeviceTest {
     public void anUpdateForAnotherAddressIsNotSent() {
         String origin = domoticz.currentOrigin();
         assertTrue(origin, origin.startsWith("http://host:"));
-        domoticz.updateVirtualDevice(9, 0, "1", "https://host:443", answer);
+        domoticz.updateVirtualDevice(9, 0, "1", "https://host:443", guard, answer);
         assertTrue(queue.isIdle());
         assertTrue(answer.error instanceof AddressChangedException);
         assertNull(answer.result);
         answer.error = null;
-        domoticz.updateVirtualDevice(9, 0, "1", origin, answer);
+        domoticz.updateVirtualDevice(9, 0, "1", origin, guard, answer);
         assertEquals("udevice", queue.next().getUrl().replaceAll(".*param=([a-z]+).*", "$1"));
         assertNull(answer.error);
     }
@@ -256,13 +262,38 @@ public class VirtualDeviceTest {
     public void anUpdateForACheckedAddressDoesNotFollowARedirect() {
         for (int status : new int[]{301, 302, 303, 307, 308}) {
             answer.error = null;
-            domoticz.updateVirtualDevice(9, 0, "1", domoticz.currentOrigin(), answer);
+            domoticz.updateVirtualDevice(9, 0, "1", domoticz.currentOrigin(), guard, answer);
             Request<?> request = queue.next();
             assertFalse(Answers.followsRedirects(request));
             Answers.fail(request, status);
             assertTrue(String.valueOf(status), answer.error instanceof RedirectedException);
             assertTrue(queue.isIdle());
         }
+    }
+
+    @Test
+    public void everyRetryAndResendOfAPrivateValueKeepsItsGuard() {
+        domoticz.updateVirtualDevice(9, 0, "1", domoticz.currentOrigin(), guard, answer);
+        Request<?> first = queue.next();
+        assertSame(guard, Redirects.guard(first));
+        Answers.refuse(first, 401);
+        // with basic authentication
+        Request<?> retry = queue.next();
+        assertSame(guard, Redirects.guard(retry));
+        Answers.refuse(retry, 401);
+        Request<?> login = queue.next();
+        assertEquals(Request.Method.POST, login.getMethod());
+        Answers.ok(login, "{\"status\":\"OK\"}", null);
+        Request<?> resent = queue.next();
+        assertSame(guard, Redirects.guard(resent));
+        assertFalse(Answers.followsRedirects(resent));
+    }
+
+    @Test
+    public void aPrivateValueWithoutAGuardIsNotSentOverHttp() {
+        domoticz.updateVirtualDevice(9, 0, "1", domoticz.currentOrigin(), null, answer);
+        assertTrue(queue.isIdle());
+        assertTrue(answer.error instanceof PlainHttpRefusedException);
     }
 
     @Test

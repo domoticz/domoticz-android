@@ -79,8 +79,8 @@ class SensorRun(
     private val needs: (PhoneSensor) -> SensorNeeds = { it.needs },
     /** What the phone allows now, for a sensor with these needs. */
     private val phoneFacts: (SensorNeeds) -> PhoneFacts = { PhoneFacts() },
-    /** Blocks while a name is looked up. */
-    private val address: (String?) -> AddressVerdict = { SafeAddress.check(it) },
+    /** Blocks while a name is looked up. Nothing goes over http when not told otherwise. */
+    private val address: (String?) -> AddressVerdict = { SafeAddress.check(it, home = { HomeVerdict.NOT_SET }) },
 ) {
     /**
      * [force] tries also during a pause, and sends numbers which did not move. A switch or a text is still only sent on a
@@ -132,7 +132,10 @@ class SensorRun(
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val listed = HashMap<PhoneSensor, ListedDevice>()
         val verified = verify(context, listed)
-        val setup = DeviceSetup(context, random, clock, limits, reader) { held(context, context.state(), it) }
+        val setupVerdicts = Verdicts()
+        val setup = DeviceSetup(context, random, clock, limits, reader) {
+            held(context, context.state(), it, setupVerdicts)
+        }
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         val stuck = send(context, verified + setup.made, listed, force)
@@ -201,7 +204,12 @@ class SensorRun(
     /** What the gate says, and the address which it looked at: the only one the value may then go to. */
     private class Passage(val block: SensorBlock?, val origin: String? = null)
 
-    private fun passage(context: RunContext, state: SensorState, sensor: PhoneSensor): Passage {
+    /** What was found for an origin, kept for one phase of a run only. */
+    private class Verdicts : HashMap<String?, AddressVerdict>()
+
+    private fun passage(
+        context: RunContext, state: SensorState, sensor: PhoneSensor, known: Verdicts? = null,
+    ): Passage {
         val need = needs(sensor)
         if (!need.location && need.feature == null) return Passage(null)
         val consent = SensorGate.consented(state.consent, context.target, context.servers)
@@ -210,12 +218,13 @@ class SensorRun(
         if (block != null || !need.location) return Passage(block)
         // only when all else allows it, as this asks for the address and looks it up
         val origin = context.api.origin()
-        return Passage(SensorGate.block(need, facts.copy(address = address(origin))), origin)
+        val verdict = known?.getOrPut(origin) { address(origin) } ?: address(origin)
+        return Passage(SensorGate.block(need, facts.copy(address = verdict)), origin)
     }
 
     /** Whether the value is kept back now, and is then neither read nor made a device for. */
-    private fun held(context: RunContext, state: SensorState, sensor: PhoneSensor) =
-        waitsForWifi(state, sensor) || passage(context, state, sensor).block != null
+    private fun held(context: RunContext, state: SensorState, sensor: PhoneSensor, known: Verdicts) =
+        waitsForWifi(state, sensor) || passage(context, state, sensor, known).block != null
 
     /** What is due now, each sensor read once. */
     private fun pending(
@@ -225,7 +234,8 @@ class SensorRun(
         val devices = context.record().devices
         val now = clock()
         val state = context.state()
-        val open = verified.keys.filter { context.sends(it) && !held(context, state, it) }.toSet()
+        val verdicts = Verdicts()
+        val open = verified.keys.filter { context.sends(it) && !held(context, state, it, verdicts) }.toSet()
         reader.prepare(open)
         return PhoneSensor.values().mapNotNull { sensor ->
             val ref = verified[sensor] ?: return@mapNotNull null

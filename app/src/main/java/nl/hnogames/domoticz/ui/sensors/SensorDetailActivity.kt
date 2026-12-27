@@ -187,6 +187,8 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                     SensorBlock.PRECISE -> R.string.sensors_status_precise
                     SensorBlock.BACKGROUND -> R.string.sensors_status_background
                     SensorBlock.LOCATION_OFF -> R.string.sensors_status_location_off
+                    SensorBlock.NOT_HOME -> R.string.sensors_status_not_home
+                    SensorBlock.NO_HOME_WIFI -> R.string.sensors_status_no_home_wifi
                     else -> R.string.sensors_detail_not_secure
                 },
             ),

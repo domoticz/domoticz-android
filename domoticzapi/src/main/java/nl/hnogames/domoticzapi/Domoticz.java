@@ -105,6 +105,8 @@ import nl.hnogames.domoticzapi.Parsers.VersionParser;
 import nl.hnogames.domoticzapi.Parsers.WeatherParser;
 import nl.hnogames.domoticzapi.Parsers.setCommandParser;
 import nl.hnogames.domoticzapi.Utils.AddressChangedException;
+import nl.hnogames.domoticzapi.Utils.PlainHttpGuard;
+import nl.hnogames.domoticzapi.Utils.PlainHttpRefusedException;
 import nl.hnogames.domoticzapi.Utils.RedirectedException;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.HomeNetwork;
@@ -988,23 +990,35 @@ public class Domoticz {
 
     /** Sets what a device reports. A status ERR reply is an error. */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, setCommandReceiver receiver) {
-        updateVirtualDevice(idx, nvalue, svalue, null, receiver);
+        updateVirtualDevice(idx, nvalue, svalue, null, null, receiver);
     }
 
     /**
      * As above. With a requiredOrigin nothing is sent when the request would go to another one, which is told as an
      * {@link AddressChangedException}: which address is used is decided again for every request. Nor is a redirect of
-     * the answer followed: that is told as a {@link RedirectedException}.
+     * the answer followed: that is told as a {@link RedirectedException}. Over plain http such a request only goes
+     * where plainHttp says, and without one not at all: a PlainHttpRefusedException, or a Volley error caused by it.
      */
     public void updateVirtualDevice(int idx, int nvalue, String svalue, @Nullable String requiredOrigin,
-                                    setCommandReceiver receiver) {
+                                    @Nullable PlainHttpGuard plainHttp, setCommandReceiver receiver) {
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.UPDATE_DEVICE)
                 + deviceUpdateQuery(idx, nvalue, svalue);
         if (requiredOrigin != null && !requiredOrigin.equals(originOf(url))) {
             receiver.onError(new AddressChangedException());
             return;
         }
-        requireOkCommand(url, "udevice", receiver, requiredOrigin != null);
+        PlainHttpGuard guard = null;
+        if (requiredOrigin != null) {
+            if (plainHttp == null && requiredOrigin.startsWith("http:")) {
+                receiver.onError(new PlainHttpRefusedException());
+                return;
+            }
+            // https is never asked about: the certificate is checked for the name as always
+            guard = plainHttp != null ? plainHttp : host -> {
+                throw new PlainHttpRefusedException();
+            };
+        }
+        requireOkCommand(url, "udevice", receiver, guard);
     }
 
     /** The scheme, host and port which a request would go to now, or null when that cannot be told. */
@@ -1033,10 +1047,11 @@ public class Domoticz {
 
     /** Not logged: values and names are private. */
     private void requireOkCommand(String url, String command, setCommandReceiver receiver) {
-        requireOkCommand(url, command, receiver, false);
+        requireOkCommand(url, command, receiver, null);
     }
 
-    private void requireOkCommand(String url, String command, setCommandReceiver receiver, boolean staysAtAddress) {
+    private void requireOkCommand(String url, String command, setCommandReceiver receiver,
+                                  @Nullable PlainHttpGuard guard) {
         final setCommandParser parser = new setCommandParser(receiver);
         CommandRequest(new JSONParserInterface() {
             @Override
@@ -1054,7 +1069,7 @@ public class Domoticz {
             public void onError(Exception error) {
                 parser.onError(error);
             }
-        }, url, staysAtAddress);
+        }, url, guard);
     }
 
     /**
@@ -1544,10 +1559,10 @@ public class Domoticz {
         GetRequest(parser, url, true, true);
     }
 
-    /** With [staysAtAddress] no redirect is followed. */
+    /** With a [guard] no redirect is followed, and it says where plain http may go. */
     private void CommandRequest(@Nullable final JSONParserInterface parser, final String url,
-                                final boolean staysAtAddress) {
-        GetRequest(parser, url, true, true, false, staysAtAddress);
+                                @Nullable final PlainHttpGuard guard) {
+        GetRequest(parser, url, true, true, false, guard);
     }
 
     private void GetRequest(@Nullable final JSONParserInterface parser,
@@ -1568,7 +1583,7 @@ public class Domoticz {
                             boolean retry,
                             final boolean setCommand,
                             final boolean noCache) {
-        GetRequest(parser, url, retry, setCommand, noCache, false);
+        GetRequest(parser, url, retry, setCommand, noCache, null);
     }
 
     private void GetRequest(@Nullable final JSONParserInterface parser,
@@ -1576,8 +1591,8 @@ public class Domoticz {
                             boolean retry,
                             final boolean setCommand,
                             final boolean noCache,
-                            final boolean staysAtAddress) {
-        final RequestUtil.Attempt attempt = new RequestUtil.Attempt(staysAtAddress);
+                            @Nullable final PlainHttpGuard guard) {
+        final RequestUtil.Attempt attempt = new RequestUtil.Attempt(guard);
         final String sentTo = address();
         final VolleyErrorListener defaultListener = new VolleyErrorListener() {
             @Override
@@ -1589,7 +1604,7 @@ public class Domoticz {
             @Override
             public void onError(Exception error) {
                 if (parser != null)
-                    parser.onError(staysAtAddress && RequestRules.isRedirect(error) ? new RedirectedException() : error);
+                    parser.onError(guard != null && RequestRules.isRedirect(error) ? new RedirectedException() : error);
             }
         };
 
@@ -1612,7 +1627,7 @@ public class Domoticz {
                         queue,
                         setCommand,
                         noCache || freshRequests,
-                        new RequestUtil.Attempt(staysAtAddress)));
+                        new RequestUtil.Attempt(guard)));
             }
         };
 

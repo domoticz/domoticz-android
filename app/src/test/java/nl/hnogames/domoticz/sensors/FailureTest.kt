@@ -7,6 +7,7 @@ import com.android.volley.NoConnectionError
 import com.android.volley.ServerError
 import com.android.volley.TimeoutError
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.PlainHttpRefusedException
 import nl.hnogames.domoticzapi.Utils.RequestUtil
 import nl.hnogames.domoticzapi.Utils.SignInNeededException
 import org.junit.Assert.assertEquals
@@ -35,6 +36,12 @@ class FailureTest {
         assertEquals(DeviceFailure.NO_CONNECTION, of(NoConnectionError()))
         assertEquals(DeviceFailure.FAILED, of(Exception("x")))
         assertEquals(DeviceFailure.FAILED, of(null))
+    }
+
+    @Test
+    fun aRefusalAtTheMomentOfConnectingSkipsTheValue() {
+        assertEquals(DeviceFailure.ADDRESS_CHANGED, of(NoConnectionError(PlainHttpRefusedException())))
+        assertEquals(DeviceFailure.ADDRESS_CHANGED, of(PlainHttpRefusedException()))
     }
 
     @Test

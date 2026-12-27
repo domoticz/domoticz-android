@@ -42,7 +42,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI,
-    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE }
+    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
@@ -313,6 +313,8 @@ object SensorsModel {
         SensorBlock.BACKGROUND -> SensorStatus.NEEDS_BACKGROUND
         SensorBlock.LOCATION_OFF -> SensorStatus.LOCATION_OFF
         SensorBlock.NOT_SECURE -> SensorStatus.NOT_SECURE
+        SensorBlock.NOT_HOME -> SensorStatus.NOT_HOME
+        SensorBlock.NO_HOME_WIFI -> SensorStatus.NO_HOME_WIFI
         SensorBlock.ADDRESS_UNKNOWN -> null
     }
 

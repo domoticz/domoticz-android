@@ -279,6 +279,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.NEEDS_BACKGROUND -> context.getString(R.string.sensors_status_background)
             SensorStatus.LOCATION_OFF -> context.getString(R.string.sensors_status_location_off)
             SensorStatus.NOT_SECURE -> context.getString(R.string.sensors_status_not_secure)
+            SensorStatus.NOT_HOME -> context.getString(R.string.sensors_status_not_home)
+            SensorStatus.NO_HOME_WIFI -> context.getString(R.string.sensors_status_no_home_wifi)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

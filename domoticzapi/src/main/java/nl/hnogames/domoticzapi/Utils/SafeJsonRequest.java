@@ -9,14 +9,23 @@ import org.json.JSONObject;
 class SafeJsonRequest extends JsonObjectRequest implements LogSafeRequest {
     private volatile boolean hideUrl;
     private boolean staysAtAddress;
+    private PlainHttpGuard plainHttpGuard;
 
     SafeJsonRequest(int method, String url, Response.Listener<JSONObject> listener, Response.ErrorListener errorListener) {
         super(method, url, null, listener, errorListener);
     }
 
-    /** No redirect is followed, see [LogSafeHttpStack]. Set before the request is queued. */
-    void stayAtAddress() {
+    /**
+     * No redirect is followed, and over plain http the request only goes where [guard] says, see [LogSafeHttpStack].
+     * Set before the request is queued.
+     */
+    void stayAtAddress(PlainHttpGuard guard) {
         staysAtAddress = true;
+        plainHttpGuard = guard;
+    }
+
+    PlainHttpGuard plainHttpGuard() {
+        return plainHttpGuard;
     }
 
     public boolean staysAtAddress() {

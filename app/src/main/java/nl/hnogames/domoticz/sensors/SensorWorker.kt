@@ -74,6 +74,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
+            address = { origin ->
+                SafeAddress.check(origin, home = { target?.let { HomeConnection.of(context, it) } ?: HomeVerdict.NOT_SET })
+            },
             onWifi = { onWifi(context) },
             phoneFacts = { phoneFacts(context, it) },
             // the follow-up asks for no other one, so that there is no chain

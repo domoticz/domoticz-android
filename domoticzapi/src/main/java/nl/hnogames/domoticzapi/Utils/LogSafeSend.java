@@ -20,6 +20,11 @@ final class LogSafeSend {
         return !(request instanceof SafeJsonRequest && ((SafeJsonRequest) request).staysAtAddress());
     }
 
+    /** What says where [request] may go over plain http, or null when it may go as any other. */
+    static PlainHttpGuard guardOf(Request<?> request) {
+        return request instanceof SafeJsonRequest ? ((SafeJsonRequest) request).plainHttpGuard() : null;
+    }
+
     static <T> T send(Request<?> request, Send<T> send) throws IOException, AuthFailureError {
         LogSafeRequest safe = request instanceof LogSafeRequest ? (LogSafeRequest) request : null;
         if (safe != null) safe.hideUrl(false);

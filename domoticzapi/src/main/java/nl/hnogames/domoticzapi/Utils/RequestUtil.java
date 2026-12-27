@@ -39,15 +39,18 @@ public class RequestUtil {
     public static final class Attempt {
         private String cookie;
         private Exception firstError;
-        /** No redirect is followed: the request may only go to the address it was made for. */
-        private final boolean staysAtAddress;
+        /**
+         * Set for a request which may only go to the address it was made for: no redirect is followed, and over plain
+         * http it goes where this says.
+         */
+        private final PlainHttpGuard guard;
 
         public Attempt() {
-            this(false);
+            this(null);
         }
 
-        public Attempt(boolean staysAtAddress) {
-            this.staysAtAddress = staysAtAddress;
+        public Attempt(@Nullable PlainHttpGuard guard) {
+            this.guard = guard;
         }
 
         /** The session cookie of the first try, empty when there was none. */
@@ -124,7 +127,7 @@ public class RequestUtil {
                     }
                 };
 
-        if (attempt.staysAtAddress) jsonObjReq.stayAtAddress();
+        if (attempt.guard != null) jsonObjReq.stayAtAddress(attempt.guard);
 
         // the URL is the cache key, which is written to disk: a command's URL can carry a passcode
         jsonObjReq.setShouldCache(!noCache && !setCommand);

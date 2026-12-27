@@ -164,6 +164,7 @@ class SensorRunTest {
     private var needs: (PhoneSensor) -> SensorNeeds = { it.needs }
     private var facts = PhoneFacts(permission = true, precise = true, background = true, locationOn = true)
     private var verdict = AddressVerdict.SAFE
+    private var lookups = 0
 
     private fun reader() = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
 
@@ -200,7 +201,11 @@ class SensorRunTest {
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
         store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
         limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
-        retryLater = { retries++ }, needs = { needs(it) }, phoneFacts = { facts }, address = { verdict },
+        retryLater = { retries++ }, needs = { needs(it) }, phoneFacts = { facts },
+        address = {
+            lookups++
+            verdict
+        },
     ).run(force)
 
     /** Makes FREE_STORAGE stand for a location sensor, of which there is none yet. */
@@ -230,6 +235,17 @@ class SensorRunTest {
         run()
         assertEquals(4, server.devices.size)
         assertEquals(4, updated().size)
+    }
+
+    @Test
+    fun anAddressIsLookedUpOncePerPhaseAndOnceMoreBeforeEachSend() {
+        locationSensor()
+        store.setChoice(PhoneSensor.BATTERY_LEVEL, true)
+        needs = { SensorNeeds(location = it == PhoneSensor.FREE_STORAGE || it == PhoneSensor.BATTERY_LEVEL) }
+        consent()
+        run()
+        // making the devices, reading, and each of the two values
+        assertEquals(4, lookups)
     }
 
     @Test

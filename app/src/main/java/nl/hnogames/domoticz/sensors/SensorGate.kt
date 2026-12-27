@@ -5,7 +5,7 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 
 /** Why a chosen sensor may not send now, the first which applies. The choice stays, and sending resumes by itself. */
-enum class SensorBlock { CONSENT, PERMISSION, PRECISE, BACKGROUND, LOCATION_OFF, NOT_SECURE, ADDRESS_UNKNOWN }
+enum class SensorBlock { CONSENT, PERMISSION, PRECISE, BACKGROUND, LOCATION_OFF, NOT_SECURE, ADDRESS_UNKNOWN, NOT_HOME, NO_HOME_WIFI }
 
 /** What a sensor needs before its value may leave the phone. */
 data class SensorNeeds(val location: Boolean = false, val feature: Feature? = null)
@@ -36,6 +36,8 @@ object SensorGate {
         !facts.phone.locationOn -> SensorBlock.LOCATION_OFF
         facts.address == AddressVerdict.NOT_SECURE -> SensorBlock.NOT_SECURE
         facts.address == AddressVerdict.UNKNOWN -> SensorBlock.ADDRESS_UNKNOWN
+        facts.address == AddressVerdict.NOT_HOME -> SensorBlock.NOT_HOME
+        facts.address == AddressVerdict.NO_HOME_WIFI -> SensorBlock.NO_HOME_WIFI
         else -> null
     }
 

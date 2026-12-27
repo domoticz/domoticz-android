@@ -19,6 +19,7 @@ import nl.hnogames.domoticzapi.Interfaces.LoginReceiver
 import nl.hnogames.domoticzapi.Interfaces.NewIdxReceiver
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.PlainHttpRefusedException
 import nl.hnogames.domoticzapi.Utils.RedirectedException
 import nl.hnogames.domoticzapi.Utils.RequestRules
 import nl.hnogames.domoticzapi.Utils.SessionUtil
@@ -68,7 +69,8 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     override fun origin(): String? = ask { domoticz, answer -> answer.done(domoticz.currentOrigin()) }
 
     override fun update(idx: Int, value: SensorValue, origin: String?) = ask<Unit> { domoticz, answer ->
-        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, origin, done(answer))
+        val plainHttp = origin?.let { SafeAddress.guard(home = { HomeConnection.of(app, server) }) }
+        domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, origin, plainHttp, done(answer))
     }
 
     override fun setIcon(idx: Int, name: String, icon: Int) = ask<Unit> { domoticz, answer ->
@@ -161,6 +163,9 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
             return when {
                 error is SignInNeededException -> DeviceFailure.SIGN_IN
                 error is AddressChangedException -> DeviceFailure.ADDRESS_CHANGED
+                // refused at the moment of connecting: skipped and still due, as when the address changed
+                error is PlainHttpRefusedException || error?.cause is PlainHttpRefusedException ->
+                    DeviceFailure.ADDRESS_CHANGED
                 error is RedirectedException -> DeviceFailure.REDIRECTED
                 status == 403 -> DeviceFailure.FORBIDDEN
                 // also a 401 which Android reports as a network error

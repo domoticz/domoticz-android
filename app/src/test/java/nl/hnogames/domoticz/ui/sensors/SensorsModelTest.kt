@@ -105,6 +105,8 @@ class SensorsModelTest {
             SensorBlock.NOT_SECURE to SensorStatus.NOT_SECURE,
             // nothing to tell: the next run looks the name up again
             SensorBlock.ADDRESS_UNKNOWN to SensorStatus.NONE,
+            SensorBlock.NOT_HOME to SensorStatus.NOT_HOME,
+            SensorBlock.NO_HOME_WIFI to SensorStatus.NO_HOME_WIFI,
         )
         assertEquals(SensorBlock.values().toSet(), expected.keys)
         expected.forEach { (block, status) ->
