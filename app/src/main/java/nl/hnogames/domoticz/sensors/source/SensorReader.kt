@@ -8,6 +8,8 @@ import nl.hnogames.domoticz.sensors.PlaceRule
 import nl.hnogames.domoticz.sensors.Position
 import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.SensorStore
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.time.ZoneId
 
 /** Remembers that the phone told a battery current once. */
@@ -45,6 +47,13 @@ class SensorReader(
 
     /** What Domoticz said about home, asked for when first wanted. */
     fun homeAnswer(): HomeAnswer? = home.home()
+
+    fun addressOutcome(): AddressLookup? = addresses.outcome()
+
+    /** The same phone with another answer about home. */
+    fun withHome(home: HomeSource) = SensorReader(
+        source, system, screen, audio, network, motion, current, location, home, places, addresses, zone,
+    )
 
     private fun fromHome(reading: (Fix, Position) -> SensorReading): SensorReading? {
         val fix = location.fix() ?: return null
@@ -90,8 +99,19 @@ class SensorReader(
         return SensorReading.Place(line, accuracy, at)
     }
 
-    /** Null when the sensor cannot be read now. [addressAt] is where the address which was sent was looked up. */
-    fun read(sensor: PhoneSensor, addressAt: String? = null): SensorReading? = try {
+    /** The place which was told [before] is kept for a while, else the nearest. */
+    private fun place(before: String?): SensorReading? {
+        val fix = location.fix() ?: return null
+        val all = places.places() ?: return null
+        val kept = all.firstOrNull { SensorReading.Words.of(it.name)?.text == before }
+        return SensorReading.Words.of(PlaceRule.current(all, fix, kept)?.name ?: AWAY)
+    }
+
+    /**
+     * Null when the sensor cannot be read now. [addressAt] is where the address which was sent was looked up,
+     * [before] is what was sent.
+     */
+    fun read(sensor: PhoneSensor, addressAt: String? = null, before: String? = null): SensorReading? = try {
         when (sensor) {
             PhoneSensor.BATTERY_LEVEL -> battery()?.let(PhoneMapping::level)
             PhoneSensor.CHARGING -> battery()?.let(PhoneMapping::charging)
@@ -177,9 +197,7 @@ class SensorReader(
             PhoneSensor.ADDRESS -> address(addressAt)
             PhoneSensor.DISTANCE_HOME -> fromHome { fix, at -> SensorReading.Decimal(HomeRule.kilometres(fix, at)) }
             PhoneSensor.AT_HOME -> fromHome(HomeRule::atHome)
-            PhoneSensor.CURRENT_PLACE -> location.fix()?.let { fix ->
-                places.places()?.let { SensorReading.Words.of(PlaceRule.current(it, fix)?.name ?: AWAY) }
-            }
+            PhoneSensor.CURRENT_PLACE -> place(before)
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
@@ -189,13 +207,24 @@ class SensorReader(
         null
     }
 
+    /** What the last run knew about the chosen server. */
+    private class PageHome(context: Context) : HomeSource {
+        private val app = context.applicationContext
+
+        override fun home(): HomeAnswer? {
+            val chosen = SensorStore.of(app).state()?.server ?: return null
+            val server = ServerMatch.find(ServerUtil(app).serverList.orEmpty(), chosen.id, chosen.name) ?: return null
+            return LastRunHome.last(server.homeKey)
+        }
+    }
+
     companion object {
         private const val AWAY = "Away"
 
         /** A reader of this phone. Only a run gives sources which ask the phone or the server. */
         fun of(
             context: Context, location: LocationSource = LastRunLocation,
-            home: HomeSource = LastRunHome,
+            home: HomeSource = PageHome(context),
             addresses: AddressSource = LastRunAddress,
         ) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),

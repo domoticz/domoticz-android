@@ -1,8 +1,12 @@
 package nl.hnogames.domoticz.sensors
 
 import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.AddressLookup
 import nl.hnogames.domoticz.sensors.source.AddressSource
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
+import nl.hnogames.domoticz.sensors.source.HomeAnswers
+import nl.hnogames.domoticz.sensors.source.RunHome
+import nl.hnogames.domoticz.sensors.source.homeKey
 import nl.hnogames.domoticz.sensors.source.HomeSource
 import nl.hnogames.domoticz.sensors.source.LocationSource
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
@@ -73,7 +77,7 @@ class SensorRunTest {
 
         override fun signInAwaited() = awaited
 
-        override fun home(): Position? = null
+        override fun home() = call("home") { null as Position? }
 
         override fun admin() = true
 
@@ -190,9 +194,12 @@ class SensorRunTest {
             override fun home() = homeAnswer
         },
         addresses = object : AddressSource {
-            override fun address(fix: Fix) = address
+            override fun address(fix: Fix) = address.also { geocoded++ }
         },
     )
+
+    private var geocoded = 0
+    private var asksHome = false
 
     /** Turns on the first [count] sensors which the fakes can tell. */
     private fun choose(count: Int) {
@@ -228,6 +235,9 @@ class SensorRunTest {
         store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
         limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
         retryLater = { retries++ }, needs = { needs(it) }, phoneFacts = { facts },
+        home = if (!asksHome) null else { server, ask ->
+            RunHome(server.homeKey, ask, cached = { null }, elapsed = { now }, answers = HomeAnswers())
+        },
         address = {
             lookups++
             verdict
@@ -468,6 +478,78 @@ class SensorRunTest {
         run(force = true)
         assertEquals(SensorResult.NO_CONNECTION, result())
         assertTrue(record().silent)
+    }
+
+    /** A thousandth of a degree north is about 111 m. */
+    private fun at(north: Double) = Fix(10.0 + north, 20.0, 10f, 0)
+
+    @Test
+    fun theSameAddressElsewhereIsNotLookedUpThereAgain() {
+        only(PhoneSensor.ADDRESS)
+        consent()
+        fix = at(0.0)
+        address = "Line"
+        run()
+        val sent = record().devices.getValue(PhoneSensor.ADDRESS).sent!!
+        fix = at(0.002)
+        now += 60_000
+        geocoded = 0
+        run()
+        assertEquals(1, geocoded)
+        assertEquals(1, server.updates.size)
+        assertEquals(sent.at, record().devices.getValue(PhoneSensor.ADDRESS).sent!!.at)
+        now += 60_000
+        run()
+        assertEquals(1, geocoded)
+    }
+
+    @Test
+    fun onlyTheAddressAndASilentServerCanStillClear() {
+        only(PhoneSensor.ADDRESS)
+        consent()
+        fix = at(0.0)
+        address = "Line"
+        run()
+        server.broken += "update "
+        fix = at(0.002)
+        address = "Other"
+        now += 60_000
+        run()
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        // back where the server's address is from
+        fix = at(0.0)
+        now += 60_000
+        run()
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
+    fun aRefusedPasswordIsTriedOnceWhenHomeIsAsked() {
+        asksHome = true
+        only(PhoneSensor.DISTANCE_HOME)
+        consent()
+        fix = at(0.0)
+        server.fail = "home" to DeviceFailure.SIGN_IN
+        run()
+        assertEquals(listOf("home"), server.calls.filter { it != "origin" })
+        assertEquals(SensorResult.SIGN_IN, result())
+        assertEquals(1, record().authFailures)
+    }
+
+    @Test
+    fun aLookUpWhichKeepsFailingIsTold() {
+        fun outcome(outcome: AddressLookup) = store.addressLookup(outcome)
+        store.setChoice(PhoneSensor.ADDRESS, true)
+        repeat(2) { outcome(AddressLookup.FAILED) }
+        assertFalse(store.state()!!.noAddress)
+        outcome(AddressLookup.FAILED)
+        assertTrue(store.state()!!.noAddress)
+        outcome(AddressLookup.FOUND)
+        assertFalse(store.state()!!.noAddress)
+        outcome(AddressLookup.MISSING)
+        assertTrue(store.state()!!.noAddress)
+        store.setChoice(PhoneSensor.ADDRESS, false)
+        assertFalse(store.state()!!.noAddress)
     }
 
     @Test

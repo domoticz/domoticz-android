@@ -6,12 +6,19 @@ import java.util.concurrent.TimeUnit
 /** The address of a position, as the first line of it; null when it is not known. */
 interface AddressSource {
     fun address(fix: Fix): String? = null
+
+    /** How the look-up of this run went, or null when there was none. */
+    fun outcome(): AddressLookup? = null
 }
+
+/** [MISSING] is a phone which has nothing to look addresses up with. */
+enum class AddressLookup { FOUND, FAILED, MISSING }
 
 /** Looks the address up once in a run, which has one position. A failure or an empty answer is no address. */
 class RunAddress(
     private val lookUp: (Fix) -> String?,
     private val found: (String) -> Unit = {},
+    private val present: () -> Boolean = { true },
 ) : AddressSource {
     private var asked = false
     private var line: String? = null
@@ -28,6 +35,13 @@ class RunAddress(
         }
         return line
     }
+
+    override fun outcome(): AddressLookup? = when {
+        !asked -> null
+        line != null -> AddressLookup.FOUND
+        present() -> AddressLookup.FAILED
+        else -> AddressLookup.MISSING
+    }
 }
 
 /** The address of the last run in this process, for the pages: they never look one up. */
@@ -37,6 +51,10 @@ object LastRunAddress : AddressSource {
 
     fun keep(line: String) {
         last = line
+    }
+
+    fun clear() {
+        last = null
     }
 
     override fun address(fix: Fix): String? = last

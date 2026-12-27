@@ -3,6 +3,9 @@ package nl.hnogames.domoticz.sensors
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import nl.hnogames.domoticz.sensors.source.AddressLookup
+import nl.hnogames.domoticz.sensors.source.LastRunAddress
+import nl.hnogames.domoticz.sensors.source.LastRunHome
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import org.json.JSONArray
@@ -138,6 +141,8 @@ class SensorState(
     val noPosition: Set<PhoneSensor> = emptySet(),
     /** The last run which asked found no location set in Domoticz. */
     val noHome: Boolean = false,
+    /** The phone has no address look-up, or it failed run upon run. */
+    val noAddress: Boolean = false,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -197,6 +202,12 @@ class SensorStore(
             located.forEach { devices.optJSONObject(it.id)?.remove(SENT) }
         }
         noPosition(document, located.associateWith { true })
+        // nor in memory, for the pages
+        if (PhoneSensor.ADDRESS in located) {
+            document.remove(ADDRESS_FAILS)
+            LastRunAddress.clear()
+        }
+        if (located.any { it.needsHome }) LastRunHome.clear()
     }
 
     /** For each location sensor which a run read, whether it got a position. */
@@ -207,6 +218,16 @@ class SensorStore(
     }
 
     fun noHome(missing: Boolean): Boolean = write { if (missing) it.put(NO_HOME, true) else it.remove(NO_HOME) }
+
+    fun addressLookup(outcome: AddressLookup): Boolean = write {
+        val state = state(it)
+        if (outcome == AddressLookup.FOUND || !state.on || !state.chosen(PhoneSensor.ADDRESS)) {
+            it.remove(ADDRESS_FAILS)
+        } else {
+            val fails = if (outcome == AddressLookup.MISSING) NO_ADDRESS_AT else it.optInt(ADDRESS_FAILS) + 1
+            it.put(ADDRESS_FAILS, minOf(fails, NO_ADDRESS_AT))
+        }
+    }
 
     private fun noPosition(document: JSONObject, found: Map<PhoneSensor, Boolean>) {
         val without = noPosition(document).toMutableSet()
@@ -253,7 +274,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -430,6 +451,7 @@ class SensorStore(
             consent = consent(document),
             noPosition = noPosition(document),
             noHome = document.optBoolean(NO_HOME),
+            noAddress = document.optInt(ADDRESS_FAILS) >= NO_ADDRESS_AT,
         )
     }
 
@@ -594,6 +616,10 @@ class SensorStore(
         private const val SENT = "sent"
         private const val NO_POSITION = "noPosition"
         private const val NO_HOME = "noHome"
+        private const val ADDRESS_FAILS = "addressFails"
+
+        /** How many runs in a row without an address are told. */
+        const val NO_ADDRESS_AT = 3
         private const val ADDRESS_AT = "addressAt"
         private const val NVALUE = "n"
         private const val SVALUE = "s"

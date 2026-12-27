@@ -24,7 +24,7 @@ import nl.hnogames.domoticz.sensors.source.AndroidFusedLocation
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
 import nl.hnogames.domoticz.sensors.source.AndroidAddresses
 import nl.hnogames.domoticz.sensors.source.LastRunAddress
-import nl.hnogames.domoticz.sensors.source.LastRunHome
+import nl.hnogames.domoticz.sensors.source.homeKey
 import nl.hnogames.domoticz.sensors.source.RunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticz.sensors.source.RunHome
@@ -68,6 +68,8 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis())
             return
         }
+        // the server of the run itself, which can be another one when it was switched just now
+        var server = target
         SensorRun(
             store = store,
             servers = servers,
@@ -75,16 +77,19 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             reader = SensorReader.of(
                 context,
                 RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
-                target?.let { home(context, it) } ?: LastRunHome,
-                RunAddress(AndroidAddresses(context)::line, LastRunAddress::keep),
+                addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
             ),
+            home = { of, ask ->
+                server = of
+                home(context, of, ask)
+            },
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
             address = { origin ->
                 SafeAddress.check(origin, home = { ip ->
-                    target?.let { HomeConnection.of(context, it, ip).verdict } ?: HomeVerdict.NOT_SET
+                    server?.let { HomeConnection.of(context, it, ip).verdict } ?: HomeVerdict.NOT_SET
                 })
             },
             onWifi = { onWifi(context) },
@@ -96,9 +101,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
 
-    private fun home(context: Context, server: ServerInfo) = RunHome(
-        "${server.serverName}\n${server.localServerUrl}\n${server.remoteServerUrl}",
-        ask = { DomoticzVirtualDevices(context, server).home() },
+    private fun home(context: Context, server: ServerInfo, ask: () -> Position?) = RunHome(
+        server.homeKey,
+        ask = ask,
         cached = { server.getConfigInfo(context)?.let { HomeAnswer(HomeRule.position(it.latitude, it.longitude)) } },
         elapsed = SystemClock::elapsedRealtime,
     )

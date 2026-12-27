@@ -14,6 +14,9 @@ import nl.hnogames.domoticz.sensors.source.Fix
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
 import nl.hnogames.domoticz.sensors.source.HomeAnswers
 import nl.hnogames.domoticz.sensors.source.RunHome
+import nl.hnogames.domoticz.sensors.source.homeKey
+import nl.hnogames.domoticzapi.Containers.ServerInfo
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -117,20 +120,52 @@ class HomeRuleTest {
     }
 
     @Test
-    fun noLocationInDomoticzIsAskedAgainAfterAnHour() {
+    fun noLocationInDomoticzIsAskedAgainEveryRun() {
         val answers = HomeAnswers()
-        var now = 0L
         var set: Position? = null
-        fun run() = RunHome("a", ask = { set }, cached = { null }, elapsed = { now }, answers = answers).home()
-        assertEquals(null, run()!!.home)
-        set = Position(10.0, 20.0)
-        now += HomeAnswers.KEEP_NONE_MS - 1
-        assertEquals(null, run()!!.home)
-        now += 1
-        assertEquals(10.0, run()!!.home!!.latitude, 0.0)
-        // a found one still holds for a day
-        set = null
-        now += HomeAnswers.KEEP_MS - 1
-        assertEquals(10.0, run()!!.home!!.latitude, 0.0)
+        fun run() = RunHome("a", ask = { set }, cached = { null }, elapsed = { 0 }, answers = answers).home()
+        assertNull(run()!!.home)
+        set = Position(1.0, 2.0)
+        assertEquals(1.0, run()!!.home!!.latitude, 0.0)
+    }
+
+    @Test
+    fun theLastShownHomeIsThatOfItsServer() {
+        val answers = HomeAnswers()
+        RunHome("a", ask = { Position(1.0, 2.0) }, cached = { null }, elapsed = { 0 }, answers = answers).home()
+        assertEquals(1.0, answers.last("a")!!.home!!.latitude, 0.0)
+        assertNull(answers.last("b"))
+        answers.clear()
+        assertNull(answers.last("a"))
+    }
+
+    @Test
+    fun theKeyOfAServerTellsPortsApart() {
+        fun server(port: String) = ServerInfo().apply {
+            serverName = "Home"
+            setServerUniqueId("h")
+            remoteServerUrl = "home.example"
+            remoteServerPort = port
+        }
+        assertNotEquals(server("80").homeKey, server("81").homeKey)
+    }
+
+    @Test
+    fun aPlaceIsKeptUntilItIsSurelyLeft() {
+        val work = NamedPlace("Work", 10.0, 20.0, 100)
+        val gym = NamedPlace("Gym", 10.0015, 20.0, 100)
+        val places = listOf(work, gym)
+        fun now(north: Double, before: NamedPlace?, accuracy: Float = 10f) =
+            PlaceRule.current(places, fix(north, accuracy), before)?.name
+        // in both, the nearest; what was told stays
+        assertEquals("Gym", now(0.0008, null))
+        assertEquals("Work", now(0.0008, work))
+        // 133 m: within the margin of 50, not within the radius
+        assertNull(now(-0.0012, null))
+        assertEquals("Work", now(-0.0012, work))
+        assertNull(now(-0.0015, work))
+        // 167 m, and the position is no better than 80 m
+        assertEquals("Work", now(-0.0015, work, accuracy = 80f))
+        assertEquals("Gym", now(0.0016, work))
     }
 }

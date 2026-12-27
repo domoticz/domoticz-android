@@ -40,10 +40,19 @@ object HomeRule {
 }
 
 object PlaceRule {
-    /** The nearest of the places within whose radius the phone is; null when it is in none. */
-    fun current(places: List<NamedPlace>, fix: Fix): NamedPlace? = places
-        .map { it to LocationRule.metres(fix.latitude, fix.longitude, it.latitude, it.longitude) }
-        .filter { (place, distance) -> distance <= place.radius }
-        .minByOrNull { it.second }
-        ?.first
+    /** How far past its radius a place is kept at least. */
+    const val LEAVE_M = 50.0
+
+    /**
+     * [before] while the phone is within its radius and a margin, which is how exact the position is and at least
+     * [LEAVE_M], so that a position on the edge or in two places does not switch to and fro. Else the nearest of the
+     * places within whose radius the phone is; null when it is in none.
+     */
+    fun current(places: List<NamedPlace>, fix: Fix, before: NamedPlace? = null): NamedPlace? {
+        fun metres(place: NamedPlace) =
+            LocationRule.metres(fix.latitude, fix.longitude, place.latitude, place.longitude)
+        val margin = maxOf(LEAVE_M, fix.accuracy?.toDouble() ?: 0.0)
+        if (before != null && metres(before) <= before.radius + margin) return before
+        return places.filter { metres(it) <= it.radius }.minByOrNull(::metres)
+    }
 }

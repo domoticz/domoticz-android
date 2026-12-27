@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.HomeSource
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -62,7 +63,7 @@ class SensorRun(
     private val store: SensorStore,
     private val servers: List<ServerInfo>,
     private val connect: (ServerInfo) -> VirtualDevices,
-    private val reader: SensorReader,
+    reader: SensorReader,
     private val defaultPhoneName: String,
     private val paused: () -> Boolean,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -81,7 +82,11 @@ class SensorRun(
     private val phoneFacts: (SensorNeeds) -> PhoneFacts = { PhoneFacts() },
     /** Blocks while a name is looked up. Nothing goes over http when not told otherwise. */
     private val address: (String?) -> AddressVerdict = { SafeAddress.check(it, home = { HomeVerdict.NOT_SET }) },
+    /** Home as this run's server has it; the second argument asks that server. */
+    private val home: ((ServerInfo, () -> Position?) -> HomeSource)? = null,
 ) {
+    private var reader = reader
+
     /** Whether the gate let any sensor through in this run. */
     private var passed = false
 
@@ -96,7 +101,7 @@ class SensorRun(
 
     /** [last] is what the server has, when it has something. */
     private fun value(sensor: PhoneSensor, last: Sent? = null): SensorValue? {
-        val value = reader.read(sensor, last?.addressAt)?.let { SensorEncoder.encode(sensor, it) }
+        val value = reader.read(sensor, last?.addressAt, last?.svalue)?.let { SensorEncoder.encode(sensor, it) }
         if (sensor.location) positions[sensor] = value != null || reader.located()
         if (sensor.needsHome && reader.located()) reader.homeAnswer()?.let { noHome = it.home == null }
         return value
@@ -133,6 +138,12 @@ class SensorRun(
         val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
             elapsed() - start >= limits.millis
         }
+        home?.let { source ->
+            reader = reader.withHome(source(target) {
+                context.mayAsk()
+                context.api.home()
+            })
+        }
         val result = try {
             work(context, force)
         } catch (e: StopRun) {
@@ -142,6 +153,7 @@ class SensorRun(
         }
         if (positions.isNotEmpty()) store.positions(positions)
         noHome?.let { store.noHome(it) }
+        reader.addressOutcome()?.let { store.addressLookup(it) }
         val now = store.state() ?: return
         // of a run which another server took over, nothing is said
         if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
@@ -279,6 +291,20 @@ class SensorRun(
     private fun held(context: RunContext, state: SensorState, sensor: PhoneSensor, known: Verdicts) =
         waitsForWifi(state, sensor) || passage(context, state, sensor, known).block != null
 
+    /**
+     * The same line at another spot: nothing to send, and the spot is kept so that it is not looked up again there.
+     */
+    private fun noteUnchangedAddress(context: RunContext, sensor: PhoneSensor, sent: Sent?, value: SensorValue) {
+        if (sensor != PhoneSensor.ADDRESS || sent == null || value.addressAt == null ||
+            value.svalue != sent.svalue || value.nvalue != sent.nvalue
+        ) return
+        context.save { record ->
+            record.changed(sensor) { device ->
+                device.copy(sent = device.sent?.let { Sent(it.nvalue, it.svalue, it.at, value.addressAt) })
+            }
+        }
+    }
+
     /** What is due now, each sensor read once. */
     private fun pending(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, ListedDevice>,
@@ -301,6 +327,7 @@ class SensorRun(
             }
             if (waits) return@mapNotNull null
             val value = value(sensor, device.sent)?.let { SendPlan.settled(it, device.sent) } ?: return@mapNotNull null
+            noteUnchangedAddress(context, sensor, device.sent, value)
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
             val wrong = on != null && on != (value.nvalue == 1)

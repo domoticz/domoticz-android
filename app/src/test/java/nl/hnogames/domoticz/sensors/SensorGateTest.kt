@@ -53,6 +53,13 @@ class SensorGateTest {
 
     @Test
     fun onlyTheLocationSensorsAreHeldByTheGate() {
+        assertEquals(
+            setOf(
+                PhoneSensor.COORDINATES, PhoneSensor.DISTANCE_HOME, PhoneSensor.AT_HOME, PhoneSensor.CURRENT_PLACE,
+                PhoneSensor.ADDRESS,
+            ),
+            PhoneSensor.values().filter { it.location }.toSet(),
+        )
         val located = SensorNeeds(location = true, feature = Feature.SENSOR_LOCATION)
         PhoneSensor.values().forEach {
             assertEquals(it.name, if (it.location) located else SensorNeeds(), it.needs)

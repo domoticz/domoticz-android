@@ -13,6 +13,8 @@ import java.util.concurrent.atomic.AtomicReference
 class AndroidAddresses(context: Context) {
     private val app = context.applicationContext
 
+    fun present(): Boolean = Geocoder.isPresent()
+
     fun line(fix: Fix): String? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(app, Locale.getDefault())
