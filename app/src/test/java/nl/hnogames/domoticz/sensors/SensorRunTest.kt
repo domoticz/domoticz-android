@@ -724,6 +724,18 @@ class SensorRunTest {
     }
 
     @Test
+    fun aSensorWithoutAValueCostsNoLists() {
+        run()
+        val silent = PhoneSensor.values().first { reader().read(it) == null }
+        store.setChoice(silent, true)
+        server.calls.clear()
+        run()
+        assertEquals(0, server.count("hardware"))
+        assertEquals(0, server.count("all"))
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
     fun aLostConnectionAsksForOneMoreRun() {
         run()
         assertEquals(0, retries)

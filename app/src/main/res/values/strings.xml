@@ -2212,6 +2212,7 @@
     <string name="sensors_value_percent">%1$s%%</string>
     <string name="sensors_value_celsius">%1$s °C</string>
     <string name="sensors_value_unit">%1$s %2$s</string>
+    <string name="sensors_unseen">Domoticz does not show the device which was made for this. Turn it off and on to make it again.</string>
     <string name="sensors_missing">Domoticz no longer shows this device.</string>
     <string name="sensors_different">This device in Domoticz is not the one the app made. Nothing is sent to it.</string>
     <string name="sensors_forbidden">This account can\'t see or operate this device.</string>

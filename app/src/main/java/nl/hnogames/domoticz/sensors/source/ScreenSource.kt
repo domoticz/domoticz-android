@@ -11,7 +11,7 @@ interface ScreenSource {
     fun deviceSecure(): Boolean? = null
     fun keyguardSecure(): Boolean? = null
 
-    /** From 0 to 255. */
+    /** As the phone's setting has it. The scale differs per phone, see [brightnessMax]. */
     fun brightness(): Int? = null
 
     /** The most [brightness] can be on this phone. */

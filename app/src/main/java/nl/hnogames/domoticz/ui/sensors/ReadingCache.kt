@@ -10,6 +10,7 @@ class Seen(val value: SensorValue?)
 class ReadingCache(private val clock: () -> Long) {
     private val seen = HashMap<PhoneSensor, Pair<Seen, Long>>()
     private val expired = HashSet<PhoneSensor>()
+    private var round = 0
 
     /** Null when not asked yet; an old answer stays until the new one is there. */
     fun get(sensor: PhoneSensor): Seen? = seen[sensor]?.first
@@ -21,13 +22,19 @@ class ReadingCache(private val clock: () -> Long) {
 
     /** Every answer is old from now on; it stays shown until the new one is there. */
     fun expire() {
+        round++
         expired += seen.keys
     }
+
+    /** To be noted when a read starts, and given to [put] with its answer. */
+    fun round(): Int = round
 
     /** How long to collect wishes before reading: not at all for one whose row has no answer yet. */
     fun delay(sensors: Collection<PhoneSensor>): Long = if (sensors.any { it !in seen }) 0L else COMBINE_MS
 
-    fun put(sensor: PhoneSensor, value: SensorValue?) {
+    /** An answer of a read which started before the last [expire] is dropped. */
+    fun put(sensor: PhoneSensor, value: SensorValue?, asked: Int = round) {
+        if (asked != round) return
         seen[sensor] = Seen(value) to clock()
         expired -= sensor
     }

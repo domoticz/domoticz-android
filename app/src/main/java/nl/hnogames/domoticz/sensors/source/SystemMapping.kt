@@ -32,11 +32,30 @@ object SystemMapping {
      */
     private const val LEAST_MICRO_AMPERES = 10_000
 
-    /** A current of 0 is what phones which do not measure it give. */
-    fun batteryPower(microAmperes: Int, millivolts: Int): SensorReading? {
-        if (microAmperes == Int.MIN_VALUE || abs(microAmperes) < LEAST_MICRO_AMPERES || millivolts <= 0) return null
+    /**
+     * Positive while the battery charges, negative while it drains. Phones differ in the sign of their current, so the
+     * [status] decides it: discharging is negative, charging positive. A drain on a weak charger then shows as positive
+     * too, as nothing tells which sign this phone uses. With another status the phone's own sign stays.
+     *
+     * A full or not charging battery with next to no current gives 0, so that the last charging power does not stay.
+     * Else a current of 0 is what phones which do not measure it give.
+     */
+    fun batteryPower(microAmperes: Int, millivolts: Int, status: Int): SensorReading? {
+        if (microAmperes == Int.MIN_VALUE || millivolts <= 0) return null
+        if (abs(microAmperes) < LEAST_MICRO_AMPERES) {
+            val idle = status == BatteryManager.BATTERY_STATUS_FULL ||
+                status == BatteryManager.BATTERY_STATUS_NOT_CHARGING
+            return if (idle) SensorReading.Decimal(0.0) else null
+        }
         val watts = microAmperes.toDouble() * millivolts / 1e9
-        return if (abs(watts) > MOST_WATTS) null else SensorReading.Decimal(watts)
+        if (abs(watts) > MOST_WATTS) return null
+        return SensorReading.Decimal(
+            when (status) {
+                BatteryManager.BATTERY_STATUS_DISCHARGING -> -abs(watts)
+                BatteryManager.BATTERY_STATUS_CHARGING -> abs(watts)
+                else -> watts
+            },
+        )
     }
 
     /**

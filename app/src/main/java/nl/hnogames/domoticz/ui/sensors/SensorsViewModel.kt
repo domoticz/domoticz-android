@@ -46,12 +46,13 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
         val batch = waiting.toList()
         waiting.clear()
         reading.addAll(batch)
+        val round = cache.round()
         executor.execute {
             val reader = SensorReader.of(getApplication())
             reader.prepare(batch)
             val values = batch.map { sensor -> sensor to reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } }
             main.post {
-                values.forEach { (sensor, value) -> cache.put(sensor, value) }
+                values.forEach { (sensor, value) -> cache.put(sensor, value, round) }
                 reading.removeAll(batch.toSet())
                 changes.value = Unit
             }

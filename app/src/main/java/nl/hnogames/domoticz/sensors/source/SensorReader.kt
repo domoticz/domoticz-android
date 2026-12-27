@@ -59,7 +59,7 @@ class SensorReader(
             PhoneSensor.NEXT_ALARM -> source.nextAlarm()?.let { PhoneMapping.alarm(it, zone()) }
             PhoneSensor.BATTERY_STATE -> battery()?.let(SystemMapping::batteryState)
             PhoneSensor.BATTERY_POWER -> battery()?.let { battery ->
-                system.batteryCurrent()?.let { SystemMapping.batteryPower(it, battery.voltage) }
+                system.batteryCurrent()?.let { SystemMapping.batteryPower(it, battery.voltage, battery.status) }
             }
             PhoneSensor.CHARGE_TIME_LEFT -> system.chargeTime()?.let { millis ->
                 battery()?.let { SystemMapping.chargeTime(it.status, millis, it.scale > 0 && it.level >= it.scale) }

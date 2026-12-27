@@ -31,7 +31,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
-enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE }
+enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
@@ -225,6 +225,8 @@ object SensorsModel {
                 state.on && chosen && device?.problem == DeviceProblem.MISSING -> SensorStatus.MISSING
                 state.on && chosen && device?.problem == DeviceProblem.DIFFERENT -> SensorStatus.DIFFERENT
                 state.on && chosen && device?.problem == DeviceProblem.FORBIDDEN -> SensorStatus.FORBIDDEN
+                // made and never listed: only turning the sensor off and on asks again
+                state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 seen != null && seen.value == null -> SensorStatus.UNREADABLE
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE

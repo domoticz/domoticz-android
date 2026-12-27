@@ -154,6 +154,15 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aDeviceWhichWasNeverListedSaysSoAtItsSensor() {
+        store.setOn(true)
+        val record = ServerRecord(
+            devices = mapOf(PhoneSensor.BATTERY_LEVEL to StoredDevice("Model Battery level", createdIdx = 5)),
+        )
+        assertEquals(SensorStatus.UNSEEN, rows(record).sensor(PhoneSensor.BATTERY_LEVEL).status)
+    }
+
+    @Test
     fun aPauseIsToldWithItsEnd() {
         store.setOn(true)
         val refused = ServerRecord(authFailures = 1, failedAt = 1_000)

@@ -63,20 +63,36 @@ class SystemMappingTest {
         for (sensor in listOf(PhoneSensor.BATTERY_POWER, PhoneSensor.APP_VERSION, PhoneSensor.MOBILE_DATA_SENT)) {
             assertNull(sensor.name, reader.read(sensor))
         }
-        assertNull(SystemMapping.batteryPower(0, 4000))
-        assertNull(SystemMapping.batteryPower(Int.MIN_VALUE, 4000))
-        assertNull(SystemMapping.batteryPower(500, -1))
+        val draining = BatteryManager.BATTERY_STATUS_DISCHARGING
+        assertNull(SystemMapping.batteryPower(0, 4000, draining))
+        assertNull(SystemMapping.batteryPower(Int.MIN_VALUE, 4000, draining))
+        assertNull(SystemMapping.batteryPower(500, -1, draining))
         // milliamperes times a thousand too many
-        assertNull(SystemMapping.batteryPower(Int.MAX_VALUE, 4000))
+        assertNull(SystemMapping.batteryPower(Int.MAX_VALUE, 4000, draining))
         // milliamperes where microamperes are meant
-        assertNull(SystemMapping.batteryPower(-500, 4000))
-        assertNull(SystemMapping.batteryPower(9_999, 4000))
+        assertNull(SystemMapping.batteryPower(-500, 4000, draining))
+        assertNull(SystemMapping.batteryPower(9_999, 4000, BatteryManager.BATTERY_STATUS_CHARGING))
         assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, -1))
         assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_UNKNOWN, -1))
         assertNull(SystemMapping.cycles(0))
         assertNull(SystemMapping.memory(0))
         assertNull(SystemMapping.standbyGroup(50))
         assertNull(SystemMapping.batteryState(BatteryRaw()))
+    }
+
+    @Test
+    fun theStatusGivesThePowerItsSign() {
+        fun watts(current: Int, status: Int) =
+            (SystemMapping.batteryPower(current, 4000, status) as SensorReading.Decimal?)?.value
+        for (current in listOf(500_000, -500_000)) {
+            assertEquals(-2.0, watts(current, BatteryManager.BATTERY_STATUS_DISCHARGING)!!, 0.0)
+            assertEquals(2.0, watts(current, BatteryManager.BATTERY_STATUS_CHARGING)!!, 0.0)
+        }
+        assertEquals(-2.0, watts(-500_000, BatteryManager.BATTERY_STATUS_NOT_CHARGING)!!, 0.0)
+        for (status in listOf(BatteryManager.BATTERY_STATUS_FULL, BatteryManager.BATTERY_STATUS_NOT_CHARGING)) {
+            assertEquals(0.0, watts(0, status)!!, 0.0)
+            assertEquals(0.0, watts(-9_000, status)!!, 0.0)
+        }
     }
 
     @Test

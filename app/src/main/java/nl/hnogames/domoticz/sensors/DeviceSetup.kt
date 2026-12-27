@@ -39,20 +39,25 @@ internal class DeviceSetup(
         if (missing.isEmpty()) return null
         val record = run.record()
         if (record.creationRefused) return SensorResult.NO_RIGHTS
-        val pending = missing.filterNot { sensor ->
+        val due = missing.filterNot { sensor ->
             record.devices[sensor]?.let { SensorBackoff.waiting(it.refusals, it.refusedAt, clock()) } == true
         }
         // what was told when it was refused stays
-        val held = if (run.state().lastResult == SensorResult.FAILED) SensorResult.FAILED else SensorResult.REFUSED
-        if (pending.isEmpty()) return held
+        val refused = if (run.state().lastResult == SensorResult.FAILED) SensorResult.FAILED else SensorResult.REFUSED
+        if (due.isEmpty()) return refused
+        // before anything is asked: a sensor which stays without a value would cost the lists in every run. One which
+        // was asked for already is looked for whatever it says.
+        reader.prepare(due)
+        val pending = due.filter { record.devices[it]?.createdIdx != null || (!held(it) && readable(it)) }
+        if (pending.isEmpty()) return refused.takeIf { due.size < missing.size }
         // nothing can be made while the hardware is rejected
         if (record.hardwareIdx == null &&
             SensorBackoff.waiting(record.hardwareRefusals, record.hardwareRefusedAt, clock())
-        ) return held
+        ) return refused
         return try {
             create(record, pending, verified, defaultPhoneName)
                 ?: SensorResult.FAILED.takeIf { unseen }
-                ?: held.takeIf { pending.size < missing.size }
+                ?: refused.takeIf { due.size < missing.size }
         } catch (e: Refused) {
             e.result
         }
@@ -117,7 +122,6 @@ internal class DeviceSetup(
 
     private fun createDevices(pending: List<PhoneSensor>, hardwareIdx: Int, phone: String) {
         var listed: List<ListedDevice>? = null
-        reader.prepare(pending)
         for (sensor in pending) {
             if (!run.sends(sensor)) continue
             val all = listed ?: run.api.allDevices().also { listed = it }
