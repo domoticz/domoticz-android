@@ -44,6 +44,10 @@ enum class SensorText(val sent: String) {
     CLOSED("Closed"),
     HALF_OPEN("Half open"),
     OPEN("Open"),
+    MOBILE_5G("5G"),
+    MOBILE_4G("4G"),
+    MOBILE_3G("3G"),
+    MOBILE_2G("2G"),
 }
 
 /** What was read from the phone. Not data classes: a value must not end up in a toString. */

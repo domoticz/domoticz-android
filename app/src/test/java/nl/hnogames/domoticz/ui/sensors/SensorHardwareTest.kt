@@ -13,6 +13,8 @@ class SensorHardwareTest {
             PhoneSensor.BLUETOOTH to PackageManager.FEATURE_BLUETOOTH,
             PhoneSensor.BLUETOOTH_DEVICES to PackageManager.FEATURE_BLUETOOTH,
             PhoneSensor.BEACON_SCANNING to PackageManager.FEATURE_BLUETOOTH_LE,
+            PhoneSensor.NETWORK_TYPE to PackageManager.FEATURE_TELEPHONY,
+            PhoneSensor.SIM_2_OPERATOR to PackageManager.FEATURE_TELEPHONY,
             PhoneSensor.WIFI_ON to PackageManager.FEATURE_WIFI,
             PhoneSensor.WIFI_SPEED to PackageManager.FEATURE_WIFI,
             PhoneSensor.WIFI_FREQUENCY to PackageManager.FEATURE_WIFI,

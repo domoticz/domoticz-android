@@ -7,6 +7,7 @@ import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.PlaceRule
 import nl.hnogames.domoticz.sensors.Position
 import nl.hnogames.domoticz.sensors.SensorReading
+import nl.hnogames.domoticz.sensors.SensorText
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -200,6 +201,10 @@ class SensorReader(
             PhoneSensor.CURRENT_PLACE -> place(before)
             PhoneSensor.BLUETOOTH_DEVICES -> network.bluetoothDevices()?.let { SensorReading.Whole(it.toLong()) }
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
+            PhoneSensor.NETWORK_TYPE -> network.dataNetworkType()?.let(PhoneMapping::networkType)
+            PhoneSensor.SIM_2_OPERATOR -> network.secondSimOperator()?.let {
+                if (it.isEmpty()) SensorReading.Text(SensorText.NONE) else SensorReading.Words.of(it)
+            }
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service

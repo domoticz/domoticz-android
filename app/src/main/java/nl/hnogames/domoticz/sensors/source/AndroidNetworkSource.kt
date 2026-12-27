@@ -8,10 +8,13 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
 import nl.hnogames.domoticz.app.AppController
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.PermissionGate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -48,6 +51,31 @@ class AndroidNetworkSource(context: Context) : NetworkSource {
         val manager = service<ConnectivityManager>() ?: return null
         val properties = manager.getLinkProperties(manager.activeNetwork ?: return null) ?: return null
         return properties.linkAddresses.map { HostAddress(it.address, it.flags) }
+    }
+
+    // READ_BASIC_PHONE_STATE from Android 13, else the phone permission
+    @Suppress("MissingPermission")
+    override fun dataNetworkType(): Int? {
+        if (Build.VERSION.SDK_INT < 29 || !PermissionGate.isUsable(context, Feature.SENSOR_NETWORK_TYPE)) return null
+        return try {
+            telephony()?.dataNetworkType
+        } catch (e: SecurityException) {
+            null
+        }
+    }
+
+    @Suppress("MissingPermission")
+    override fun secondSimOperator(): String? {
+        if (Build.VERSION.SDK_INT < 29 || !PermissionGate.isUsable(context, Feature.SENSOR_PHONE)) return null
+        if (telephony() == null) return null
+        val subscriptions = service<SubscriptionManager>() ?: return null
+        return try {
+            val second = subscriptions.getActiveSubscriptionInfoForSimSlotIndex(1) ?: return ""
+            // a SIM without a name is not the same as no SIM
+            second.carrierName?.toString()?.takeIf { it.isNotBlank() }
+        } catch (e: SecurityException) {
+            null
+        }
     }
 
     override fun operatorName(): String? = telephony()?.networkOperatorName

@@ -36,4 +36,10 @@ interface NetworkSource {
 
     /** Whether this app is scanning for beacons. */
     fun beaconScanning(): Boolean? = null
+
+    /** A TelephonyManager.NETWORK_TYPE_* of mobile data. */
+    fun dataNetworkType(): Int? = null
+
+    /** The operator of the SIM in the second slot, empty when there is no SIM. */
+    fun secondSimOperator(): String? = null
 }

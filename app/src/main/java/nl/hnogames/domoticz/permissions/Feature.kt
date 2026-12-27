@@ -14,7 +14,11 @@ enum class Feature {
     /** The phone sensors which tell where the phone is. */
     SENSOR_LOCATION,
     /** The phone sensor which counts the connected Bluetooth devices. */
-    SENSOR_BLUETOOTH
+    SENSOR_BLUETOOTH,
+    /** Phone sensors which need the phone permission. */
+    SENSOR_PHONE,
+    /** The mobile network type sensor: a question up to Android 12 only. */
+    SENSOR_NETWORK_TYPE
 }
 
 /** Result of evaluating a [Feature] against the granted permissions. */

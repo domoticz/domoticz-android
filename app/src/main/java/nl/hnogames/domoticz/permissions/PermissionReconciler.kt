@@ -44,7 +44,7 @@ object PermissionReconciler {
                 } || (!EntitlementRepository.isPaused() && sensorsUseHomeWifi(SensorStore.of(context).state(), servers))
             }.getOrDefault(false)
             Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
-            Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH ->
+            Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH, Feature.SENSOR_PHONE, Feature.SENSOR_NETWORK_TYPE ->
                 anySensorNeeds(feature, SensorStore.of(context).state())
         }
     }
@@ -68,6 +68,7 @@ object PermissionReconciler {
             PermissionRegistry.FINE in missing && PermissionGate.isGranted(context, PermissionRegistry.COARSE) -> R.string.perm_need_precise
             PermissionRegistry.FINE in missing || PermissionRegistry.COARSE in missing -> R.string.perm_need_location
             PermissionRegistry.BT_SCAN in missing || PermissionRegistry.BT_CONNECT in missing -> R.string.perm_need_nearby
+            PermissionRegistry.PHONE_STATE in missing -> R.string.perm_need_phone
             PermissionRegistry.CAMERA in missing -> R.string.perm_need_camera
             PermissionRegistry.AUDIO in missing -> R.string.perm_need_microphone
             PermissionRegistry.NOTIFICATIONS in missing -> R.string.perm_need_notifications
@@ -89,6 +90,8 @@ object PermissionReconciler {
         Feature.LOCAL_NETWORK -> R.string.perm_name_local_network
         Feature.SENSOR_LOCATION -> R.string.perm_name_sensor_location
         Feature.SENSOR_BLUETOOTH -> R.string.perm_name_sensor_bluetooth
+        Feature.SENSOR_PHONE -> R.string.perm_name_sensor_phone
+        Feature.SENSOR_NETWORK_TYPE -> R.string.perm_name_sensor_network_type
     }
 
     /**

@@ -155,7 +155,12 @@ enum class PhoneSensor(
     BLUETOOTH_DEVICES("bluetooth_devices_connected", true, SensorDeviceType.custom("devices"),
         "Bluetooth devices connected", 1.0, SensorCategory.NETWORK, feature = Feature.SENSOR_BLUETOOTH),
     BEACON_SCANNING("beacon_scanning", true, SensorDeviceType.SWITCH, "Beacon scanning", null, SensorCategory.NETWORK,
-        icon = 18);
+        icon = 18),
+    // from Android 10 only: below that the phone permission would also give the IMEI to the app
+    NETWORK_TYPE("mobile_network_type", true, SensorDeviceType.TEXT, "Mobile network type", null, SensorCategory.NETWORK,
+        minApi = 29, feature = Feature.SENSOR_NETWORK_TYPE),
+    SIM_2_OPERATOR("sim_2_operator", true, SensorDeviceType.TEXT, "SIM 2 operator", null, SensorCategory.NETWORK,
+        minApi = 29, feature = Feature.SENSOR_PHONE);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME

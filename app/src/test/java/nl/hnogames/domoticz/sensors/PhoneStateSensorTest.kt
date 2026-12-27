@@ -1,0 +1,50 @@
+package nl.hnogames.domoticz.sensors
+
+import android.telephony.TelephonyManager
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.PermissionRegistry
+import nl.hnogames.domoticz.sensors.source.PhoneMapping
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PhoneStateSensorTest {
+    private fun asked(feature: Feature, sdk: Int): List<String> {
+        val spec = PermissionRegistry.specFor(feature, sdk)
+        return spec.foreground + listOfNotNull(spec.background)
+    }
+
+    @Test
+    fun thePhonePermissionIsNeverAskedBelowAndroid10() {
+        // DeviceUtils.getLegacyDeviceId reads the IMEI there once it is granted
+        for (sdk in 26..28) {
+            for (feature in Feature.values()) {
+                assertTrue("$feature $sdk", PermissionRegistry.PHONE_STATE !in asked(feature, sdk))
+            }
+        }
+        PhoneSensor.values()
+            .filter { it.feature == Feature.SENSOR_PHONE || it.feature == Feature.SENSOR_NETWORK_TYPE }
+            .forEach { assertTrue(it.name, it.minApi >= 29) }
+    }
+
+    @Test
+    fun theNetworkTypeAsksNothingFromAndroid13() {
+        for (sdk in 29..32) {
+            assertEquals(listOf(PermissionRegistry.PHONE_STATE), asked(Feature.SENSOR_NETWORK_TYPE, sdk))
+        }
+        for (sdk in 33..37) assertEquals(emptyList<String>(), asked(Feature.SENSOR_NETWORK_TYPE, sdk))
+        for (sdk in 29..37) assertEquals(listOf(PermissionRegistry.PHONE_STATE), asked(Feature.SENSOR_PHONE, sdk))
+    }
+
+    @Test
+    fun networkTypesAreToldByGeneration() {
+        fun told(type: Int) = (PhoneMapping.networkType(type) as SensorReading.Text?)?.value?.sent
+        assertEquals("None", told(TelephonyManager.NETWORK_TYPE_UNKNOWN))
+        assertEquals("2G", told(TelephonyManager.NETWORK_TYPE_EDGE))
+        assertEquals("3G", told(TelephonyManager.NETWORK_TYPE_HSPAP))
+        assertEquals("4G", told(TelephonyManager.NETWORK_TYPE_LTE))
+        assertEquals("5G", told(TelephonyManager.NETWORK_TYPE_NR))
+        assertNull(told(TelephonyManager.NETWORK_TYPE_IWLAN))
+    }
+}

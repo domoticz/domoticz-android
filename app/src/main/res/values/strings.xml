@@ -1053,6 +1053,14 @@
     <string name="perm_sensor_bluetooth_why">The number of connected Bluetooth devices is sent to your Domoticz server, without names or addresses. Android needs the Nearby devices permission to count them.</string>
     <string name="perm_sensor_bluetooth_denied">Without it the number of connected devices is not sent.</string>
     <string name="perm_name_sensor_bluetooth">Bluetooth devices sensor</string>
+    <string name="perm_sensor_phone_title">Phone permission for phone sensors</string>
+    <string name="perm_sensor_phone_why">The operator name of the second SIM is sent to your Domoticz server. Android calls this permission Phone: to make and manage calls. The app makes no calls and reads no numbers.</string>
+    <string name="perm_sensor_phone_denied">Without it the second SIM operator is not sent.</string>
+    <string name="perm_name_sensor_phone">SIM 2 operator sensor</string>
+    <string name="perm_sensor_network_type_title">Phone permission for the network type</string>
+    <string name="perm_sensor_network_type_why">The mobile network type (2G to 5G) is sent to your Domoticz server. Android calls this permission Phone: to make and manage calls. The app makes no calls and reads no numbers.</string>
+    <string name="perm_sensor_network_type_denied">Without it the network type is not sent.</string>
+    <string name="perm_name_sensor_network_type">Mobile network type sensor</string>
     <string name="perm_name_geofence">Places</string>
     <string name="perm_name_wifi">Wi-Fi</string>
     <string name="perm_name_local_ssid">Local server detection</string>
@@ -1066,6 +1074,7 @@
     <string name="perm_need_precise">precise location</string>
     <string name="perm_need_background">location access all the time</string>
     <string name="perm_need_nearby">the Nearby devices permission</string>
+    <string name="perm_need_phone">the Phone permission</string>
     <string name="perm_need_camera">camera access</string>
     <string name="perm_need_microphone">microphone access</string>
     <string name="perm_need_notifications">the notifications permission</string>
@@ -2221,6 +2230,9 @@
     <string name="sensors_name_bluetooth_devices">Bluetooth devices connected</string>
     <string name="sensors_note_bluetooth_devices">Only the number is sent, no names or addresses.</string>
     <string name="sensors_name_beacon_scanning">Beacon scanning</string>
+    <string name="sensors_name_network_type">Mobile network type</string>
+    <string name="sensors_note_network_type">Many phones report 5G which runs on top of 4G as 4G.</string>
+    <string name="sensors_name_sim_2_operator">SIM 2 operator</string>
     <string name="sensors_name_coordinates">Coordinates</string>
     <string name="sensors_name_distance_home">Distance to home</string>
     <string name="sensors_name_at_home">At home</string>

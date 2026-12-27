@@ -23,7 +23,8 @@ class PermissionReconcilerTest {
         val resting = Feature.values().filter { restsWithPremium(it, true) }
         assertEquals(
             listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON,
-                Feature.QR_SCAN, Feature.SPEECH, Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH).toSet(),
+                Feature.QR_SCAN, Feature.SPEECH, Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH,
+                Feature.SENSOR_PHONE, Feature.SENSOR_NETWORK_TYPE).toSet(),
             resting.toSet(),
         )
         assertEquals(emptyList<Feature>(), Feature.values().filter { restsWithPremium(it, false) })

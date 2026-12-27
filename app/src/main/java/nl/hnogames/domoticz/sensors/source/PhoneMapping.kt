@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.sensors.source
 import android.app.NotificationManager
 import android.media.AudioManager
 import android.os.BatteryManager
+import android.telephony.TelephonyManager
 import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.SensorText
 import java.time.Instant
@@ -32,6 +33,26 @@ object PhoneMapping {
         BatteryManager.BATTERY_PLUGGED_USB -> SensorText.USB
         BatteryManager.BATTERY_PLUGGED_WIRELESS -> SensorText.WIRELESS
         BatteryManager.BATTERY_PLUGGED_DOCK -> SensorText.DOCK
+        else -> null
+    }?.let { SensorReading.Text(it) }
+
+    /**
+     * The generation of a TelephonyManager.NETWORK_TYPE_*. 5G on top of a 4G network is reported as 4G by Android.
+     * Null for Wi-Fi calling, which is no mobile network.
+     */
+    fun networkType(type: Int): SensorReading? = when (type) {
+        TelephonyManager.NETWORK_TYPE_UNKNOWN -> SensorText.NONE
+        TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_CDMA,
+        TelephonyManager.NETWORK_TYPE_1xRTT, TelephonyManager.NETWORK_TYPE_IDEN, TelephonyManager.NETWORK_TYPE_GSM,
+        -> SensorText.MOBILE_2G
+        TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_EVDO_0,
+        TelephonyManager.NETWORK_TYPE_EVDO_A, TelephonyManager.NETWORK_TYPE_EVDO_B,
+        TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA, TelephonyManager.NETWORK_TYPE_HSPA,
+        TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_EHRPD,
+        TelephonyManager.NETWORK_TYPE_TD_SCDMA,
+        -> SensorText.MOBILE_3G
+        TelephonyManager.NETWORK_TYPE_LTE -> SensorText.MOBILE_4G
+        TelephonyManager.NETWORK_TYPE_NR -> SensorText.MOBILE_5G
         else -> null
     }?.let { SensorReading.Text(it) }
 

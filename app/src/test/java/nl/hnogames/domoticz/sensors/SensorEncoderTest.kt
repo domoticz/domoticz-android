@@ -140,6 +140,8 @@ class SensorEncoderTest {
                 "address|Address|f313|null",
                 "bluetooth_devices_connected|Bluetooth devices connected|f31f|1;devices",
                 "beacon_scanning|Beacon scanning|f449|null",
+                "mobile_network_type|Mobile network type|f313|null",
+                "sim_2_operator|SIM 2 operator|f313|null",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

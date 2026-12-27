@@ -95,6 +95,10 @@ class SensorUi(
                 R.string.sensors_name_bluetooth_devices, R.drawable.bluetooth_24px, R.string.sensors_note_bluetooth_devices,
             )
             PhoneSensor.BEACON_SCANNING -> SensorUi(R.string.sensors_name_beacon_scanning, R.drawable.bluetooth_24px)
+            PhoneSensor.NETWORK_TYPE -> SensorUi(
+                R.string.sensors_name_network_type, R.drawable.wifi_tethering_24px, R.string.sensors_note_network_type,
+            )
+            PhoneSensor.SIM_2_OPERATOR -> SensorUi(R.string.sensors_name_sim_2_operator, R.drawable.wifi_tethering_24px)
         }
     }
 }

@@ -9,6 +9,7 @@ object PermissionRegistry {
     const val BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION"
     const val BT_SCAN = "android.permission.BLUETOOTH_SCAN"
     const val BT_CONNECT = "android.permission.BLUETOOTH_CONNECT"
+    const val PHONE_STATE = "android.permission.READ_PHONE_STATE"
     const val CAMERA = "android.permission.CAMERA"
     const val AUDIO = "android.permission.RECORD_AUDIO"
     const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
@@ -84,6 +85,18 @@ object PermissionRegistry {
                 feature, if (sdkInt >= API_S) listOf(BT_CONNECT) else emptyList(), null, false, false, emptyList(),
                 R.drawable.bluetooth_24px, R.string.perm_sensor_bluetooth_title,
                 R.string.perm_sensor_bluetooth_why, R.string.perm_sensor_bluetooth_denied, 0
+            )
+            // never below Android 10: there the permission would also give the IMEI to the app
+            Feature.SENSOR_PHONE -> PermissionSpec(
+                feature, if (sdkInt >= API_Q) listOf(PHONE_STATE) else emptyList(), null, false, false, emptyList(),
+                R.drawable.wifi_tethering_24px, R.string.perm_sensor_phone_title,
+                R.string.perm_sensor_phone_why, R.string.perm_sensor_phone_denied, 0
+            )
+            // from Android 13 READ_BASIC_PHONE_STATE does, which is given without a question
+            Feature.SENSOR_NETWORK_TYPE -> PermissionSpec(
+                feature, if (sdkInt in API_Q until API_TIRAMISU) listOf(PHONE_STATE) else emptyList(), null, false,
+                false, emptyList(), R.drawable.wifi_tethering_24px, R.string.perm_sensor_network_type_title,
+                R.string.perm_sensor_network_type_why, R.string.perm_sensor_network_type_denied, 0
             )
         }
     }
