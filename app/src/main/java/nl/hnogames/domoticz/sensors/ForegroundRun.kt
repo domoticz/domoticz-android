@@ -7,7 +7,7 @@ import kotlin.concurrent.thread
 
 /**
  * Android gives some sensors only to an app which is on screen, and a periodic run rarely finds it there. So a run is
- * asked for when the app comes to the screen.
+ * asked for when the app comes to the screen. So is one when the runs are overdue.
  */
 object ForegroundRun {
     private const val TAG = "ForegroundRun"
@@ -17,8 +17,11 @@ object ForegroundRun {
     )
 
     /** Not more often than every 15 minutes, or the interval when that is shorter. */
-    fun due(state: SensorState, paused: Boolean, now: Long): Boolean {
-        if (!state.on || APP_OPEN.none { SensorPolicy.sends(it, state.chosen(it), paused) }) return false
+    fun due(state: SensorState, paused: Boolean, now: Long, up: Long = 0, boot: Int = 0): Boolean {
+        if (!state.on) return false
+        if (APP_OPEN.none { SensorPolicy.sends(it, state.chosen(it), paused) } &&
+            !SensorPolicy.overdue(state, paused, Moment(now, up, boot))
+        ) return false
         val wait = minOf(MOST_MINUTES, state.intervalMinutes) * 60_000L
         return now - state.foregroundAt !in 0 until wait
     }
@@ -34,8 +37,10 @@ object ForegroundRun {
                 if (!state.on) return@thread
                 // also puts the periodic run back, should it be gone
                 SensorScheduler.apply(app)
-                val now = System.currentTimeMillis()
-                if (due(state, EntitlementRepository.isPaused(), now) && store.setForegroundAt(now)) {
+                val now = SensorStore.moment(app)
+                if (due(state, EntitlementRepository.isPaused(), now.wall, now.up, now.boot) &&
+                    store.setForegroundAt(now.wall)
+                ) {
                     SensorScheduler.runNow(app)
                 }
             } catch (e: Exception) {

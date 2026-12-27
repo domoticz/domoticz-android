@@ -9,6 +9,9 @@ import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorIdentity
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorResult
+import nl.hnogames.domoticz.sensors.Moment
+import nl.hnogames.domoticz.sensors.SendPlan
+import nl.hnogames.domoticz.sensors.StoredDevice
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
@@ -31,7 +34,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
-enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN }
+enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
@@ -169,6 +172,9 @@ object SensorsModel {
         name: (PhoneSensor) -> String = { it.id },
         supported: (PhoneSensor) -> Boolean = { true },
         now: Long = System.currentTimeMillis(),
+        up: Long = 0,
+        boot: Int = 0,
+        onWifi: Boolean = true,
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -189,7 +195,7 @@ object SensorsModel {
             rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
         }
 
-        val late = busy == SensorsBusy.NO && overdue(state, paused, now)
+        val late = busy == SensorsBusy.NO && SensorPolicy.overdue(state, paused, Moment(now, up, boot))
         val until = if (state.on) SensorBackoff.until(known.authFailures, known.failedAt, now) else 0
         val shown = if (serverCount == 0) {
             SensorsBanner.NO_SERVER
@@ -228,6 +234,7 @@ object SensorsModel {
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 seen != null && seen.value == null -> SensorStatus.UNREADABLE
+                chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
@@ -284,16 +291,15 @@ object SensorsModel {
     private fun fold(text: String): String =
         MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase(Locale.ROOT)
 
-    /**
-     * Whether runs are missing: the last good one is three intervals old, and at least an hour. Only when something
-     * is being sent at all.
-     */
-    fun overdue(state: SensorState, paused: Boolean, now: Long): Boolean =
-        state.on && state.lastOkAt > 0 &&
-            now - state.lastOkAt > maxOf(3L * state.intervalMinutes, LATE_MINUTES) * 60_000 &&
-            PhoneSensor.values().any { SensorPolicy.sends(it, state.chosen(it), paused) }
-
-    private const val LATE_MINUTES = 60L
+    /** Whether "Only on Wi-Fi" keeps back a value which would be sent now. */
+    fun waitsForWifi(
+        state: SensorState, sensor: PhoneSensor, device: StoredDevice?, value: SensorValue?, onWifi: Boolean, now: Long,
+    ): Boolean {
+        if (onWifi || !state.on || !sensor.mayWaitForWifi || !state.options(sensor).wifiOnly) return false
+        if (device?.ref == null) return false
+        val next = value ?: return false
+        return SendPlan.due(sensor, device.sent, next, now, state.options(sensor).factor) != null
+    }
 
     private fun banner(
         state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean, held: Boolean,

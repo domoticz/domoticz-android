@@ -187,7 +187,8 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:layout_marginBottom="6dp"
-                app:cardBackgroundColor="?attr/listviewRowBackground">
+                app:cardBackgroundColor="?attr/listviewRowBackground"
+                android:id="@+id/wifi_card">
 
                 <LinearLayout
                     android:layout_width="match_parent"

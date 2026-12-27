@@ -7,6 +7,21 @@ package nl.hnogames.domoticz.sensors
 object SensorBackoff {
     private const val HOUR = 60 * 60 * 1000L
 
+    /** How many server errors one after the other end a run. */
+    const val SERVER_ERRORS = 3
+
+    /** Whether a device which the server answered with an error is still left alone. */
+    fun waitingAfterError(failures: Int, failedAt: Long, now: Long): Boolean {
+        val wait = when {
+            failures <= 0 -> 0
+            failures == 1 -> HOUR / 6
+            failures == 2 -> HOUR
+            failures == 3 -> 6 * HOUR
+            else -> 24 * HOUR
+        }
+        return now >= failedAt && now - failedAt < wait
+    }
+
     fun waitMs(failures: Int): Long = when {
         failures <= 0 -> 0
         failures == 1 -> HOUR

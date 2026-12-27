@@ -35,6 +35,7 @@ import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorStore
+import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticz.ui.dialog.ChoiceDialogFragment
 import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment
@@ -60,6 +61,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private lateinit var readings: SensorsViewModel
     private var noMatch = false
     private val taps = TapGuard<PhoneSensor>(SystemClock::elapsedRealtime)
+    private val openings = TapGuard<Unit>(SystemClock::elapsedRealtime)
 
     /** The open groups and the searched text. */
     private var openGroups = setOf(SensorsRow.GROUP_ON)
@@ -232,6 +234,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val state = store.state()
         val servers = servers()
         val target = target(state, servers)
+        val moment = SensorStore.moment(this)
         val rows =
             SensorsModel.rows(
                 state = state,
@@ -248,6 +251,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 query = query,
                 name = { getString(SensorUi.of(it).name) },
                 supported = ::supported,
+                up = moment.up,
+                boot = moment.boot,
+                onWifi = SensorWorker.onWifi(this),
             )
         adapter.submit(rows)
         // once, when a search turns up empty
@@ -444,7 +450,10 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         announce(getString(SensorUi.of(sensor).name) + ": " + spoken)
     }
 
-    override fun details(sensor: PhoneSensor) = startActivity(SensorDetailActivity.intent(this, sensor))
+    override fun details(sensor: PhoneSensor) {
+        // a double tap would open the page twice
+        if (openings.accept(Unit)) startActivity(SensorDetailActivity.intent(this, sensor))
+    }
 
     override fun turnGroup(group: SensorCategory?, on: Boolean) {
         val state = store.state() ?: return

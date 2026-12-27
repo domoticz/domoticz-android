@@ -27,6 +27,13 @@ class ForegroundRunTest {
     }
 
     @Test
+    fun alsoWhenTheRunsAreOverdue() {
+        val late = SensorState(true, 15, emptyMap(), null, null, null, null, 0, lastOkAt = hour)
+        assertFalse(ForegroundRun.due(late, false, 2 * hour))
+        assertTrue(ForegroundRun.due(late, false, 2 * hour + 1))
+    }
+
+    @Test
     fun notWhilePremiumIsPaused() {
         for (sensor in listOf(PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE)) {
             assertEquals(sensor.name, !sensor.premium, ForegroundRun.due(state(sensor = sensor), true, hour))

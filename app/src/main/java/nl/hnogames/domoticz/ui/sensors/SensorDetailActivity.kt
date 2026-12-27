@@ -14,6 +14,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorScheduler
+import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -52,6 +54,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         text(R.id.sensor_note, ui.note?.let(::getString))
         // only numbers have an amount they change by
         findViewById<View>(R.id.change_card).visibility = if (sensor.threshold != null) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.wifi_card).visibility = if (sensor.mayWaitForWifi) View.VISIBLE else View.GONE
 
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
         readings.read.observe(this) { refresh() }
@@ -66,7 +69,10 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         }
         findViewById<MaterialSwitch>(R.id.wifi_only).setOnCheckedChangeListener { _, on ->
             val options = store.state()?.options(sensor) ?: return@setOnCheckedChangeListener
-            if (options.wifiOnly != on) store.setOptions(sensor, options.copy(wifiOnly = on))
+            if (options.wifiOnly == on) return@setOnCheckedChangeListener
+            store.setOptions(sensor, options.copy(wifiOnly = on))
+            // what was held back goes now
+            if (!on && store.state()?.on == true) SensorScheduler.runNow(this)
         }
     }
 
@@ -107,7 +113,14 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         )
         text(
             R.id.value_sent,
-            device?.sent?.let { SensorText.ago(it.at).toString() } ?: getString(R.string.sensors_not_yet),
+            if (SensorsModel.waitsForWifi(
+                    state, sensor, device, seen?.value, SensorWorker.onWifi(this), System.currentTimeMillis(),
+                )
+            ) {
+                getString(R.string.sensors_waiting_wifi)
+            } else {
+                device?.sent?.let { SensorText.ago(it.at).toString() } ?: getString(R.string.sensors_not_yet)
+            },
         )
         text(R.id.value_device, device?.takeIf { it.ref != null }?.name ?: getString(R.string.sensors_not_yet))
         findViewById<View>(R.id.remove).visibility = if (device?.ref != null) View.VISIBLE else View.GONE

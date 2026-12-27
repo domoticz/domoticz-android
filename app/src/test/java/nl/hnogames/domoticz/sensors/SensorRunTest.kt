@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -49,11 +50,16 @@ class SensorRunTest {
         var fail: Pair<String, DeviceFailure>? = null
         var dieAtCall = 0
         var onCall: (String) -> Unit = {}
+        /** Requests which the server answers with a 500: these exactly, or all which end in a space and start so. */
+        val broken = HashSet<String>()
         private var next = 10
 
         private fun <T> call(name: String, effect: () -> T): T {
             calls += name
             fail?.let { if (name.startsWith(it.first)) throw DeviceException(it.second) }
+            if (broken.any { name == it || (it.endsWith(" ") && name.startsWith(it)) }) {
+                throw DeviceException(DeviceFailure.SERVER_ERROR)
+            }
             val result = effect()
             onCall(name)
             if (calls.size == dieAtCall) throw Died()
@@ -187,6 +193,127 @@ class SensorRunTest {
         limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
         retryLater = { retries++ },
     ).run(force)
+
+    private fun idx(sensor: PhoneSensor) = server.device(sensor).idx
+
+    private fun updated() = server.updates.map { it.first }.toSet()
+
+    /** So that each value is due again, also a switch or a text. */
+    private fun allDue() = store.update(home, servers) { record ->
+        record.copy(devices = record.devices.mapValues { it.value.copy(sent = null) })
+    }
+
+    @Test
+    fun aServerErrorWhileHidingStillLetsTheValuesGo() {
+        server.broken += listOf("icon ", "unused ")
+        run()
+        assertEquals(3, updated().size)
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+    }
+
+    @Test
+    fun aDeviceWhichTheServerFailsForIsSkippedAndWaitsLonger() {
+        run()
+        val bad = idx(PhoneSensor.BATTERY_LEVEL)
+        server.broken += "update $bad"
+        fun again(after: Long): Boolean {
+            now += after
+            allDue()
+            server.calls.clear()
+            server.updates.clear()
+            run(force = true)
+            return server.count("update $bad") == 1
+        }
+        assertTrue(again(60_000))
+        assertEquals(2, updated().size)
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        val minute = 60_000L
+        assertFalse(again(9 * minute))
+        assertTrue(again(minute))
+        assertFalse(again(59 * minute))
+        assertTrue(again(minute))
+        server.broken.clear()
+        assertTrue(again(360 * minute))
+        assertTrue(again(minute))
+    }
+
+    @Test
+    fun threeServerErrorsInARowEndTheRunAndTheOthersGetTheirTurn() {
+        choose(5)
+        run()
+        val all = server.devices.map { it.idx }
+        server.broken += "update "
+        now += 60_000
+        allDue()
+        server.calls.clear()
+        run(force = true)
+        assertEquals(3, server.count("update "))
+        assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+        assertEquals(1, retries)
+        server.broken.clear()
+        server.updates.clear()
+        now += 60_000
+        allDue()
+        run(force = true)
+        assertEquals(2, updated().size)
+        assertTrue(all.containsAll(updated()))
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+    }
+
+    @Test
+    fun aRunInWhichNothingGotThroughIsNotAGoodOne() {
+        store.setChoice(PhoneSensor.CHARGING, false)
+        store.setChoice(PhoneSensor.CONNECTION, false)
+        run()
+        server.broken += "update "
+        now += 60_000
+        run(force = true)
+        assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+    }
+
+    @Test
+    fun aDeviceWhichCannotBeMadeForAServerErrorDoesNotStopTheOthers() {
+        var made = 0
+        server.onCall = {
+            if (it == "createDevice" && ++made == 1) {
+                server.devices.removeAt(server.devices.lastIndex)
+                throw DeviceException(DeviceFailure.SERVER_ERROR)
+            }
+        }
+        run()
+        assertEquals(2, server.devices.size)
+        assertEquals(2, updated().size)
+        assertEquals(SensorResult.FAILED, store.state()!!.lastResult)
+        now += 60 * 60_000
+        run()
+        assertEquals(3, server.devices.size)
+    }
+
+    @Test
+    fun threeServerErrorsInARowWhileMakingEndTheRun() {
+        choose(5)
+        server.broken += "createDevice"
+        run()
+        assertEquals(3, server.count("createDevice"))
+        assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+    }
+
+    @Test
+    fun whatTellsAboutTheConnectionDoesNotWaitForWiFi() {
+        store.setOptions(PhoneSensor.CONNECTION, SensorOptions(wifiOnly = true))
+        wifi = false
+        run()
+        assertEquals(3, updated().size)
+    }
+
+    @Test
+    fun aRunWithNothingToSendIsNotAMissingOne() {
+        free.forEach { store.setChoice(it, false) }
+        now += 24 * 60 * 60_000L
+        run()
+        assertEquals(now, store.state()!!.heard.wall)
+        assertTrue(server.calls.isEmpty())
+    }
 
     @Test
     fun aSensorForWiFiOnlyWaitsForIt() {

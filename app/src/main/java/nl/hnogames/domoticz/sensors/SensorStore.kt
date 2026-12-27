@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 import android.content.Context
+import android.os.SystemClock
+import android.provider.Settings
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import org.json.JSONArray
@@ -88,6 +90,9 @@ data class ServerRecord(
     override fun toString() = "ServerRecord"
 }
 
+/** A time: the clock, which can be set, and the time since the phone started with the number of that start. */
+data class Moment(val wall: Long, val up: Long = 0, val boot: Int = 0)
+
 /** How one sensor is sent. [factor] is how many times the usual change a number needs before it is sent. */
 data class SensorOptions(val factor: Int = 1, val wifiOnly: Boolean = false) {
     companion object {
@@ -111,6 +116,8 @@ class SensorState(
     val foregroundAt: Long = 0,
     /** Also every few minutes while charging. */
     val faster: Boolean = false,
+    /** Since when runs are expected to end well: the last good or idle one, or a change which starts that over. */
+    val heard: Moment = Moment(lastOkAt),
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -124,7 +131,10 @@ class SensorState(
  * A document which cannot be read is left as it is: every read gives null and every write fails, so that it never
  * counts as "nothing made yet". What this version does not know stays in the document.
  */
-class SensorStore(private val prefs: SensorPrefs) {
+class SensorStore(
+    private val prefs: SensorPrefs,
+    private val moment: () -> Moment = { Moment(System.currentTimeMillis()) },
+) {
 
     /** Null when the stored data cannot be read. */
     fun state(): SensorState? = synchronized(LOCK) { load()?.let { state(it) } }
@@ -133,9 +143,14 @@ class SensorStore(private val prefs: SensorPrefs) {
         it.put(ON, on)
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
+        if (on) hear(it) else it.remove(HEARD)
     }
 
-    fun setInterval(minutes: Int): Boolean = write { it.put(INTERVAL, minutes) }
+    fun setInterval(minutes: Int): Boolean = write {
+        // a shorter interval does not make the runs before it late
+        if (it.optInt(INTERVAL, INTERVALS.first()) != minutes) hear(it)
+        it.put(INTERVAL, minutes)
+    }
 
     fun setFaster(faster: Boolean): Boolean = write { it.put(FASTER, faster) }
 
@@ -164,6 +179,7 @@ class SensorStore(private val prefs: SensorPrefs) {
             it.remove(RESULT)
             it.remove(RESULT_AT)
             it.remove(OK_AT)
+            hear(it)
         }
         it.put(SERVER, JSONObject().put(ID, id).put(NAME, name))
     }
@@ -180,14 +196,40 @@ class SensorStore(private val prefs: SensorPrefs) {
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD).forEach { document.remove(it) }
     }
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
 
     fun setResult(result: SensorResult, at: Long): Boolean = write {
         it.put(RESULT, result.name).put(RESULT_AT, at)
-        if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) it.put(OK_AT, at)
+        if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) {
+            it.put(OK_AT, at)
+            hear(it, at)
+        }
+    }
+
+    /** A run found nothing to send. */
+    fun heard(at: Long): Boolean = write { hear(it, at) }
+
+    private fun hear(document: JSONObject, at: Long? = null) {
+        val now = moment()
+        document.put(HEARD, JSONObject().put(WALL, at ?: now.wall).put(UP, now.up).put(BOOT, now.boot))
+    }
+
+    /** Data of an earlier version has no note of this: the last good run or sent value stands in for it. */
+    private fun heard(document: JSONObject): Moment {
+        document.optJSONObject(HEARD)?.let { return Moment(it.optLong(WALL), it.optLong(UP), it.optInt(BOOT)) }
+        var last = document.optLong(OK_AT)
+        val servers = document.optJSONArray(SERVERS) ?: return Moment(last)
+        for (i in 0 until servers.length()) {
+            val devices = servers.optJSONObject(i)?.optJSONObject(DEVICES) ?: continue
+            devices.keys().forEach { sensor ->
+                val sent = devices.optJSONObject(sensor)?.optJSONObject(SENT)
+                last = maxOf(last, sent?.optLong(AT) ?: 0L)
+            }
+        }
+        return Moment(last)
     }
 
     fun setForegroundAt(at: Long): Boolean = write { it.put(FOREGROUND_AT, at) }
@@ -292,6 +334,7 @@ class SensorStore(private val prefs: SensorPrefs) {
             lastOkAt = document.optLong(OK_AT),
             foregroundAt = document.optLong(FOREGROUND_AT),
             faster = document.optBoolean(FASTER),
+            heard = heard(document),
         )
     }
 
@@ -418,6 +461,10 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val CHOICES = "choices"
         private const val OPTIONS = "options"
         private const val OK_AT = "okAt"
+        private const val HEARD = "heard"
+        private const val WALL = "wall"
+        private const val UP = "up"
+        private const val BOOT = "boot"
         private const val FOREGROUND_AT = "foregroundAt"
         private const val FACTOR = "factor"
         private const val WIFI_ONLY = "wifiOnly"
@@ -456,12 +503,18 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val HARDWARE_REFUSALS = "hardwareRefusals"
         private const val HARDWARE_REFUSED_AT = "hardwareRefusedAt"
 
+        fun moment(context: Context) = Moment(
+            System.currentTimeMillis(), SystemClock.elapsedRealtime(),
+            Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, 0),
+        )
+
         fun of(context: Context): SensorStore {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            val app = context.applicationContext
             val store = SensorStore(object : SensorPrefs {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String): Boolean = prefs.edit().putString(key, value).commit()
-            })
+            }) { moment(app) }
             // before anything reads or writes it
             synchronized(LOCK) { if (!checked) checked = InstallCheck.run(context.applicationContext, store) }
             return store

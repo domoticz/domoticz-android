@@ -140,6 +140,15 @@ enum class PhoneSensor(
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium
 
+    /** Not for what tells about the connection: held back away from Wi-Fi it would never say that Wi-Fi is gone. */
+    val mayWaitForWifi: Boolean
+        get() = when (this) {
+            CONNECTION, WIFI_ON, WIFI_SPEED, WIFI_FREQUENCY, WIFI_SIGNAL, IP_ADDRESS, IPV6_ADDRESS, MOBILE_OPERATOR,
+            MOBILE_DATA, DATA_ROAMING, MOBILE_SIGNAL,
+            -> false
+            else -> true
+        }
+
     companion object {
         fun of(id: String): PhoneSensor? = values().firstOrNull { it.id == id }
     }

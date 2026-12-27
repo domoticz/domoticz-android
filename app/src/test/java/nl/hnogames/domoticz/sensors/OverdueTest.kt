@@ -1,0 +1,100 @@
+package nl.hnogames.domoticz.sensors
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OverdueTest {
+    private val minute = 60_000L
+    private val hour = 60 * minute
+    private val day = 24 * hour
+    private val start = 100 * day
+
+    private var stored: String? = null
+    private var moment = Moment(start, 10 * hour, 3)
+    private val store = SensorStore(object : SensorPrefs {
+        override fun get(key: String) = stored
+        override fun put(key: String, value: String): Boolean {
+            stored = value
+            return true
+        }
+    }) { moment }
+
+    /** [time] passes; the clock is also set [jump] further. */
+    private fun pass(time: Long, jump: Long = 0) {
+        moment = moment.copy(wall = moment.wall + time + jump, up = moment.up + time)
+    }
+
+    private fun overdue(paused: Boolean = false) = SensorPolicy.overdue(store.state()!!, paused, moment)
+
+    private fun good() {
+        store.setOn(true)
+        store.setResult(SensorResult.OK, moment.wall)
+    }
+
+    @Test
+    fun table() {
+        val cases = listOf<Triple<String, Boolean, () -> Unit>>(
+            Triple("an hour is not late", false) { pass(hour) },
+            Triple("more than that is", true) { pass(hour + 1) },
+            Triple("after a day with nothing to send", false) {
+                pass(day)
+                store.heard(moment.wall)
+                pass(15 * minute)
+            },
+            Triple("a shorter interval", false) {
+                store.setInterval(60)
+                pass(2 * hour)
+                store.setInterval(15)
+            },
+            Triple("the same interval again hides nothing", true) {
+                pass(2 * hour)
+                store.setInterval(15)
+            },
+            Triple("turned off and on", false) {
+                pass(day)
+                store.setOn(false)
+                store.setOn(true)
+            },
+            Triple("another server", false) {
+                pass(day)
+                store.setServer("other", "Other")
+            },
+            Triple("the clock jumped forward", false) { pass(15 * minute, jump = day) },
+            Triple("the clock was set back", true) { pass(2 * hour, jump = -day) },
+            Triple("after a restart the clock counts", true) {
+                pass(2 * hour)
+                moment = moment.copy(up = minute, boot = 4)
+            },
+            Triple("after a restart with the clock far back", true) {
+                moment = Moment(start - day, minute, 4)
+            },
+            Triple("shortly after a restart", false) { moment = Moment(start + 5 * minute, minute, 4) },
+        )
+        for ((name, expected, change) in cases) {
+            stored = null
+            moment = Moment(start, 10 * hour, 3)
+            good()
+            change()
+            assertEquals(name, expected, overdue())
+        }
+    }
+
+    @Test
+    fun dataOfAnEarlierVersionGoesByTheLastValueSent() {
+        val sent = """"servers":[{"id":"h","name":"Home","devices":{"charging":{"name":"a","sent":{"n":1,"s":"","t":$start}}}}]"""
+        stored = """{"on":true,$sent}"""
+        pass(2 * hour)
+        assertEquals(true, overdue())
+        stored = """{"on":true}"""
+        assertEquals(false, overdue())
+    }
+
+    @Test
+    fun onlyWhileSomethingIsSent() {
+        good()
+        PhoneSensor.values().forEach { store.setChoice(it, it == PhoneSensor.CHARGER) }
+        pass(day)
+        assertEquals(true, overdue())
+        assertEquals(false, overdue(paused = true))
+    }
+}

@@ -70,12 +70,6 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
 
-    private fun onWifi(context: Context): Boolean {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
-    }
-
     private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {
         if (PermissionGate.isUsable(context, Feature.LOCAL_NETWORK)) return false
         // resolves host names, which the check after it then knows
@@ -87,6 +81,14 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
     companion object {
         private const val TAG = "SensorWorker"
         private val GATE = RunGate()
+
+        /** For "Only on Wi-Fi": a cable counts too. */
+        fun onWifi(context: Context): Boolean {
+            val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+            val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+            return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        }
 
         /** Holds the runs back while [block] changes what they use. False when a run goes right now. */
         fun exclusive(context: Context, block: () -> Unit): Boolean {

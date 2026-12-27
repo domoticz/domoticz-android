@@ -29,6 +29,8 @@ internal class DeviceSetup(
     private var created = 0
     /** Whether a device was made which the server does not show. */
     private var unseen = false
+    private var serverErrors = 0
+    private var errorsInRow = 0
 
     /**
      * Creates the devices of the chosen sensors which have none. [verified] are the stored devices which proved to be
@@ -56,7 +58,7 @@ internal class DeviceSetup(
         ) return refused
         return try {
             create(record, pending, verified, defaultPhoneName)
-                ?: SensorResult.FAILED.takeIf { unseen }
+                ?: SensorResult.FAILED.takeIf { unseen || serverErrors > 0 }
                 ?: refused.takeIf { due.size < missing.size }
         } catch (e: Refused) {
             e.result
@@ -125,63 +127,72 @@ internal class DeviceSetup(
         for (sensor in pending) {
             if (!run.sends(sensor)) continue
             val all = listed ?: run.api.allDevices().also { listed = it }
-            val before = run.record().devices[sensor]
-            val former = SensorIdentity.formerNames(phone, sensor)
-            // one which was not made yet gets today's name
-            val name = before?.name?.takeUnless { it in former } ?: SensorIdentity.deviceName(phone, sensor)
-            // one made by an earlier version keeps its name, and is not made a second time
-            val names = (listOfNotNull(before?.name, name) + former).distinct()
-            fun among(devices: List<ListedDevice>) =
-                names.firstNotNullOfOrNull { SensorIdentity.existingDevice(devices, hardwareIdx, it, sensor) }
-            val asked = before?.createdIdx
-            var found = among(all) ?: asked?.let { among(read(it)) }
-            if (found == null) {
-                if (asked != null) {
-                    // another one would be a second, and each retry would add one more
-                    waitLonger(sensor)
-                    unseen = true
-                    continue
-                }
-                // no device for what this phone cannot tell or may not send now; a later run may be able to
-                if (held(sensor) || !readable(sensor)) continue
-                if (created >= limits.creations) {
-                    more = true
-                    continue
-                }
-                if (run.outOfTime()) return
-                created++
-                run.save {
-                    val asking = StoredDevice(
-                        name, refusals = before?.refusals ?: 0, refusedAt = before?.refusedAt ?: 0,
-                        hide = true, hideAt = clock(),
-                    )
-                    it.with(sensor, asking)
-                }
-                if (!run.sends(sensor)) continue
-                // a device which was not made leaves nothing to hide: one found by this name later is another's
-                val notMade = { record: ServerRecord -> record.changed(sensor) { it.copy(hide = false) } }
-                val idx = creating(undo = notMade, rejected = { waitLonger(sensor) }) {
-                    run.api.createDevice(hardwareIdx, name, sensor.type)
-                }
-                run.save { record -> record.changed(sensor) { it.copy(createdIdx = idx) } }
-                // the next run finds it by its name
-                if (!run.sends(sensor)) continue
-                found = read(idx).firstOrNull { it.hardwareIdx == hardwareIdx }
+            try {
+                val before = run.record().devices[sensor]
+                val former = SensorIdentity.formerNames(phone, sensor)
+                // one which was not made yet gets today's name
+                val name = before?.name?.takeUnless { it in former } ?: SensorIdentity.deviceName(phone, sensor)
+                // one made by an earlier version keeps its name, and is not made a second time
+                val names = (listOfNotNull(before?.name, name) + former).distinct()
+                fun among(devices: List<ListedDevice>) =
+                    names.firstNotNullOfOrNull { SensorIdentity.existingDevice(devices, hardwareIdx, it, sensor) }
+                val asked = before?.createdIdx
+                var found = among(all) ?: asked?.let { among(read(it)) }
                 if (found == null) {
-                    waitLonger(sensor)
-                    throw Refused(SensorResult.FAILED)
+                    if (asked != null) {
+                        // another one would be a second, and each retry would add one more
+                        waitLonger(sensor)
+                        unseen = true
+                        continue
+                    }
+                    // no device for what this phone cannot tell or may not send now; a later run may be able to
+                    if (held(sensor) || !readable(sensor)) continue
+                    if (created >= limits.creations) {
+                        more = true
+                        continue
+                    }
+                    if (run.outOfTime()) return
+                    created++
+                    run.save {
+                        val asking = StoredDevice(
+                            name, refusals = before?.refusals ?: 0, refusedAt = before?.refusedAt ?: 0,
+                            hide = true, hideAt = clock(),
+                        )
+                        it.with(sensor, asking)
+                    }
+                    if (!run.sends(sensor)) continue
+                    // a device which was not made leaves nothing to hide: one found by this name later is another's
+                    val notMade = { record: ServerRecord -> record.changed(sensor) { it.copy(hide = false) } }
+                    val idx = creating(undo = notMade, rejected = { waitLonger(sensor) }) {
+                        run.api.createDevice(hardwareIdx, name, sensor.type)
+                    }
+                    errorsInRow = 0
+                    run.save { record -> record.changed(sensor) { it.copy(createdIdx = idx) } }
+                    // the next run finds it by its name
+                    if (!run.sends(sensor)) continue
+                    found = read(idx).firstOrNull { it.hardwareIdx == hardwareIdx }
+                    if (found == null) {
+                        waitLonger(sensor)
+                        throw Refused(SensorResult.FAILED)
+                    }
                 }
+                val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
+                // one found by its name is hidden only when this app's request for it got no answer
+                run.save { record ->
+                    val was = record.devices[sensor]
+                    record.with(
+                        sensor, StoredDevice(found.name, ref, hide = was?.hide == true, hideAt = was?.hideAt ?: 0),
+                    )
+                }
+                made[sensor] = ref
+                hide(sensor, ref, found)
+            } catch (e: DeviceException) {
+                if (e.failure != DeviceFailure.SERVER_ERROR) throw e
+                // skipped, and it waits longer every time; a server which fails for one after the other ends the run
+                waitLonger(sensor)
+                serverErrors++
+                if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw StopRun(SensorResult.NO_CONNECTION)
             }
-            val ref = DeviceRef(found.idx, found.hardwareIdx, found.type, found.subType)
-            // one found by its name is hidden only when this app's request for it got no answer
-            run.save { record ->
-                val was = record.devices[sensor]
-                record.with(
-                    sensor, StoredDevice(found.name, ref, hide = was?.hide == true, hideAt = was?.hideAt ?: 0),
-                )
-            }
-            made[sensor] = ref
-            hide(sensor, ref, found)
         }
     }
 
@@ -222,7 +233,7 @@ internal class DeviceSetup(
         when (e.failure) {
             DeviceFailure.FORBIDDEN -> mayNotHide()
             DeviceFailure.REJECTED -> true
-            DeviceFailure.FAILED -> false
+            DeviceFailure.SERVER_ERROR, DeviceFailure.FAILED -> false
             else -> throw e
         }
     }

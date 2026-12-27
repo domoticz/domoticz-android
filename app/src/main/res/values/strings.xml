@@ -2290,6 +2290,7 @@
     <string name="sensors_change_double">2 times as much</string>
     <string name="sensors_change_fivefold">5 times as much</string>
     <string name="sensors_wifi_only">Only on Wi-Fi</string>
+    <string name="sensors_waiting_wifi">Waiting for Wi-Fi</string>
     <plurals name="sensors_turn_on_question">
         <item quantity="one">Turn on %1$d sensor?</item>
         <item quantity="other">Turn on %1$d sensors?</item>

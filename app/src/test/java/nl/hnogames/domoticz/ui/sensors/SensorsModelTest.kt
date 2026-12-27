@@ -3,10 +3,12 @@ package nl.hnogames.domoticz.ui.sensors
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.DeviceRef
 import nl.hnogames.domoticz.sensors.FoundPhone
+import nl.hnogames.domoticz.sensors.Moment
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.Sent
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPrefs
+import nl.hnogames.domoticz.sensors.SensorOptions
 import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.SensorValue
@@ -23,7 +25,7 @@ import org.junit.Test
 
 class SensorsModelTest {
     private var stored: String? = null
-    private val store = SensorStore(object : SensorPrefs {
+    private val store = SensorStore(moment = { Moment(0) }, prefs = object : SensorPrefs {
         override fun get(key: String) = stored
         override fun put(key: String, value: String): Boolean {
             stored = value
@@ -42,10 +44,11 @@ class SensorsModelTest {
         query: String = "",
         supported: (PhoneSensor) -> Boolean = { true },
         now: Long = 0,
+        onWifi: Boolean = true,
         read: (PhoneSensor) -> Seen? = { Seen(if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1")) },
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
-        { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now,
+        { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now, onWifi = onWifi,
     )
 
     private fun List<SensorsRow>.sensors() = filterIsInstance<SensorsRow.Sensor>().map { it.sensor }
@@ -62,6 +65,21 @@ class SensorsModelTest {
     private fun device(sent: Long = 0, problem: DeviceProblem? = null) = StoredDevice(
         "name", DeviceRef(1, 2, "t", "s"), if (sent > 0) Sent(0, "1", sent) else null, problem,
     )
+
+    @Test
+    fun aValueHeldForWiFiSaysSo() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setOptions(PhoneSensor.BATTERY_LEVEL, SensorOptions(wifiOnly = true))
+        store.setOptions(PhoneSensor.CONNECTION, SensorOptions(wifiOnly = true))
+        val record = ServerRecord(
+            devices = mapOf(PhoneSensor.BATTERY_LEVEL to device(), PhoneSensor.CONNECTION to device()),
+        )
+        fun status(sensor: PhoneSensor, onWifi: Boolean) = rows(record, onWifi = onWifi).sensor(sensor).status
+        assertEquals(SensorStatus.WAITING_WIFI, status(PhoneSensor.BATTERY_LEVEL, false))
+        assertEquals(SensorStatus.NONE, status(PhoneSensor.BATTERY_LEVEL, true))
+        assertEquals(SensorStatus.NONE, status(PhoneSensor.CONNECTION, false))
+    }
 
     @Test
     fun missingRunsAreSaidOnceTheyAreLongOverdue() {

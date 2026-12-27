@@ -98,6 +98,12 @@ class SensorRun(
             return
         }
         val record = store.record(target, servers) ?: return
+        val without = paused()
+        if (PhoneSensor.values().none { SensorPolicy.sends(it, state.chosen(it), without) }) {
+            // nothing to send is not a run which is missing
+            store.heard(clock())
+            return
+        }
         if (!force && SensorBackoff.waiting(record.authFailures, record.failedAt, clock())) return
         val start = elapsed()
         val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
@@ -126,10 +132,11 @@ class SensorRun(
         val setup = DeviceSetup(context, random, clock, limits, reader) { held(context.state(), it) }
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
-        send(context, verified + setup.made, listed, force)
+        val stuck = send(context, verified + setup.made, listed, force)
         context.save { it.copy(authFailures = 0, failedAt = 0) }
         if (setup.more) followUp()
         if (told != null) return told
+        if (stuck) return SensorResult.NO_CONNECTION
         val gone = context.record().devices.filterKeys { context.sends(it) }.values
             .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
         return if (gone) SensorResult.DEVICES_MISSING else SensorResult.OK
@@ -180,7 +187,8 @@ class SensorRun(
     )
 
     /** Whether the user's choice keeps the value back on this connection. It stays due. */
-    private fun held(state: SensorState, sensor: PhoneSensor) = state.options(sensor).wifiOnly && !onWifi()
+    private fun held(state: SensorState, sensor: PhoneSensor) =
+        sensor.mayWaitForWifi && state.options(sensor).wifiOnly && !onWifi()
 
     /** What is due now, each sensor read once. */
     private fun pending(
@@ -195,9 +203,12 @@ class SensorRun(
             val ref = verified[sensor] ?: return@mapNotNull null
             if (!context.sends(sensor) || held(state, sensor)) return@mapNotNull null
             val device = devices[sensor] ?: return@mapNotNull null
-            if (device.problem == DeviceProblem.FORBIDDEN &&
+            val waits = if (device.problem == DeviceProblem.FORBIDDEN) {
                 SensorBackoff.waiting(device.refusals, device.refusedAt, now)
-            ) return@mapNotNull null
+            } else {
+                SensorBackoff.waitingAfterError(device.refusals, device.refusedAt, now)
+            }
+            if (waits) return@mapNotNull null
             val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } ?: return@mapNotNull null
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
@@ -210,16 +221,20 @@ class SensorRun(
         }
     }
 
+    /** True when the server failed and nothing got through. */
     private fun send(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, ListedDevice>,
         force: Boolean,
-    ) {
+    ): Boolean {
         // the ones never refused first: after a pause another device gets its turn
         val order = limits.order(pending(context, verified, shown, force), { it.due }, { it.device.sent?.at ?: 0L }, clock())
             .sortedWith(
                 compareBy<Pending> { it.device.problem == DeviceProblem.FORBIDDEN }.thenBy { it.device.refusals },
             )
         var left = if (force) order.size else limits.updates
+        var errorsInRow = 0
+        var failed = false
+        var accepted = false
         for (next in order) {
             val sensor = next.sensor
             val ref = next.ref
@@ -234,6 +249,7 @@ class SensorRun(
                 when (e.failure) {
                     // checked again in the next run
                     DeviceFailure.REJECTED -> {
+                        errorsInRow = 0
                         context.save { record -> record.changed(sensor) { it.copy(sent = null) } }
                         continue
                     }
@@ -254,15 +270,28 @@ class SensorRun(
                         context.save { it.copy(authFailures = it.authFailures + 1, failedAt = now) }
                         throw StopRun(SensorResult.NO_SWITCH_RIGHTS)
                     }
+                    // this device is skipped and waits longer every time; a server which fails for one after the
+                    // other ends the run
+                    DeviceFailure.SERVER_ERROR -> {
+                        context.save { record ->
+                            record.changed(sensor) { it.copy(refusals = it.refusals + 1, refusedAt = now) }
+                        }
+                        failed = true
+                        if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw StopRun(SensorResult.NO_CONNECTION)
+                        continue
+                    }
                     else -> throw e
                 }
             }
+            errorsInRow = 0
+            accepted = true
             context.save { record ->
                 record.changed(sensor) {
                     it.copy(sent = Sent(value.nvalue, value.svalue, now), problem = null, refusals = 0, refusedAt = 0)
                 }.copy(accepted = true, authFailures = 0, failedAt = 0)
             }
         }
+        return failed && !accepted
     }
 
     /**
@@ -272,7 +301,7 @@ class SensorRun(
      */
     private fun failed(context: RunContext, failure: DeviceFailure): SensorResult? {
         val result = when (failure) {
-            DeviceFailure.NO_CONNECTION -> return SensorResult.NO_CONNECTION
+            DeviceFailure.NO_CONNECTION, DeviceFailure.SERVER_ERROR -> return SensorResult.NO_CONNECTION
             DeviceFailure.REJECTED -> return SensorResult.REFUSED
             DeviceFailure.FAILED -> return SensorResult.FAILED
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN

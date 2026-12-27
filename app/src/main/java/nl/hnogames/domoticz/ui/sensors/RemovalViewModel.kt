@@ -68,7 +68,7 @@ class RemovalViewModel(app: Application) : AndroidViewModel(app) {
                 failed = when (e.failure) {
                     DeviceFailure.FORBIDDEN -> RemovalEnd.NO_RIGHTS
                     DeviceFailure.SIGN_IN -> RemovalEnd.SIGN_IN
-                    DeviceFailure.NO_CONNECTION -> RemovalEnd.NO_CONNECTION
+                    DeviceFailure.NO_CONNECTION, DeviceFailure.SERVER_ERROR -> RemovalEnd.NO_CONNECTION
                     else -> RemovalEnd.FAILED
                 }
             } catch (e: Exception) {

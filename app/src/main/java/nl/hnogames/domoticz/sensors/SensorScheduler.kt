@@ -9,7 +9,9 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
@@ -94,6 +96,24 @@ object SensorScheduler {
         }
     }
 
+    /** Asks for runs one after the other, so that two never both find nothing queued. */
+    private val queue = Executors.newSingleThreadExecutor()
+
+    /**
+     * How a run asked for now joins the [queued] ones, or null to leave it to one which waits: without a network they
+     * would pile up and all go at once. A forced run is not left out.
+     */
+    fun nowPolicy(queued: List<WorkInfo.State>, force: Boolean): ExistingWorkPolicy? {
+        val waiting = WorkInfo.State.ENQUEUED in queued || WorkInfo.State.BLOCKED in queued
+        return when {
+            !waiting -> ExistingWorkPolicy.APPEND_OR_REPLACE
+            !force -> null
+            // replacing would also stop the one which is going
+            WorkInfo.State.RUNNING in queued -> ExistingWorkPolicy.APPEND_OR_REPLACE
+            else -> ExistingWorkPolicy.REPLACE
+        }
+    }
+
     /** A run as soon as there is a network; after the one which is going, if any. */
     fun runNow(context: Context, force: Boolean = false) {
         try {
@@ -101,8 +121,15 @@ object SensorScheduler {
                 .setConstraints(constraints())
                 .setInputData(Data.Builder().putBoolean(KEY_FORCE, force).build())
                 .build()
-            WorkManager.getInstance(context.applicationContext)
-                .enqueueUniqueWork(ONCE_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+            val work = WorkManager.getInstance(context.applicationContext)
+            queue.execute {
+                try {
+                    val queued = work.getWorkInfosForUniqueWork(ONCE_NAME).get().map { it.state }
+                    nowPolicy(queued, force)?.let { work.enqueueUniqueWork(ONCE_NAME, it, request).result.get() }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+                }
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
         }
