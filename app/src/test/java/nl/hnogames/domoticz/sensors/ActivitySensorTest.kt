@@ -16,7 +16,8 @@ import org.junit.Test
 class ActivitySensorTest {
     private var stored: String? = null
     private var now = 1_000L
-    private val store = SensorStore(moment = { Moment(now) }, prefs = object : SensorPrefs {
+    private var boot = 1
+    private val store = SensorStore(moment = { Moment(now, boot = boot) }, prefs = object : SensorPrefs {
         override fun get(key: String) = stored
         override fun put(key: String, value: String): Boolean {
             stored = value
@@ -144,6 +145,54 @@ class ActivitySensorTest {
         ActivityRegistration.dropOld(store)
         assertNull(store.event(sensor))
         assertEquals(420L, store.event(night))
+    }
+
+    @Test
+    fun anActivityFromBeforeARestartIsNotTold() {
+        val night = PhoneSensor.SLEEP_DURATION
+        turn(true)
+        store.setChoice(night, true)
+        now = 10_000
+        note(7, 9_000)
+        store.noteEvents(told(night, 420, 9_000))
+        // no word of the restart yet
+        boot = 2
+        assertNull(store.event(sensor))
+        assertEquals(420L, store.event(night))
+        // the clock was set back a little: the old time holds nothing back, and the same activity is worth a run
+        now = 9_500
+        assertTrue(note(7, 8_000))
+        assertEquals(7L, store.event(sensor))
+    }
+
+    @Test
+    fun aClockCorrectionDropsNoActivityOfThisStart() {
+        turn(true)
+        note(7, 500)
+        now = 1_000_000_000
+        assertEquals(7L, store.event(sensor))
+        now = 1
+        assertEquals(7L, store.event(sensor))
+    }
+
+    @Test
+    fun aRefusedRegistrationIsKeptAndTold() {
+        val sensors = listOf(sensor)
+        var done: Boolean? = null
+        var logged = 0
+        fun told(call: ((Exception?) -> Unit) -> Unit) =
+            ActivityRegistration.told(store, sensors, { done = it }, { logged++ }, call)
+        told { it(IllegalStateException()) }
+        assertEquals(false, done)
+        assertEquals(setOf(sensor), store.state()!!.notListening)
+        told { it(null) }
+        assertEquals(true, done)
+        assertEquals(emptySet<PhoneSensor>(), store.state()!!.notListening)
+        // a call which throws is a refusal too
+        told { throw SecurityException() }
+        assertEquals(false, done)
+        assertEquals(setOf(sensor), store.state()!!.notListening)
+        assertEquals(2, logged)
     }
 
     @Test

@@ -9,6 +9,8 @@ import androidx.car.app.Screen;
 import androidx.car.app.Session;
 import androidx.car.app.validation.HostValidator;
 
+import java.util.function.IntFunction;
+
 import nl.hnogames.domoticz.BuildConfig;
 
 public class AutoService extends CarAppService {
@@ -24,15 +26,19 @@ public class AutoService extends CarAppService {
         return debug ? EVERY_HOST : androidx.car.app.R.array.hosts_allowlist_sample;
     }
 
+    /** {@code everyHost} for a debug build, else what {@code listed} makes of the list of allowed hosts. */
+    static <T> T hostValidator(boolean debug, T everyHost, IntFunction<T> listed) {
+        int hosts = allowedHosts(debug);
+        return hosts == EVERY_HOST ? everyHost : listed.apply(hosts);
+    }
+
     @NonNull
     @Override
     public HostValidator createHostValidator() {
-        int hosts = allowedHosts(BuildConfig.DEBUG);
-        if (hosts == EVERY_HOST)
-            return HostValidator.ALLOW_ALL_HOSTS_VALIDATOR;
-        return new HostValidator.Builder(getApplicationContext())
-                .addAllowedHosts(hosts)
-                .build();
+        return hostValidator(BuildConfig.DEBUG, HostValidator.ALLOW_ALL_HOSTS_VALIDATOR,
+                hosts -> new HostValidator.Builder(getApplicationContext())
+                        .addAllowedHosts(hosts)
+                        .build());
     }
 
     @NonNull

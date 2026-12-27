@@ -121,6 +121,19 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aRefusedListeningShowsOnTheSensorWhichIsSent() {
+        val activity = PhoneSensor.ACTIVITY
+        store.setOn(true)
+        store.setChoice(activity, true)
+        store.setNotListening(listOf(activity, PhoneSensor.SLEEP_DURATION), true)
+        val page = rows()
+        assertEquals(SensorStatus.NOT_LISTENING, page.sensor(activity).status)
+        assertEquals(SensorStatus.NONE, page.sensor(PhoneSensor.SLEEP_DURATION).status)
+        store.setNotListening(listOf(activity), false)
+        assertEquals(SensorStatus.NONE, rows().sensor(activity).status)
+    }
+
+    @Test
     fun turningAGroupOnLeavesOutWhatIsToBeAsked() {
         val sensors = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING)
         fun split(consented: Boolean, usable: Boolean) =

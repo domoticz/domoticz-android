@@ -195,11 +195,13 @@ object ActivityRegistration {
     }
 
     /** Makes [call], and keeps for the pages whether it failed. */
-    private fun told(
-        store: SensorStore, sensors: List<PhoneSensor>, done: (Boolean) -> Unit, call: ((Exception?) -> Unit) -> Unit,
+    internal fun told(
+        store: SensorStore, sensors: List<PhoneSensor>, done: (Boolean) -> Unit,
+        log: (Exception) -> Unit = { Log.e(TAG, "Listening failed: ${it.javaClass.simpleName}") },
+        call: ((Exception?) -> Unit) -> Unit,
     ) {
         val answer = { failure: Exception? ->
-            if (failure != null) Log.e(TAG, "Listening failed: ${failure.javaClass.simpleName}")
+            if (failure != null) log(failure)
             store.setNotListening(sensors, failure != null)
             done(failure == null)
         }

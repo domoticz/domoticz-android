@@ -202,8 +202,16 @@ class SensorStore(
 
     /** The newest event of [sensor], or null. */
     fun event(sensor: PhoneSensor): Long? = synchronized(LOCK) {
-        load()?.optJSONObject(EVENTS)?.optJSONObject(sensor.id)?.takeIf { it.has(EVENT_VALUE) }?.getLong(EVENT_VALUE)
+        load()?.optJSONObject(EVENTS)?.optJSONObject(sensor.id)
+            ?.takeIf { it.has(EVENT_VALUE) && !beforeRestart(sensor, it) }?.getLong(EVENT_VALUE)
     }
+
+    /**
+     * The activity from before the phone was off says nothing about now. Told by the number of the start and not by
+     * the clock, which can be set at any time.
+     */
+    private fun beforeRestart(sensor: PhoneSensor, event: JSONObject): Boolean =
+        sensor == PhoneSensor.ACTIVITY && event.has(BOOT) && event.getInt(BOOT) != moment().boot
 
     private fun notListening(document: JSONObject): Set<PhoneSensor> {
         val ids = document.optJSONArray(NOT_LISTENING) ?: return emptySet()
@@ -234,6 +242,8 @@ class SensorStore(
             val all = document.optJSONObject(EVENTS) ?: JSONObject()
             events.filterKeys { state.on && state.chosen(it) }.forEach { (sensor, event) ->
                 val own = all.optJSONObject(sensor.id) ?: JSONObject()
+                // neither its time nor what was asked for holds back the first event after a restart
+                if (beforeRestart(sensor, own)) listOf(EVENT_VALUE, AT, ASKED).forEach { own.remove(it) }
                 // a time after now is from a clock which was set back since, and holds nothing back
                 val cleared = own.optLong(CLEARED).takeIf { it <= now } ?: 0L
                 val kept = own.optLong(AT).takeIf { it <= now } ?: 0L
@@ -242,7 +252,7 @@ class SensorStore(
                     changed = true
                     own.put(ASKED, event.value)
                 }
-                all.put(sensor.id, own.put(EVENT_VALUE, event.value).put(AT, event.at))
+                all.put(sensor.id, own.put(EVENT_VALUE, event.value).put(AT, event.at).put(BOOT, moment().boot))
             }
             if (all.length() > 0) document.put(EVENTS, all)
         }
