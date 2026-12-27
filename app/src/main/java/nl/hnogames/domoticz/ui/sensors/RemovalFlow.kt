@@ -106,6 +106,7 @@ class RemovalFlow(private val activity: AppCompatActivity, private val changed: 
             result.removed.takeIf { it > 0 }
                 ?.let { resources.getQuantityString(R.plurals.sensors_removed, it, it) },
             activity.getString(R.string.sensors_remove_entry_done).takeIf { result.entry },
+            activity.getString(R.string.sensors_remove_entry_kept).takeIf { result.entryKept },
             result.kept.takeIf { it > 0 }
                 ?.let { resources.getQuantityString(R.plurals.sensors_remove_kept, it, it) },
         )

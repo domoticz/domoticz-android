@@ -83,6 +83,8 @@ data class ServerRecord(
     /** How many runs one after the other failed for no known reason, and when last. */
     val failedRuns: Int = 0,
     val failedRunAt: Long = 0,
+    /** A server error, and nothing got through since: the server is not said to be well until something does. */
+    val silent: Boolean = false,
 ) {
     fun with(sensor: PhoneSensor, device: StoredDevice) = copy(devices = devices + (sensor to device))
 
@@ -97,7 +99,11 @@ data class ServerRecord(
 data class Moment(val wall: Long, val up: Long = 0, val boot: Int = 0)
 
 /** The user's yes to the location warning, for one server. [version] is the one of the warning's text. */
-data class Consent(val version: Int, val serverId: String, val serverName: String, val time: Long) {
+data class Consent(
+    val version: Int, val serverId: String, val serverName: String, val time: Long,
+    /** The server's hosts as they were when the warning was agreed to. */
+    val hosts: Set<String> = emptySet(),
+) {
     override fun toString() = "Consent"
 }
 
@@ -237,6 +243,12 @@ class SensorStore(
         }
     }
 
+    /** What was told no longer holds, and there is nothing else to tell. */
+    fun clearResult(): Boolean = write {
+        it.remove(RESULT)
+        it.remove(RESULT_AT)
+    }
+
     /** A run found nothing to send. */
     fun heard(at: Long): Boolean = write { hear(it, at) }
 
@@ -262,12 +274,17 @@ class SensorStore(
 
     fun setConsent(consent: Consent): Boolean = write {
         val json = JSONObject().put(VERSION, consent.version).put(ID, consent.serverId)
+        json.put(HOSTS, JSONArray(consent.hosts.toList()))
         it.put(CONSENT, json.put(NAME, consent.serverName).put(AT, consent.time))
     }
 
     /** Lenient: what is not understood is no consent. */
     private fun consent(document: JSONObject): Consent? = document.optJSONObject(CONSENT)?.let {
-        Consent(it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT))
+        val hosts = it.optJSONArray(HOSTS)
+        Consent(
+            it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT),
+            (0 until (hosts?.length() ?: 0)).mapTo(HashSet()) { i -> hosts!!.optString(i) },
+        )
     }
 
     fun setForegroundAt(at: Long): Boolean = write { it.put(FOREGROUND_AT, at) }
@@ -407,6 +424,7 @@ class SensorStore(
             accepted = json.has(ACCEPTED) && json.getBoolean(ACCEPTED),
             hardwareRefusals = json.optInt(HARDWARE_REFUSALS),
             hardwareRefusedAt = json.optLong(HARDWARE_REFUSED_AT),
+            silent = json.optBoolean(SILENT),
             failedRuns = json.optInt(FAILED_RUNS),
             failedRunAt = json.optLong(FAILED_RUN_AT),
         )
@@ -482,7 +500,7 @@ class SensorStore(
             .put(DEVICES, devices).put(FAILURES, record.authFailures).put(FAILED_AT, record.failedAt)
             .put(REFUSED, record.creationRefused).put(ACCEPTED, record.accepted)
             .put(HARDWARE_REFUSALS, record.hardwareRefusals).put(HARDWARE_REFUSED_AT, record.hardwareRefusedAt)
-            .put(FAILED_RUNS, record.failedRuns).put(FAILED_RUN_AT, record.failedRunAt)
+            .put(FAILED_RUNS, record.failedRuns).put(FAILED_RUN_AT, record.failedRunAt).put(SILENT, record.silent)
     }
 
     companion object {
@@ -505,6 +523,8 @@ class SensorStore(
         private const val OK_AT = "okAt"
         private const val HEARD = "heard"
         private const val CONSENT = "consent"
+        private const val HOSTS = "hosts"
+        private const val SILENT = "silent"
         private const val VERSION = "version"
         private const val WALL = "wall"
         private const val UP = "up"

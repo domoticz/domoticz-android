@@ -18,6 +18,8 @@ import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerMatch
+import nl.hnogames.domoticzapi.Utils.ServerUtil
 
 /** What is still to be asked before a sensor goes on. */
 enum class AskStep { WARNING, PERMISSION, NONE }
@@ -49,7 +51,9 @@ class SensorAccess(
                 pending = null
                 return@listen
             }
-            store.setConsent(Consent(SensorGate.CONSENT_VERSION, id, name, System.currentTimeMillis()))
+            val server = ServerMatch.find(ServerUtil(activity).serverList.orEmpty(), id, name)
+            val hosts = server?.let(SensorGate::hosts).orEmpty()
+            store.setConsent(Consent(SensorGate.CONSENT_VERSION, id, name, System.currentTimeMillis(), hosts))
             val feature = (pending?.needs ?: LOCATION).feature
             if (feature != null && !PermissionGate.isUsable(activity, feature)) {
                 manager.request(feature, explained = true)

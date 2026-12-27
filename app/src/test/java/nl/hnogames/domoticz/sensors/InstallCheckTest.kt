@@ -28,11 +28,20 @@ class InstallCheckTest {
         setServerUniqueId("h")
     }
     private var marks = 0
+    private var marker = false
+    private var markFails = false
 
-    private fun check(marked: Boolean, updated: Boolean) = InstallCheck.check(store, marked, updated) {
-        marks++
-        true
-    }
+    private fun check(marked: Boolean, updated: Boolean) = InstallCheck.check(
+        store, marked, updated,
+        mark = {
+            if (!markFails) {
+                marks++
+                marker = true
+            }
+            !markFails
+        },
+        unmark = { marker = false },
+    )
 
     private fun fill() {
         store.setOn(true)
@@ -87,6 +96,15 @@ class InstallCheckTest {
         fill()
         prefs.fails = true
         assertFalse(check(marked = false, updated = false))
-        assertEquals(0, marks)
+        assertFalse(marker)
+    }
+
+    @Test
+    fun nothingIsForgottenWhileTheMarkerCannotBeWritten() {
+        fill()
+        val before = prefs.value
+        markFails = true
+        assertFalse(check(marked = false, updated = false))
+        assertEquals(before, prefs.value)
     }
 }

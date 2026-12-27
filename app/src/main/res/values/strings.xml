@@ -2295,6 +2295,7 @@
     <string name="sensors_remove_entry_too">The entry of this phone under Hardware is removed too, when nothing else is in it.</string>
     <string name="sensors_remove_entry">Remove the empty entry of this phone under Hardware from %1$s?</string>
     <string name="sensors_remove_entry_done">The entry of this phone was removed.</string>
+    <string name="sensors_remove_entry_kept">The entry of this phone under Hardware was kept, as other devices are in it.</string>
     <string name="sensors_remove_working">Working…</string>
     <string name="sensors_remove_off">Phone sensors are off now.</string>
     <string name="sensors_remove_off_one">This sensor is off now.</string>

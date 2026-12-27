@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
+import java.util.Locale
 
 /** Why a chosen sensor may not send now, the first which applies. The choice stays, and sending resumes by itself. */
 enum class SensorBlock { CONSENT, PERMISSION, PRECISE, BACKGROUND, LOCATION_OFF, NOT_SECURE, ADDRESS_UNKNOWN, NOT_HOME, NO_HOME_WIFI }
@@ -41,8 +42,18 @@ object SensorGate {
         else -> null
     }
 
-    /** A consent counts for the server it was given for, and for the warning as it is now. */
+    /** The hosts which the app can send to for [server]. */
+    fun hosts(server: ServerInfo): Set<String> = listOfNotNull(
+        server.remoteServerUrl,
+        server.localServerUrl.takeIf { server.isLocalServerAddressDifferent || server.useOnlyLocal },
+    ).map { it.trim().substringAfter("://").substringBefore('/').lowercase(Locale.ROOT) }
+        .filterTo(HashSet()) { it.isNotEmpty() }
+
+    /**
+     * A consent counts for the server it was given for, at the hosts it had then, and for the warning as it is now.
+     */
     fun consented(consent: Consent?, target: ServerInfo, servers: List<ServerInfo>): Boolean =
         consent != null && consent.version >= CONSENT_VERSION &&
-            ServerMatch.find(servers, consent.serverId, consent.serverName) === target
+            ServerMatch.find(servers, consent.serverId, consent.serverName) === target &&
+            consent.hosts.containsAll(hosts(target))
 }

@@ -10,6 +10,9 @@ object SensorBackoff {
     /** How many server errors one after the other end a run. */
     const val SERVER_ERRORS = 3
 
+    /** The most server errors which count while nothing gets through: a wait of an hour at most. */
+    const val SILENT_FAILURES = 2
+
     /** Whether a device which the server answered with an error is still left alone. */
     fun waitingAfterError(failures: Int, failedAt: Long, now: Long): Boolean {
         val wait = when {

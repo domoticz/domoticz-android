@@ -69,6 +69,15 @@ class SensorGateTest {
         val office = server("Office", "o")
         val servers = listOf(home, office)
         val consent = Consent(SensorGate.CONSENT_VERSION, "h", "Home", 1)
+        home.remoteServerUrl = "home.example"
+        assertFalse(SensorGate.consented(consent, home, servers))
+        val agreed = consent.copy(hosts = SensorGate.hosts(home))
+        assertTrue(SensorGate.consented(agreed, home, servers))
+        home.remoteServerUrl = "HOME.example/domoticz"
+        assertTrue(SensorGate.consented(agreed, home, servers))
+        home.remoteServerUrl = "other.example"
+        assertFalse(SensorGate.consented(agreed, home, servers))
+        home.remoteServerUrl = ""
         assertTrue(SensorGate.consented(consent, home, servers))
         assertFalse(SensorGate.consented(consent, office, servers))
         assertFalse(SensorGate.consented(consent.copy(version = SensorGate.CONSENT_VERSION - 1), home, servers))

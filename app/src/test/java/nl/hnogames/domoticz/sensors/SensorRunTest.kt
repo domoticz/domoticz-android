@@ -375,6 +375,69 @@ class SensorRunTest {
     }
 
     @Test
+    fun aServerWhichTakesNothingIsNeverSaidToBeWell() {
+        run()
+        val good = store.state()!!
+        server.broken += "update "
+        repeat(6) {
+            now += 60_000
+            allDue()
+            run()
+            assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+        }
+        assertEquals(good.lastOkAt, store.state()!!.lastOkAt)
+        assertEquals(good.heard, store.state()!!.heard)
+        // no device waits longer than an hour while nothing gets through
+        val devices = store.record(home, servers)!!.devices.values
+        assertTrue(devices.all { it.refusals <= SensorBackoff.SILENT_FAILURES })
+        // all of them wait, and still one is tried
+        server.calls.clear()
+        now += 60_000
+        run()
+        assertEquals(1, server.calls.count { it.startsWith("update ") })
+        assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+
+        server.broken.clear()
+        server.updates.clear()
+        followUps = 0
+        now += 60_000
+        run()
+        assertEquals(1, server.updates.size)
+        assertEquals(1, followUps)
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        now += 60_000
+        run()
+        assertEquals(3, updated().size)
+    }
+
+    @Test
+    fun aValueWhichTheGateKeepsBackIsNotAGoodRun() {
+        locationSensor()
+        free.filter { it != PhoneSensor.FREE_STORAGE }.forEach { store.setChoice(it, false) }
+        consent()
+        run()
+        val good = store.state()!!
+        verdict = AddressVerdict.NOT_HOME
+        now += 60 * 60_000
+        run()
+        assertEquals(good.lastOkAt, store.state()!!.lastOkAt)
+        assertEquals(good.heard, store.state()!!.heard)
+    }
+
+    @Test
+    fun devicesWhichAreThereAreSentToWhenNoOtherCanBeMade() {
+        run()
+        choose(8)
+        server.broken += "createDevice"
+        server.updates.clear()
+        now += 60_000
+        allDue()
+        run()
+        assertEquals(3, updated().size)
+        assertEquals(SensorResult.FAILED, store.state()!!.lastResult)
+    }
+
+    @Test
     fun aDeviceWhichCannotBeMadeForAServerErrorDoesNotStopTheOthers() {
         var made = 0
         server.onCall = {
@@ -393,12 +456,12 @@ class SensorRunTest {
     }
 
     @Test
-    fun threeServerErrorsInARowWhileMakingEndTheRun() {
+    fun threeServerErrorsInARowEndTheMaking() {
         choose(5)
         server.broken += "createDevice"
         run()
         assertEquals(3, server.count("createDevice"))
-        assertEquals(SensorResult.NO_CONNECTION, store.state()!!.lastResult)
+        assertEquals(SensorResult.FAILED, store.state()!!.lastResult)
     }
 
     @Test
@@ -1105,6 +1168,23 @@ class SensorRunTest {
         assertEquals(SensorResult.SIGN_IN, result())
         run(list = emptyList())
         assertEquals(SensorResult.SERVER_GONE, result())
+        assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun whatWasToldWithoutARequestIsClearedWithoutOne() {
+        // the only chosen sensor cannot be read and has no device: these runs ask nothing
+        PhoneSensor.values().forEach { store.setChoice(it, it == PhoneSensor.FREE_STORAGE) }
+        run(list = emptyList())
+        assertEquals(SensorResult.SERVER_GONE, result())
+        run()
+        assertEquals(null, result())
+        server.awaited = true
+        run()
+        assertEquals(SensorResult.SIGN_IN, result())
+        server.awaited = false
+        run()
+        assertEquals(null, result())
         assertTrue(server.calls.isEmpty())
     }
 

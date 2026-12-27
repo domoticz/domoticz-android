@@ -342,12 +342,15 @@ object SensorsModel {
     fun shown(sensor: PhoneSensor, seen: SensorValue?, sent: Sent?): SensorValue? =
         seen ?: sent?.takeIf { sensor.location }?.let { SensorValue(it.nvalue, it.svalue) }
 
-    /** Whether "Only on Wi-Fi" keeps back a value which would be sent now. */
+    /**
+     * Whether "Only on Wi-Fi" keeps back a value which would be sent now, or the device which it would go to, as none
+     * is made while the value may not go.
+     */
     fun waitsForWifi(
         state: SensorState, sensor: PhoneSensor, device: StoredDevice?, value: SensorValue?, onWifi: Boolean, now: Long,
     ): Boolean {
         if (onWifi || !state.on || !sensor.mayWaitForWifi || !state.options(sensor).wifiOnly) return false
-        if (device?.ref == null) return false
+        if (device?.ref == null) return true
         val next = value ?: return false
         return SendPlan.due(sensor, device.sent, next, now, state.options(sensor).factor) != null
     }

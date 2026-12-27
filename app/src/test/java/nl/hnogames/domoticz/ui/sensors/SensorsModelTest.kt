@@ -187,6 +187,10 @@ class SensorsModelTest {
         assertEquals(SensorStatus.WAITING_WIFI, status(PhoneSensor.BATTERY_LEVEL, false))
         assertEquals(SensorStatus.NONE, status(PhoneSensor.BATTERY_LEVEL, true))
         assertEquals(SensorStatus.NONE, status(PhoneSensor.CONNECTION, false))
+        // no device yet: none is made before the Wi-Fi is there
+        store.setChoice(PhoneSensor.CHARGER, true)
+        store.setOptions(PhoneSensor.CHARGER, SensorOptions(wifiOnly = true))
+        assertEquals(SensorStatus.WAITING_WIFI, status(PhoneSensor.CHARGER, false))
     }
 
     @Test

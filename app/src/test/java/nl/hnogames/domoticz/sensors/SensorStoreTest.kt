@@ -291,7 +291,7 @@ class SensorStoreTest {
             serverName = "Home"
             setServerUniqueId("h")
         }
-        val consent = Consent(1, "h", "Home", 5)
+        val consent = Consent(1, "h", "Home", 5, setOf("home.example", "192.168.0.2"))
         assertTrue(store.setConsent(consent))
         store.update(home, listOf(home)) { SensorActions.startOver() }
         store.setServer("o", "Office")

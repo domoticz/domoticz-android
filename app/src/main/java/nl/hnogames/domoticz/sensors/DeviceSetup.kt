@@ -188,10 +188,10 @@ internal class DeviceSetup(
                 hide(sensor, ref, found)
             } catch (e: DeviceException) {
                 if (e.failure != DeviceFailure.SERVER_ERROR) throw e
-                // skipped, and it waits longer every time; a server which fails for one after the other ends the run
+                // skipped, and it waits longer every time; a server which fails for one after the other ends creating
                 waitLonger(sensor)
                 serverErrors++
-                if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw StopRun(SensorResult.NO_CONNECTION)
+                if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw Refused(SensorResult.FAILED)
             }
         }
     }

@@ -357,7 +357,10 @@ class SensorRemovalTest {
     @Test
     fun emptyHardwareWithSomethingElseInItIsNotOffered() {
         server.devices += Device(14, 1, "made by hand")
-        removeAll()
+        assertEquals(false, removal().plan(null)!!.entry)
+        val result = removeAll()
+        assertEquals(false, result.entry)
+        assertTrue(result.entryKept)
         assertEquals(false, removal().plan(null)!!.entry)
     }
 
