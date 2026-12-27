@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+import nl.hnogames.domoticz.sensors.ActivityRegistration;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.WidgetUtils;
 
@@ -19,6 +20,7 @@ public class BootUpReceiver extends BroadcastReceiver {
 
         WidgetUtils.RefreshWidgets(context);
         startGeofenceService(context);
+        ActivityRegistration.again(context);
     }
 
     private void startGeofenceService(Context context) {

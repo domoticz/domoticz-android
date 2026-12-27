@@ -111,6 +111,11 @@ data class Consent(
     override fun toString() = "Consent"
 }
 
+/** What Play services told, and when it happened. */
+class PhoneEvent(val value: Long, val at: Long) {
+    override fun toString() = "PhoneEvent"
+}
+
 /** How one sensor is sent. [factor] is how many times the usual change a number needs before it is sent. */
 data class SensorOptions(val factor: Int = 1, val wifiOnly: Boolean = false) {
     companion object {
@@ -168,6 +173,7 @@ class SensorStore(
     fun setOn(on: Boolean): Boolean = write {
         it.put(ON, on)
         if (!on) forgetPositions(it, PhoneSensor.values().asList())
+        if (!on) forgetEvents(it, PhoneSensor.values().asList())
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
         if (on) hear(it) else it.remove(HEARD)
@@ -189,6 +195,60 @@ class SensorStore(
         sensors.forEach { sensor -> choices.put(sensor.id, chosen) }
         it.put(CHOICES, choices)
         if (!chosen) forgetPositions(it, sensors)
+        if (!chosen) forgetEvents(it, sensors)
+    }
+
+    /** The newest event of [sensor], or null. */
+    fun event(sensor: PhoneSensor): Long? = synchronized(LOCK) {
+        load()?.optJSONObject(EVENTS)?.optJSONObject(sensor.id)?.takeIf { it.has(EVENT_VALUE) }?.getLong(EVENT_VALUE)
+    }
+
+    /**
+     * Keeps an event of a sensor which is on when it is newer than the kept one and than when the sensor was last
+     * turned off. True when a value changed.
+     */
+    fun noteEvents(events: Map<PhoneSensor, PhoneEvent>): Boolean {
+        var changed = false
+        val stored = write { document ->
+            val state = state(document)
+            val now = moment().wall
+            val all = document.optJSONObject(EVENTS) ?: JSONObject()
+            events.filterKeys { state.on && state.chosen(it) }.forEach { (sensor, event) ->
+                val own = all.optJSONObject(sensor.id) ?: JSONObject()
+                // a time after now is from a clock which was set back since, and holds nothing back
+                val cleared = own.optLong(CLEARED).takeIf { it <= now } ?: 0L
+                val kept = own.optLong(AT).takeIf { it <= now } ?: 0L
+                if (event.at <= cleared || event.at < kept) return@forEach
+                if (!own.has(EVENT_VALUE) || own.getLong(EVENT_VALUE) != event.value) changed = true
+                all.put(sensor.id, own.put(EVENT_VALUE, event.value).put(AT, event.at))
+            }
+            if (all.length() > 0) document.put(EVENTS, all)
+        }
+        return stored && changed
+    }
+
+    /** Removes the events of [sensors]. Writes only when there is one. */
+    fun dropEvents(sensors: List<PhoneSensor>) {
+        if (sensors.none { event(it) != null }) return
+        write { document ->
+            val all = document.optJSONObject(EVENTS) ?: return@write
+            sensors.forEach {
+                all.optJSONObject(it.id)?.run {
+                    remove(EVENT_VALUE)
+                    remove(AT)
+                }
+            }
+        }
+    }
+
+    /** An event from before a sensor was turned off must not be sent when it is on again. */
+    private fun forgetEvents(document: JSONObject, sensors: List<PhoneSensor>) {
+        val forgotten = sensors.filter { it.fromEvent }
+        if (forgotten.isEmpty()) return
+        val all = document.optJSONObject(EVENTS) ?: JSONObject()
+        val now = moment().wall
+        forgotten.forEach { all.put(it.id, JSONObject().put(CLEARED, now)) }
+        document.put(EVENTS, all)
     }
 
     /**
@@ -621,6 +681,9 @@ class SensorStore(
         private const val SENT = "sent"
         private const val NO_POSITION = "noPosition"
         private const val NO_HOME = "noHome"
+        private const val EVENTS = "events"
+        private const val EVENT_VALUE = "value"
+        private const val CLEARED = "cleared"
         private const val ADDRESS_FAILS = "addressFails"
 
         /** How many runs in a row without an address are told. */

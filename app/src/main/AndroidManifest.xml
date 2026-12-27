@@ -253,6 +253,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- activity and sleep events of Play services for the phone sensors -->
+        <receiver
+            android:exported="false"
+            android:name="nl.hnogames.domoticz.service.ActivityReceiver" />
+
         <receiver
             android:exported="false"
             android:name="nl.hnogames.domoticz.service.GeofenceBroadcastReceiver"

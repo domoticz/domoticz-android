@@ -165,10 +165,19 @@ enum class PhoneSensor(
         feature = Feature.SENSOR_PHONE),
     // the physical activity permission began with Android 10
     STEPS("steps", true, SensorDeviceType.custom("steps"), "Steps", 50.0, SensorCategory.MOVEMENT, minApi = 29,
-        feature = Feature.SENSOR_ACTIVITY);
+        feature = Feature.SENSOR_ACTIVITY),
+    ACTIVITY("activity", true, SensorDeviceType.TEXT, "Activity", null, SensorCategory.MOVEMENT, minApi = 29,
+        feature = Feature.SENSOR_ACTIVITY),
+    SLEEP_CONFIDENCE("sleep_confidence", true, SensorDeviceType.PERCENTAGE, "Sleep confidence", 10.0,
+        SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY),
+    SLEEP_DURATION("sleep_duration", true, SensorDeviceType.custom("min"), "Sleep duration", 1.0,
+        SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME
+
+    /** Play services tells its value by itself, the phone is not asked. */
+    val fromEvent: Boolean get() = this == ACTIVITY || this == SLEEP_CONFIDENCE || this == SLEEP_DURATION
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

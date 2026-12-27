@@ -255,7 +255,7 @@ object SensorsModel {
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 // one which is off may lack its permission only
-                seen != null && seen.value == null && !sensor.location && (chosen || needs(sensor).feature == null) ->
+                seen != null && seen.value == null && !sensor.location && !sensor.fromEvent && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && sensor.needsHome && state.noHome -> SensorStatus.NO_HOME

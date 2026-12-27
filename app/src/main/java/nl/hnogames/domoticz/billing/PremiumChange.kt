@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.billing
 
+import nl.hnogames.domoticz.sensors.ActivityRegistration
 import nl.hnogames.domoticz.routines.engine.RoutineLapsed
 import android.content.Context
 import android.util.Log
@@ -81,6 +82,7 @@ object PremiumChange {
         }
         SpeechShortcut.sync(app, false)
         CallStateReceiver.sync(app)
+        ActivityRegistration.sync(app)
         screens.toList().forEach { it.run() }
     }
 }

@@ -49,6 +49,7 @@ import nl.hnogames.domoticz.ui.servers.ServerEditorActivity
 import nl.hnogames.domoticz.ui.signin.SignInDialogFragment
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
+import nl.hnogames.domoticz.utils.PlayServices
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -302,7 +303,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     }
 
     private fun supported(sensor: PhoneSensor): Boolean = Build.VERSION.SDK_INT >= sensor.minApi &&
-        SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false
+        SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false &&
+        (!SensorHardware.needsPlayServices(sensor) || PlayServices.isAvailable(this))
 
     private fun codeAwaited(server: ServerInfo?): Boolean =
         server != null && SessionUtil(this).isSignInAwaited(server.serverName)

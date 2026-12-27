@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import nl.hnogames.domoticz.sensors.ActivityRegistration;
 import nl.hnogames.domoticz.utils.GeoUtils;
 import nl.hnogames.domoticz.utils.WidgetUtils;
 import nl.hnogames.domoticz.widgets.WidgetIds;
@@ -22,6 +23,7 @@ public class UpdateReceiver extends BroadcastReceiver {
                 GeoUtils.geofencesAlreadyRegistered = false;
                 new GeoUtils(context.getApplicationContext(), null).AddGeofences();
             }
+            ActivityRegistration.again(context);
             // buttons drawn by an older version still point at the old component: redraw them from the cache now,
             // without waiting for the network-constrained worker
             final Context app = context.getApplicationContext();

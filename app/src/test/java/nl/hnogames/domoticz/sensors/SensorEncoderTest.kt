@@ -144,6 +144,9 @@ class SensorEncoderTest {
                 "sim_2_operator|SIM 2 operator|f313|null",
                 "call_state|Call state|f313|null",
                 "steps|Steps|f31f|1;steps",
+                "activity|Activity|f313|null",
+                "sleep_confidence|Sleep confidence|f306|null",
+                "sleep_duration|Sleep duration|f31f|1;min",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

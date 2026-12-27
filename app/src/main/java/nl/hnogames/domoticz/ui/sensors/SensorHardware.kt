@@ -5,6 +5,9 @@ import nl.hnogames.domoticz.sensors.PhoneSensor
 
 /** What a phone needs to have for a sensor to be listed. */
 object SensorHardware {
+    /** Such a sensor is not listed on a phone without Play services. */
+    fun needsPlayServices(sensor: PhoneSensor): Boolean = sensor.fromEvent
+
     fun feature(sensor: PhoneSensor): String? = when (sensor) {
         PhoneSensor.NFC -> PackageManager.FEATURE_NFC
         PhoneSensor.BLUETOOTH, PhoneSensor.BLUETOOTH_DEVICES -> PackageManager.FEATURE_BLUETOOTH

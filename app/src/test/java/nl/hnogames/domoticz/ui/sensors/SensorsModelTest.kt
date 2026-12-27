@@ -245,6 +245,14 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aSensorWhichHasHadNoEventYetIsNotUnreadable() {
+        store.setOn(true)
+        val sensor = PhoneSensor.SLEEP_DURATION
+        store.setChoice(sensor, true)
+        assertEquals(SensorStatus.NONE, rows(read = { Seen(null) }).sensor(sensor).status)
+    }
+
+    @Test
     fun offShowsEverySensorAndItsReadingWithoutABanner() {
         store.setResult(SensorResult.SIGN_IN, 1)
         val rows = rows()

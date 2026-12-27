@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.sensors.ActivityRegistration
 import nl.hnogames.domoticz.billing.EntitlementRepository
 import android.content.Context
 import androidx.annotation.StringRes
@@ -104,6 +105,7 @@ object PermissionReconciler {
      */
     @JvmStatic
     fun onResume(context: Context) {
+        ActivityRegistration.sync(context)
         // Persisted, because revoking a permission kills the process: the last state must survive a cold start
         val state = context.applicationContext.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
         for (feature in arrayOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER)) {

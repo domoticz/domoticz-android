@@ -1062,8 +1062,8 @@
     <string name="perm_sensor_network_type_denied">Without it the network type is not sent.</string>
     <string name="perm_name_sensor_network_type">Mobile network type sensor</string>
     <string name="perm_sensor_activity_title">Physical activity for phone sensors</string>
-    <string name="perm_sensor_activity_why">The number of steps since the phone was restarted is sent to your Domoticz server, only while the sensor is on. Android needs the Physical activity permission for this.</string>
-    <string name="perm_sensor_activity_denied">Without it the number of steps is not sent.</string>
+    <string name="perm_sensor_activity_why">Your steps, activity or sleep are sent to your Domoticz server, only for the sensors which are on. Android needs the Physical activity permission for this.</string>
+    <string name="perm_sensor_activity_denied">Without it steps, activity and sleep are not sent.</string>
     <string name="perm_name_sensor_activity">Physical activity sensors</string>
     <string name="perm_name_geofence">Places</string>
     <string name="perm_name_wifi">Wi-Fi</string>
@@ -2242,6 +2242,12 @@
     <string name="sensors_name_sim_2_operator">SIM 2 operator</string>
     <string name="sensors_name_call_state">Call state</string>
     <string name="sensors_name_steps">Steps</string>
+    <string name="sensors_name_activity">Activity</string>
+    <string name="sensors_name_sleep_confidence">Sleep confidence</string>
+    <string name="sensors_name_sleep_duration">Sleep duration</string>
+    <string name="sensors_note_activity">Android tells a change of activity some moments later.</string>
+    <string name="sensors_note_sleep_confidence">An estimate by Android of how likely it is that you are asleep.</string>
+    <string name="sensors_note_sleep_duration">An estimate by Android, told some time after you wake up.</string>
     <string name="sensors_note_call_state">A short ring can be missed. The phone number is never read.</string>
     <string name="sensors_name_coordinates">Coordinates</string>
     <string name="sensors_name_distance_home">Distance to home</string>

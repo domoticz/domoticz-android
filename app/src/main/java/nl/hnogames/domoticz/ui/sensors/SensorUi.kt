@@ -104,6 +104,14 @@ class SensorUi(
             )
             PhoneSensor.STEPS ->
                 SensorUi(R.string.sensors_name_steps, R.drawable.watch_24px, R.string.sensors_note_app_open)
+            PhoneSensor.ACTIVITY ->
+                SensorUi(R.string.sensors_name_activity, R.drawable.watch_24px, R.string.sensors_note_activity)
+            PhoneSensor.SLEEP_CONFIDENCE -> SensorUi(
+                R.string.sensors_name_sleep_confidence, R.drawable.wb_sunny_24px, R.string.sensors_note_sleep_confidence,
+            )
+            PhoneSensor.SLEEP_DURATION -> SensorUi(
+                R.string.sensors_name_sleep_duration, R.drawable.wb_sunny_24px, R.string.sensors_note_sleep_duration,
+            )
         }
     }
 }

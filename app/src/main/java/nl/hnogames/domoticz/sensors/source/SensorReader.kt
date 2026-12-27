@@ -41,6 +41,7 @@ class SensorReader(
     private val home: HomeSource = object : HomeSource {},
     private val places: PlaceSource = object : PlaceSource {},
     private val addresses: AddressSource = object : AddressSource {},
+    private val events: EventSource = object : EventSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /** Whether there is a position; a location sensor can have nothing to say with one. */
@@ -53,7 +54,7 @@ class SensorReader(
 
     /** The same phone with another answer about home. */
     fun withHome(home: HomeSource) = SensorReader(
-        source, system, screen, audio, network, motion, current, location, home, places, addresses, zone,
+        source, system, screen, audio, network, motion, current, location, home, places, addresses, events, zone,
     )
 
     private fun fromHome(reading: (Fix, Position) -> SensorReading): SensorReading? {
@@ -205,6 +206,9 @@ class SensorReader(
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
             PhoneSensor.CALL_STATE -> network.callState()?.let(PhoneMapping::callState)
             PhoneSensor.STEPS -> motion.value(Motion.STEPS)?.let(NetworkMapping::steps)
+            PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
+            PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }
+            PhoneSensor.SLEEP_DURATION -> events.event(sensor)?.let { SensorReading.Whole(it) }
             PhoneSensor.NETWORK_TYPE -> network.dataNetworkType()?.let(PhoneMapping::networkType)
             PhoneSensor.SIM_2_OPERATOR -> network.secondSimOperator()?.let {
                 if (it.isEmpty()) SensorReading.Text(SensorText.NONE) else SensorReading.Words.of(it)
@@ -250,6 +254,11 @@ class SensorReader(
             home = home,
             places = RoutinePlaces(context),
             addresses = addresses,
+            events = SensorStore.of(context).let { store ->
+                object : EventSource {
+                    override fun event(sensor: PhoneSensor) = store.event(sensor)
+                }
+            },
         )
     }
 }
