@@ -83,7 +83,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
             address = { origin ->
-                SafeAddress.check(origin, home = { target?.let { HomeConnection.of(context, it) } ?: HomeVerdict.NOT_SET })
+                SafeAddress.check(origin, home = { ip ->
+                    target?.let { HomeConnection.of(context, it, ip).verdict } ?: HomeVerdict.NOT_SET
+                })
             },
             onWifi = { onWifi(context) },
             phoneFacts = { phoneFacts(context, it) },

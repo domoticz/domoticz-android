@@ -35,11 +35,9 @@ public class LogSafeHttpStack extends HurlStack {
 
     @Override
     protected HttpURLConnection createConnection(URL url) throws IOException {
-        PlainHttpGuard checked = guard.get();
-        // a private value over plain http: only to the address which is checked now, and past any proxy
-        if (checked != null && "http".equalsIgnoreCase(url.getProtocol())) {
-            return CheckedConnection.open(url, checked, (to, proxy) -> (HttpURLConnection) to.openConnection(proxy));
-        }
+        HttpURLConnection guarded = LogSafeSend.guarded(url, guard.get(),
+                (to, proxy) -> (HttpURLConnection) to.openConnection(proxy));
+        if (guarded != null) return guarded;
         HttpURLConnection connection = super.createConnection(url);
         // a request which may only go to the checked address: the redirect itself is the answer
         if (Boolean.FALSE.equals(follows.get())) connection.setInstanceFollowRedirects(false);

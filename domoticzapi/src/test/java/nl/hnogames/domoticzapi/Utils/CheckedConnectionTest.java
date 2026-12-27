@@ -146,6 +146,64 @@ public class CheckedConnectionTest {
     }
 
     @Test
+    public void aNameWithOtherLettersGoesAsAsciiIntoTheHostHeader() throws Exception {
+        Recorded connection = open("http://b\u00fccher.local:8080/x", "192.168.1.5");
+        assertEquals("xn--bcher-kva.local:8080", connection.set.get("Host"));
+        assertEquals("xn--bcher-kva", open("http://b\u00fccher/x", "192.168.1.5").set.get("Host"));
+    }
+
+    @Test
+    public void aNameWhichCannotBeWrittenIsRefusedWithoutSayingIt() {
+        StringBuilder name = new StringBuilder("\u00fc");
+        for (int i = 0; i < 70; i++) name.append('a');
+        try {
+            open("http://" + name + "/x", "192.168.1.5");
+            fail();
+        } catch (IOException e) {
+            assertTrue(e instanceof PlainHttpRefusedException);
+            assertFalse(e.getMessage().contains("aaa"));
+            assertNull(e.getCause());
+            assertTrue(proxies.isEmpty());
+        }
+    }
+
+    @Test
+    public void theCheckedNetworkOpensTheConnection() throws Exception {
+        List<URL> through = new ArrayList<>();
+        PlainHttpGuard guard = new PlainHttpGuard() {
+            @Override
+            public InetAddress address(String host) throws IOException {
+                return route(host).getAddress();
+            }
+
+            @Override
+            public Route route(String host) throws IOException {
+                return new Route(InetAddress.getByName("192.168.1.5"), (to, proxy) -> {
+                    through.add(to);
+                    proxies.add(proxy);
+                    return new Recorded(to);
+                });
+            }
+        };
+        HttpURLConnection connection = CheckedConnection.open(new URL("http://nas/x"), guard, (to, proxy) -> {
+            throw new AssertionError("not through the checked network");
+        });
+        assertEquals("http://192.168.1.5/x", through.get(0).toString());
+        assertEquals(Collections.singletonList(Proxy.NO_PROXY), proxies);
+        assertFalse(connection.getInstanceFollowRedirects());
+    }
+
+    @Test
+    public void onlyPlainHttpWithAGuardIsOpenedAsGuarded() throws Exception {
+        PlainHttpGuard guard = host -> InetAddress.getByName("192.168.1.5");
+        CheckedConnection.Opener opener = (to, proxy) -> new Recorded(to);
+        assertNull(LogSafeSend.guarded(new URL("http://nas/x"), null, opener));
+        assertNull(LogSafeSend.guarded(new URL("https://nas/x"), guard, opener));
+        assertEquals("192.168.1.5",
+                LogSafeSend.guarded(new URL("HTTP://nas/x"), guard, opener).getURL().getHost());
+    }
+
+    @Test
     public void onlyAPrivateValueIsGuarded() {
         SafeJsonRequest request = new SafeJsonRequest(0, "http://h/x", null, null);
         assertNull(LogSafeSend.guardOf(request));

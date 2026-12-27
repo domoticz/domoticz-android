@@ -81,7 +81,7 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     override fun origin(): String? = ask { domoticz, answer -> answer.done(domoticz.currentOrigin()) }
 
     override fun update(idx: Int, value: SensorValue, origin: String?) = ask<Unit> { domoticz, answer ->
-        val plainHttp = origin?.let { SafeAddress.guard(home = { HomeConnection.of(app, server) }) }
+        val plainHttp = origin?.let { SafeAddress.guard(home = { HomeConnection.of(app, server, it) }) }
         domoticz.updateVirtualDevice(idx, value.nvalue, value.svalue, origin, plainHttp, done(answer))
     }
 

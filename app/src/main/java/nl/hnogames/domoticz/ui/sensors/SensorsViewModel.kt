@@ -52,7 +52,7 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
                 val found = runCatching {
                     SafeAddress.check(
                         DomoticzVirtualDevices(getApplication(), server).origin(),
-                        home = { HomeConnection.of(getApplication(), server) },
+                        home = { HomeConnection.of(getApplication(), server, it).verdict },
                     )
                 }.getOrDefault(AddressVerdict.UNKNOWN)
                 main.post {

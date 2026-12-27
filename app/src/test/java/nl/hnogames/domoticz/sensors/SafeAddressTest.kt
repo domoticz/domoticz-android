@@ -50,11 +50,11 @@ class SafeAddressTest {
     }
 
     @Test
-    fun homeIsACableAVpnOrAHomeWifi() {
+    fun homeIsACableATunnelOrAHomeWifi() {
         fun wifi(name: String?) = PhoneNetwork(wifiName = { name })
         val names = setOf("Home", "\"Cabin\"")
         val table = listOf(
-            Triple(PhoneNetwork(vpn = true), null, HomeVerdict.HOME),
+            Triple(PhoneNetwork(tunnel = true), null, HomeVerdict.HOME),
             Triple(PhoneNetwork(ethernet = true), emptySet<String>(), HomeVerdict.HOME),
             Triple(wifi("\"Home\""), names, HomeVerdict.HOME),
             Triple(wifi("Cabin"), names, HomeVerdict.HOME),
@@ -75,12 +75,17 @@ class SafeAddressTest {
         var answer = addresses("fd00::2", "192.168.1.2")
         var home = HomeVerdict.HOME
         var lookups = 0
-        val guard = SafeAddress.guard({ home }) {
+        val asked = mutableListOf<InetAddress>()
+        val guard = SafeAddress.guard({
+            asked += it
+            HomeCheck(home)
+        }) {
             lookups++
             answer
         }
         assertEquals(InetAddress.getByName("192.168.1.2"), guard.address("nas"))
         assertEquals(1, lookups)
+        assertEquals(listOf(InetAddress.getByName("192.168.1.2")), asked)
         for (refused in listOf<() -> Unit>(
             { answer = addresses("93.184.216.34") },
             { answer = addresses("192.168.1.2", "93.184.216.34") },
@@ -91,6 +96,23 @@ class SafeAddressTest {
             refused()
             assertThrows(PlainHttpRefusedException::class.java) { guard.address("nas") }
         }
+    }
+
+    @Test
+    fun aLinkLocalAddressIsOnlyTakenWhenThereIsNoOther() {
+        fun taken(vararg literals: String): InetAddress {
+            var asked: InetAddress? = null
+            val found = SafeAddress.guard({ asked = it; HomeCheck(HomeVerdict.HOME) }) { addresses(*literals) }
+                .address("nas")
+            assertEquals(found, asked)
+            var checked: InetAddress? = null
+            SafeAddress.check("http://nas:80", { checked = it; HomeVerdict.HOME }) { addresses(*literals) }
+            assertEquals(found, checked)
+            return found
+        }
+        assertEquals(InetAddress.getByName("fd00::2"), taken("fe80::2", "fd00::2"))
+        assertEquals(InetAddress.getByName("fd00::2"), taken("169.254.1.2", "fd00::2"))
+        assertEquals(InetAddress.getByName("fe80::2"), taken("fe80::2"))
     }
 
     @Test

@@ -39,7 +39,7 @@ object SafeAddress {
     /** [origin] is scheme, host and port, as [VirtualDevices.origin] gives it. */
     fun check(
         origin: String?,
-        home: () -> HomeVerdict,
+        home: (InetAddress) -> HomeVerdict,
         resolve: (String) -> Array<InetAddress> = { lookUp(it) },
     ): AddressVerdict {
         val url = origin?.let { runCatching { URL(it) }.getOrNull() } ?: return AddressVerdict.UNKNOWN
@@ -48,7 +48,7 @@ object SafeAddress {
         val addresses = runCatching { resolve(url.host) }.getOrNull()
         if (addresses.isNullOrEmpty()) return AddressVerdict.UNKNOWN
         if (!allLocal(addresses)) return AddressVerdict.NOT_SECURE
-        return when (home()) {
+        return when (home(pick(addresses))) {
             HomeVerdict.HOME -> AddressVerdict.SAFE
             HomeVerdict.AWAY -> AddressVerdict.NOT_HOME
             HomeVerdict.NOT_SET -> AddressVerdict.NO_HOME_WIFI
@@ -56,18 +56,29 @@ object SafeAddress {
     }
 
     /**
-     * The check once more at the moment of connecting. The name is resolved once, and the connection is made to the
-     * address which is given back here.
+     * The check once more at the moment of connecting. The name is resolved once, the address to connect to is chosen,
+     * and [home] is asked about exactly that one.
      */
     fun guard(
-        home: () -> HomeVerdict,
+        home: (InetAddress) -> HomeCheck,
         resolve: (String) -> Array<InetAddress> = { lookUp(it) },
-    ) = PlainHttpGuard { host ->
-        val addresses = runCatching { resolve(host) }.getOrNull()
-        if (addresses.isNullOrEmpty() || !allLocal(addresses) || home() != HomeVerdict.HOME) {
-            throw PlainHttpRefusedException()
+    ): PlainHttpGuard = object : PlainHttpGuard {
+        override fun route(host: String): PlainHttpGuard.Route {
+            val addresses = runCatching { resolve(host) }.getOrNull()
+            if (addresses.isNullOrEmpty() || !allLocal(addresses)) throw PlainHttpRefusedException()
+            val address = pick(addresses)
+            val check = home(address)
+            if (check.verdict != HomeVerdict.HOME) throw PlainHttpRefusedException()
+            return PlainHttpGuard.Route(address, check.via)
         }
-        addresses.firstOrNull { it is Inet4Address } ?: addresses.first()
+
+        override fun address(host: String): InetAddress = route(host).address
+    }
+
+    /** The one of [addresses] which is connected to: a link-local one only when there is no other, IPv4 first. */
+    private fun pick(addresses: Array<InetAddress>): InetAddress {
+        val usable = addresses.filterNot { it.isLinkLocalAddress }.ifEmpty { addresses.asList() }
+        return usable.firstOrNull { it is Inet4Address } ?: usable.first()
     }
 
     private fun allLocal(addresses: Array<InetAddress>) = addresses.all { LocalNetwork.isLocalAddress(it.address) }
