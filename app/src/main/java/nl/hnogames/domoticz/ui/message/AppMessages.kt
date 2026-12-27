@@ -72,7 +72,7 @@ object AppMessages {
     @JvmStatic
     @JvmOverloads
     fun show(context: Context?, @StringRes text: Int, kind: MessageKind = MessageKind.INFO, long: Boolean = false) {
-        if (context != null) show(context, AppMessage(context.getString(text), kind, long))
+        if (context != null) show(context, AppMessage(context.getString(text), kind, long, fixed = true))
     }
 
     fun resumed(activity: Activity) {
@@ -87,9 +87,9 @@ object AppMessages {
     /** The screen is covered or closed: a message it could hardly show is told again as a toast. */
     fun stopped(activity: Activity) {
         val last = shown ?: return
-        if (last.owner !== activity || !last.bar.isShownOrQueued) return
-        if (SystemClock.elapsedRealtime() - last.at >= UNREAD_MS) return
+        if (last.owner !== activity) return
         shown = null
+        if (!last.bar.isShownOrQueued || SystemClock.elapsedRealtime() - last.at >= UNREAD_MS) return
         toast(activity.applicationContext, last.text, last.duration)
     }
 
@@ -101,8 +101,11 @@ object AppMessages {
     fun sheetStopped(sheet: DialogFragment) {
         sheets.removeAll { it.get() == null || it.get() === sheet }
         val last = shown ?: return
-        if (!sheet.isRemoving || last.owner !== sheet || !last.bar.isShownOrQueued) return
+        if (last.owner !== sheet) return
         shown = null
+        // closed by itself, or along with its activity
+        val closing = sheet.isRemoving || sheet.activity?.isFinishing == true
+        if (!closing || !last.bar.isShownOrQueued) return
         // one with a callback stays as it is: a second bar would tell it twice
         if (last.carried) return
         val left = if (last.duration == MessageRules.STICKY) {
@@ -132,7 +135,7 @@ object AppMessages {
         val anchored = near != null && activity != null && near.isShown && near.rootView === activity.window.decorView
         val place = MessageRules.place(
             locked, activity != null, sheet != null, anchored, message.hasAction,
-            activity?.hasWindowFocus() == true,
+            activity?.hasWindowFocus() == true, message.fixed,
         )
         if (place == MessageRules.Place.NOWHERE) return
         if (place == MessageRules.Place.TOAST || activity == null) return toast(app, text, duration)
@@ -155,11 +158,17 @@ object AppMessages {
         } ?: return toast(app, text, duration)
         val bar = try {
             Snackbar.make(host, text, duration)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "No bar: ${e.javaClass.simpleName}")
             return toast(app, text, duration)
         }
         decorate(bar, message.kind)
         if (message.hasAction) bar.setAction(message.actionLabel) { message.action?.run() }
+        bar.addCallback(object : Snackbar.Callback() {
+            override fun onDismissed(dismissed: Snackbar?, event: Int) {
+                if (shown?.bar === dismissed) shown = null
+            }
+        })
         callback?.let { bar.addCallback(it) }
         if (sheetRoot == null) anchor(window)?.let { bar.anchorView = it }
         bar.show()

@@ -22,8 +22,13 @@ public class PasswordDialog {
     }
 
     public void show() {
+        show(null);
+    }
+
+    /** [message] is told above the field. */
+    public void show(String message) {
         String title = mContext.getString(R.string.welcome_remote_server_password);
-        DialogFactory.password(mContext, title, null, title,
+        DialogFactory.password(mContext, title, message, title,
                 mContext.getString(android.R.string.ok), mContext.getString(android.R.string.cancel),
                 password -> {
                     if (dismissListener != null)

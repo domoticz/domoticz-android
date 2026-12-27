@@ -16,6 +16,8 @@ class AppMessage @JvmOverloads constructor(
     val sticky: Boolean = false,
     /** What is told instead when [text] may not be shown. */
     val generic: String? = null,
+    /** A text of the app only, without names: it may be a toast while the locked app is not on screen. */
+    val fixed: Boolean = false,
 ) {
     val hasAction: Boolean get() = action != null && !actionLabel.isNullOrEmpty()
 }

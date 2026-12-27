@@ -30,6 +30,8 @@ class MessageTextTest {
         hidden("Unable to resolve host \"domoticz\"", "domoticz")
         hidden("Refused by domoticz:8080", "domoticz")
         told("Domoticz does not answer", "domoticz")
+        told("Home is switched on", "home")
+        hidden("Unable to resolve host \"home\"", "home")
         told("Canasta is switched on", "nas")
         told("Written to home.example.organisation", "home.example.org")
     }

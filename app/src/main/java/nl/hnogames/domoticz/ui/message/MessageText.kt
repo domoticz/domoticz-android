@@ -12,9 +12,6 @@ object MessageText {
         RegexOption.IGNORE_CASE,
     )
 
-    /** A host of this name is also the name of the product, so it only counts where it is used as an address. */
-    private const val PRODUCT = "domoticz"
-
     /** [text], or [generic] when it holds a URL, an IP address or one of [hosts]. */
     fun safe(text: String?, hosts: Collection<String>, generic: String): String {
         val told = text.orEmpty()
@@ -38,7 +35,8 @@ object MessageText {
     private fun names(text: String, host: String): Boolean {
         if (host.isEmpty()) return false
         val name = Regex.escape(host)
-        val pattern = if (host.equals(PRODUCT, ignoreCase = true)) {
+        // one word, such as "home" or "domoticz", is in ordinary text too: it only counts where it is used as an address
+        val pattern = if (host.none { it == '.' || it == ':' }) {
             """["'/]$name(?![\w\-])|(?<![\w.\-])$name:\d"""
         } else {
             """(?<![\w\-])$name(?![\w\-]|\.\w)"""

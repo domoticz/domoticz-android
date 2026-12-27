@@ -22,13 +22,15 @@ object MessageRules {
 
     /**
      * [locked]: the app lock is pending, and nothing may show over it. [resumed]: there is a screen to show on.
+     * [fixed]: the text holds no names, so without a screen it is told although the lock is pending.
      * [sheet]: one of the app's sheets is open on it. [anchored]: the caller named a view of the screen. [focused]:
      * the screen's own window has the focus; without it a dialog may cover a bar on the screen.
      */
     fun place(
         locked: Boolean, resumed: Boolean, sheet: Boolean, anchored: Boolean, hasAction: Boolean, focused: Boolean,
+        fixed: Boolean,
     ): Place = when {
-        locked -> Place.NOWHERE
+        locked && (resumed || !fixed) -> Place.NOWHERE
         !resumed -> Place.TOAST
         sheet -> Place.SHEET
         !focused && !anchored && !hasAction -> Place.TOAST

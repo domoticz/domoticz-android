@@ -791,30 +791,28 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void FallbackSecurity() {
+        FallbackSecurity(false);
+    }
+
+    /** A wrong code is told in the dialog: no message shows over the app lock. */
+    private void FallbackSecurity(boolean wrongCode) {
         mainState.setAuthPending(true);
         PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
-        passwordDialog.show();
+        passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null);
         passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
             @Override
 
             public void onDismiss(String password) {
-                if (UsefulBits.isEmpty(password)) {
-                    UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    Talk(R.string.security_wrong_code);
-                } else {
-                    if (password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
-                        mainState.setAuthPending(false);
-                        maybeStartListen();
-                        maybeOpenRoutines();
-                        nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
-                        return;
-                    }
-                    else {
-                        UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        Talk(R.string.security_wrong_code);
-                    }
+                if (!UsefulBits.isEmpty(password)
+                        && password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
+                    mainState.setAuthPending(false);
+                    maybeStartListen();
+                    maybeOpenRoutines();
+                    nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
+                    return;
                 }
-                FallbackSecurity();
+                Talk(R.string.security_wrong_code);
+                FallbackSecurity(true);
             }
 
             @Override

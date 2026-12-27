@@ -15,14 +15,21 @@ class MessageRulesTest {
 
     private fun place(
         locked: Boolean = false, resumed: Boolean = true, sheet: Boolean = false, anchored: Boolean = false,
-        hasAction: Boolean = false, focused: Boolean = true,
-    ) = MessageRules.place(locked, resumed, sheet, anchored, hasAction, focused)
+        hasAction: Boolean = false, focused: Boolean = true, fixed: Boolean = false,
+    ) = MessageRules.place(locked, resumed, sheet, anchored, hasAction, focused, fixed)
 
     @Test
     fun nothingShowsOverTheAppLock() {
         assertEquals(Place.NOWHERE, place(locked = true))
         assertEquals(Place.NOWHERE, place(locked = true, resumed = false))
         assertEquals(Place.NOWHERE, place(locked = true, sheet = true, hasAction = true))
+    }
+
+    @Test
+    fun aTextWithoutNamesIsAToastWhileTheLockedAppIsAway() {
+        assertEquals(Place.TOAST, place(locked = true, resumed = false, fixed = true))
+        assertEquals(Place.NOWHERE, place(locked = true, fixed = true))
+        assertEquals(Place.NOWHERE, place(locked = true, resumed = false))
     }
 
     @Test

@@ -524,7 +524,7 @@ public class UsefulBits {
     public static void showPremiumToast(Context context, final String category) {
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
             String message = category + " " + context.getString(R.string.premium_feature);
-            AppMessages.show(context, new AppMessage(message, MessageKind.INFO, true));
+            AppMessages.show(context, new AppMessage(message, MessageKind.INFO, true, null, null, null, false, null, true));
         }, 300);
     }
 
