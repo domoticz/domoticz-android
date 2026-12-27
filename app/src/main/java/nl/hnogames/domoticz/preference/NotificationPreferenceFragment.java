@@ -1,6 +1,9 @@
 
 package nl.hnogames.domoticz.preference;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.TypedArray;
@@ -17,7 +20,6 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceGroup;
 
-import com.google.android.material.snackbar.Snackbar;
 
 import java.util.List;
 
@@ -97,7 +99,7 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
         // Notifications (Android 13+) are asked in context: when push or alarms are switched on
         permissionManager = PermissionManager.forFragment(this, (feature, granted) -> {
             if (feature == Feature.NOTIFICATIONS && !granted && isAdded())
-                showSnack(getString(R.string.perm_notifications_denied));
+                showSnack(getString(R.string.perm_notifications_denied), MessageKind.INFO);
         });
         mSharedPrefs = new SharedPrefUtil(mContext);
         mConfigInfo = StaticHelper.getServerUtil(getActivity()).getActiveServer().getConfigInfo(mContext);
@@ -188,11 +190,11 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
             });
     }
 
-    private void showSnack(final String text) {
+    private void showSnack(final String text, final MessageKind kind) {
         try {
             new Handler().postDelayed(() -> {
                 if (getView() != null) {
-                    Snackbar.make(getView(), text, Snackbar.LENGTH_LONG).show();
+                    AppMessages.show(getContext(), new AppMessage(text, kind, true));
                 }
             }, (300));
         } catch (Exception ex) {
@@ -203,12 +205,12 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
     private void pushGCMRegistrationIds() {
         final String UUID = DeviceUtils.getUniqueID(mContext);
         if (!mSharedPrefs.hasFirebaseConfig()) {
-            showSnack(mContext.getString(R.string.firebase_config_not_configured));
+            showSnack(mContext.getString(R.string.firebase_config_not_configured), MessageKind.ERROR);
             return;
         }
 
         if (!FirebaseConfigHelper.initializeFirebase(mContext, mSharedPrefs)) {
-            showSnack(mContext.getString(R.string.notification_settings_push_failed));
+            showSnack(mContext.getString(R.string.notification_settings_push_failed), MessageKind.ERROR);
             return;
         }
 
@@ -221,7 +223,7 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
             @Override
             public void onError(String error) {
                 if (isAdded()) {
-                    showSnack(mContext.getString(R.string.notification_settings_push_failed));
+                    showSnack(mContext.getString(R.string.notification_settings_push_failed), MessageKind.ERROR);
                 }
             }
         });
@@ -247,13 +249,13 @@ public class NotificationPreferenceFragment extends PreferenceFragmentCompat {
             public void onSuccess() {
                 DeviceUtils.setRegisteredDeviceId(mContext, uuid);
                 if (isAdded())
-                    showSnack(mContext.getString(R.string.notification_settings_pushed));
+                    showSnack(mContext.getString(R.string.notification_settings_pushed), MessageKind.SUCCESS);
             }
 
             @Override
             public void onError(Exception error) {
                 if (isAdded())
-                    showSnack(mContext.getString(R.string.notification_settings_push_failed));
+                    showSnack(mContext.getString(R.string.notification_settings_push_failed), MessageKind.ERROR);
             }
         });
     }

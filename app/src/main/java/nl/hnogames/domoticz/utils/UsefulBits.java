@@ -270,24 +270,26 @@ public class UsefulBits {
             mSharedPrefs.getLanguageStringsFromServer(activeLanguage.toLowerCase(), StaticHelper.getServerUtil(context));
             if (mSharedPrefs.isDebugEnabled()) {
                 if (forceDownload && !fromService) {
-                    showSimpleToast(context, "Language files downloaded because it was forced", Toast.LENGTH_SHORT);
+                    showSimpleToast(context, context.getString(R.string.language_files_forced), Toast.LENGTH_SHORT);
                 } else if (!fromService)
-                    showSimpleToast(context, "Language files downloaded because there were none", Toast.LENGTH_SHORT);
+                    showSimpleToast(context, context.getString(R.string.language_files_missing), Toast.LENGTH_SHORT);
             }
         } else {
             long dateMillis = mSharedPrefs.getSavedLanguageDate();
             String dateStr = UsefulBits.getFormattedDate(context, dateMillis);
             Log.d(TAG, "Language files are dated: " + dateStr);
 
-            if (mSharedPrefs.isDebugEnabled() && !fromService)
-                showSimpleToast(context, "Language files are dated: " + dateStr, Toast.LENGTH_SHORT);
-
             // check if downloaded files are the correct ones
-            if (!downloadedLanguage.equalsIgnoreCase(activeLanguage)) {
+            boolean mismatch = !downloadedLanguage.equalsIgnoreCase(activeLanguage);
+            if (mSharedPrefs.isDebugEnabled() && !fromService) {
+                // one message: a second one would take the place of the first
+                String message = context.getString(R.string.language_files_dated, dateStr);
+                if (mismatch)
+                    message += newLine() + context.getString(R.string.language_files_mismatch);
+                showSimpleToast(context, message, Toast.LENGTH_SHORT);
+            }
 
-                if (mSharedPrefs.isDebugEnabled() && !fromService)
-                    showSimpleToast(context, "Downloaded language files did not match the preferred language", Toast.LENGTH_SHORT);
-
+            if (mismatch) {
                 Log.d(TAG, "Downloaded language files did not match the preferred language:" + newLine()
                         + "Current downloaded language: " + downloadedLanguage + newLine()
                         + "Active language: " + activeLanguage + newLine()
@@ -358,7 +360,7 @@ public class UsefulBits {
                 // Only when not already scheduled
 
                 if (mSharedPrefUtil.isDebugEnabled())
-                    showSimpleToast(context, "Scheduling new task", Toast.LENGTH_SHORT);
+                    showSimpleToast(context, context.getString(R.string.tasks_scheduling), Toast.LENGTH_SHORT);
 
                 GcmNetworkManager mGcmNetworkManager = GcmNetworkManager.getInstance(context);
 
@@ -376,7 +378,7 @@ public class UsefulBits {
                 mGcmNetworkManager.schedule(task);
                 mSharedPrefUtil.setTaskIsScheduled(true);
             } else if (mSharedPrefUtil.isDebugEnabled())
-                showSimpleToast(context, "Tasks already scheduled", Toast.LENGTH_SHORT);
+                showSimpleToast(context, context.getString(R.string.tasks_scheduled), Toast.LENGTH_SHORT);
         } catch (Exception ex) {
         }
     }
@@ -529,7 +531,7 @@ public class UsefulBits {
     public static void openPremiumAppStore(Context context, SubscriptionsListener listener) {
         // no key, no network or no product: say so instead of doing nothing
         if (AppController.premiumPackage == null || !Purchases.isConfigured()) {
-            Toast.makeText(context, R.string.premium_store_unavailable, Toast.LENGTH_LONG).show();
+            AppMessages.show(context, R.string.premium_store_unavailable, MessageKind.ERROR, true);
             return;
         }
 
@@ -561,7 +563,7 @@ public class UsefulBits {
 
     public static void RestoreSubscriptions(Context context, SubscriptionsListener listener) {
         if (!Purchases.isConfigured()) {
-            Toast.makeText(context, R.string.premium_store_unavailable, Toast.LENGTH_LONG).show();
+            AppMessages.show(context, R.string.premium_store_unavailable, MessageKind.ERROR, true);
             return;
         }
         AppController.HandleRestoreSubscriptions(listener);

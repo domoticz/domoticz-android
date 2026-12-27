@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.app;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -14,7 +16,6 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -278,13 +279,13 @@ public class DomoticzRecyclerFragment extends Fragment {
      */
     public void successHandling(String result, boolean displayToast) {
         if (result.equalsIgnoreCase(DomoticzValues.Result.ERROR))
-            Toast.makeText(getActivity(), R.string.action_failed, Toast.LENGTH_SHORT).show();
+            AppMessages.show(getActivity(), R.string.action_failed, MessageKind.ERROR);
         else if (result.equalsIgnoreCase(DomoticzValues.Result.OK)) {
             if (displayToast)
-                Toast.makeText(getActivity(), R.string.action_success, Toast.LENGTH_SHORT).show();
+                AppMessages.show(getActivity(), R.string.action_success, MessageKind.SUCCESS);
         } else {
             if (displayToast)
-                Toast.makeText(getActivity(), R.string.action_unknown, Toast.LENGTH_SHORT).show();
+                AppMessages.show(getActivity(), R.string.action_unknown, MessageKind.INFO);
         }
         if (debug) addDebugText("- Result: " + result);
     }
@@ -301,7 +302,7 @@ public class DomoticzRecyclerFragment extends Fragment {
         if (mPhoneConnectionUtil == null)
             mPhoneConnectionUtil = new PhoneConnectionUtil(getContext());
         if (mPhoneConnectionUtil.isNetworkAvailable()) {
-            if (errorMessage.contains("No value for result")) {
+            if (Domoticz.isMissingResult(error)) {
                 setMessage(getString(R.string.no_data_on_domoticz));
             } else {
                 setErrorMessage(ServerErrors.message(getContext(), error, errorMessage));

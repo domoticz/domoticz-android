@@ -110,4 +110,10 @@
     <string name="error_authentication_basicauth">IMPORTANT: Please check if your Domoticz system uses Login Page as the authentication method. Basic Auth is going to be removed from Domoticz from next update!</string>
 
     <string name="sign_in_needed">Sign in needed</string>
+    <string name="error_certificate">The secure connection failed. Check the certificate of the server.</string>
+    <string name="error_plain_http">Not sent over an unencrypted connection.</string>
+    <string name="error_unknown_host">The server name was not found.</string>
+    <string name="error_connect">Could not connect to the server.</string>
+    <string name="error_no_answer">The server did not answer in time.</string>
+    <string name="error_unknown">Something went wrong.</string>
 </resources>

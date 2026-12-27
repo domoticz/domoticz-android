@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.welcome;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -67,7 +69,7 @@ public class WelcomePage3 extends Fragment {
                 if (ActivityCompat.checkSelfPermission(getActivity(), Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED)
                     setSsid_spinner();
                 else
-                    android.widget.Toast.makeText(getActivity(), R.string.permission_desc_location, android.widget.Toast.LENGTH_LONG).show();
+                    AppMessages.show(getActivity(), R.string.permission_desc_location, MessageKind.INFO, true);
             });
 
     public static WelcomePage3 newInstance(int instance) {
@@ -330,8 +332,7 @@ public class WelcomePage3 extends Fragment {
             originalName = server.getServerName();
             SensorSignIn.saved(requireContext(), before, server);
         } else {
-            android.widget.Toast.makeText(getContext(), ServerSettingsActivity.errorMessage(result),
-                    android.widget.Toast.LENGTH_LONG).show();
+            AppMessages.show(getContext(), ServerSettingsActivity.errorMessage(result), MessageKind.ERROR, true);
         }
     }
 

@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.app.Activity;
 import android.content.Intent;
@@ -8,7 +10,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -36,8 +37,7 @@ public class ImportSettingsFragment extends Fragment {
                         SharedPrefUtil sharedPrefs = new SharedPrefUtil(requireContext());
                         if (sharedPrefs.loadSharedPreferencesFromFile(result.getData().getData())) {
                             if (sharedPrefs.getImportNotice() == null) {
-                                Toast.makeText(requireActivity(), R.string.settings_imported,
-                                        Toast.LENGTH_LONG).show();
+                                AppMessages.show(requireActivity(), R.string.settings_imported, MessageKind.SUCCESS, true);
                                 ((OnboardingActivity) requireActivity()).finishOnboarding(true);
                             } else {
                                 // onboarding goes on when it has been read
@@ -59,8 +59,7 @@ public class ImportSettingsFragment extends Fragment {
                             }
                             refused.show();
                         } else {
-                            Toast.makeText(requireActivity(), R.string.settings_import_failed,
-                                    Toast.LENGTH_SHORT).show();
+                            AppMessages.show(requireActivity(), R.string.settings_import_failed, MessageKind.ERROR);
                         }
                     }
                 }

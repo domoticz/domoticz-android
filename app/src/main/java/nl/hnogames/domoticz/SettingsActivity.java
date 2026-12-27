@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
@@ -136,9 +137,9 @@ public class SettingsActivity extends AppCompatAssistActivity {
                 case Activity.RESULT_OK:
                     if (data != null && data.getData() != null) {
                         if ((new SharedPrefUtil(this)).saveSharedPreferencesToFile(data.getData()))
-                            fragment.showSnackbar(getString(R.string.settings_exported));
+                            fragment.showSnackbar(getString(R.string.settings_exported), MessageKind.SUCCESS);
                         else
-                            fragment.showSnackbar(getString(R.string.settings_export_failed));
+                            fragment.showSnackbar(getString(R.string.settings_export_failed), MessageKind.ERROR);
                     }
                     break;
                 case Activity.RESULT_CANCELED:
@@ -152,7 +153,7 @@ public class SettingsActivity extends AppCompatAssistActivity {
                         SharedPrefUtil imported = new SharedPrefUtil(this);
                         if (!imported.loadSharedPreferencesFromFile(data.getData())) {
                             if (imported.getImportRefusal() == null)
-                                fragment.showSnackbar(getString(R.string.settings_import_failed));
+                                fragment.showSnackbar(getString(R.string.settings_import_failed), MessageKind.ERROR);
                             else if (imported.getImportWayOut() != ImportWayOut.NONE)
                                 RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_WAY_OUT,
                                         imported.getImportWayOut().name(), getString(R.string.settings_import_failed),
@@ -165,7 +166,7 @@ public class SettingsActivity extends AppCompatAssistActivity {
                                     getString(R.string.settings_imported), imported.getImportNotice(),
                                     getString(R.string.routine_repair_review));
                         else if (imported.getImportNotice() == null)
-                            fragment.showSnackbar(getString(R.string.settings_imported));
+                            fragment.showSnackbar(getString(R.string.settings_imported), MessageKind.SUCCESS);
                         else
                             RoutineConfirmDialog.notice(getSupportFragmentManager(),
                                     getString(R.string.settings_imported), imported.getImportNotice());

@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.fragments
 
+import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,7 +15,6 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.progressindicator.CircularProgressIndicator
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.DomoticzCardFragment
@@ -186,7 +187,7 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
                 mSwipeRefreshLayout.isVisible = true
                 adapter.submitList(state.cards)
                 if (state.transientError && !wasTransientError)
-                    view?.let { Snackbar.make(it, R.string.energy_refresh_failed, Snackbar.LENGTH_SHORT).show() }
+                    view?.let { AppMessages.show(it.context, R.string.energy_refresh_failed, MessageKind.ERROR) }
                 wasTransientError = state.transientError
                 return
             }

@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.ViewCompat
@@ -65,6 +66,13 @@ object AppMessages {
                 Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
             }
         }
+    }
+
+    /** [show] for a text of the app itself. */
+    @JvmStatic
+    @JvmOverloads
+    fun show(context: Context?, @StringRes text: Int, kind: MessageKind = MessageKind.INFO, long: Boolean = false) {
+        if (context != null) show(context, AppMessage(context.getString(text), kind, long))
     }
 
     fun resumed(activity: Activity) {

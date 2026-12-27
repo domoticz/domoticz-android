@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -15,7 +18,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ServerSettingsActivity
 import nl.hnogames.domoticz.helpers.StaticHelper
@@ -196,7 +198,7 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         if (wasActive) ServerSwitcher.switchTo(requireContext(), servers.activeServer)
         else WidgetUpdateHelper.requestImmediateReload(requireContext().applicationContext)
         reload()
-        tell(getString(R.string.something_deleted, getString(R.string.server)))
+        tell(getString(R.string.something_deleted, getString(R.string.server)), MessageKind.SUCCESS)
     }
 
     override fun replaceList() = askReplace()
@@ -224,7 +226,7 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         val replaced = servers().replaceDamagedList()
         reload()
         if (replaced) WidgetUpdateHelper.requestImmediateReload(requireContext().applicationContext)
-        else tell(getString(R.string.server_list_replace_failed))
+        else tell(getString(R.string.server_list_replace_failed), MessageKind.ERROR)
     }
 
     private fun ask(builder: MaterialAlertDialogBuilder, closed: () -> Unit) {
@@ -243,11 +245,11 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         reload()
         // a switch which was not saved goes back
         adapter.rebind()
-        tell(getString(ServerSettingsActivity.errorMessage(result)))
+        tell(getString(ServerSettingsActivity.errorMessage(result)), MessageKind.ERROR)
     }
 
-    private fun tell(message: String) {
-        view?.let { Snackbar.make(it, message, Snackbar.LENGTH_LONG).show() }
+    private fun tell(message: String, kind: MessageKind) {
+        view?.let { AppMessages.show(it.context, AppMessage(message, kind, true)) }
     }
 
     private companion object {

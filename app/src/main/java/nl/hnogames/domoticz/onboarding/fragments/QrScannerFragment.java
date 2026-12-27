@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -8,7 +10,6 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -52,8 +53,7 @@ public class QrScannerFragment extends Fragment {
                 if (isGranted) {
                     startCamera();
                 } else {
-                    Toast.makeText(requireContext(), R.string.camera_permission_required,
-                            Toast.LENGTH_LONG).show();
+                    AppMessages.show(requireContext(), R.string.camera_permission_required, MessageKind.INFO, true);
                     Navigation.findNavController(requireView()).popBackStack();
                 }
             });
@@ -100,8 +100,7 @@ public class QrScannerFragment extends Fragment {
                 ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
                 bindPreview(cameraProvider);
             } catch (Exception e) {
-                Toast.makeText(requireContext(), R.string.camera_init_failed,
-                        Toast.LENGTH_SHORT).show();
+                AppMessages.show(requireContext(), R.string.camera_init_failed, MessageKind.ERROR);
             }
         }, ContextCompat.getMainExecutor(requireContext()));
     }
@@ -160,7 +159,7 @@ public class QrScannerFragment extends Fragment {
     private void handleQrCode(String qrData) {
         requireActivity().runOnUiThread(() -> {
             viewModel.loadFromQrCode(qrData);
-            Toast.makeText(requireContext(), R.string.qr_code_detected, Toast.LENGTH_SHORT).show();
+            AppMessages.show(requireContext(), R.string.qr_code_detected, MessageKind.SUCCESS);
             Navigation.findNavController(requireView())
                     .navigate(R.id.action_qr_scanner_to_connection_test);
         });

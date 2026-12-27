@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.graph
 
+import nl.hnogames.domoticz.ui.message.AppMessage
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.app.Dialog
 import android.os.Bundle
 import android.text.Editable
@@ -14,7 +16,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
@@ -115,7 +116,7 @@ class CompareDevicePicker : AppCompatDialogFragment() {
             val result = CompareSelection.toggle(checked, idx, anchor)
             checked = result.selection
             adapter.notifyDataSetChanged() // the selection decides what is checked (a refused 9th device, the anchor)
-            if (result.refused) Toast.makeText(ctx, ctx.getString(R.string.compare_limit, PaletteSlots.MAX_COMPARE), Toast.LENGTH_SHORT).show()
+            if (result.refused) AppMessages.show(ctx, AppMessage(ctx.getString(R.string.compare_limit, PaletteSlots.MAX_COMPARE)))
         }
 
         builder.setView(LinearLayout(ctx).apply {

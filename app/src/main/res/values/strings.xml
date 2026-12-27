@@ -2382,4 +2382,18 @@
         <item quantity="other">Turn off %1$d sensors? Their devices stay in Domoticz.</item>
     </plurals>
     <string name="message_hidden">The details of this message are hidden, as they hold a server address.</string>
+    <string name="language_files_forced">Language files downloaded because it was forced</string>
+    <string name="language_files_missing">Language files downloaded because there were none</string>
+    <string name="language_files_dated">Language files are dated: %1$s</string>
+    <string name="language_files_mismatch">Downloaded language files did not match the preferred language</string>
+    <string name="tasks_scheduling">Scheduling new task</string>
+    <string name="tasks_scheduled">Tasks already scheduled</string>
+    <string name="premium_restoring">Restoring subscriptions</string>
+    <string name="lock_screen_not_set">Lock screen security not enabled in Settings</string>
+    <string name="firebase_test_hint">Check the project settings and your internet connection.</string>
+    <string name="update_downloading">Downloading the new update for the server</string>
+    <string name="update_downloaded">Download finished, starting to update Domoticz</string>
+    <string name="update_system_updating">Your system is updating at this moment</string>
+    <string name="update_script_failed">Could not update the Domoticz server via the script.</string>
+    <string name="update_download_failed">Could not download the update.</string>
 </resources>

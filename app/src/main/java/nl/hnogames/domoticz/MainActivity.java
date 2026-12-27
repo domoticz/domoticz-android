@@ -1,5 +1,8 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
@@ -31,7 +34,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.ColorInt;
@@ -532,7 +534,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
     private void showListenNotPremium() {
         if (RoutinesEntry.pausedHub(this))
-            Toast.makeText(this, R.string.routines_paused, Toast.LENGTH_LONG).show();
+            AppMessages.show(this, R.string.routines_paused, MessageKind.INFO, true);
         else
             UsefulBits.showPremiumToast(this, getString(R.string.category_Speech));
     }
@@ -567,14 +569,14 @@ public class MainActivity extends AppCompatAssistActivity {
             WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
             return;
         }
-        Snackbar.make(frameLayout, getString(R.string.widget_name) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                .setAction(R.string.upgrade, view -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> {
+        AppMessages.show(this, new AppMessage(getString(R.string.widget_name) + " " + getString(R.string.premium_feature),
+                MessageKind.INFO, true, getString(R.string.upgrade),
+                () -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> {
                     if (premium) {
                         WidgetUpdateHelper.requestImmediateReload(getApplicationContext());
                         reloadFromScratch();
                     }
-                }))
-                .show();
+                })), frameLayout);
     }
 
     private void handleShortcutAction(Intent intent) {
@@ -982,15 +984,16 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         // Post: the drawer and the fragment transaction have to be done, or the snackbar is detached again
         frameLayout.post(() -> {
-            if (isFinishing() || isDestroyed())
+            // no message shows over the app lock, so it is kept while that is pending
+            if (isFinishing() || isDestroyed() || isAppLocked())
                 return;
             // Consume only now, so a notice that could not be shown is kept for the next screen
             String pausedNotice = nl.hnogames.domoticz.permissions.PermissionReconciler.consumePausedNotice(this);
             if (pausedNotice == null)
                 return;
-            Snackbar.make(frameLayout, pausedNotice, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.perm_fix, v -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class)))
-                    .show();
+            AppMessages.show(this, new AppMessage(pausedNotice, MessageKind.INFO, true, getString(R.string.perm_fix),
+                    () -> startActivity(new Intent(this, nl.hnogames.domoticz.permissions.PermissionsSettingsActivity.class))),
+                    frameLayout);
         });
     }
 
@@ -1143,16 +1146,17 @@ public class MainActivity extends AppCompatAssistActivity {
         QrStart start = RoutineStarts.qr(this, code);
         switch (start.getOutcome()) {
             case STARTED:
-                Toast.makeText(this, getString(R.string.qrcode) + " " + StarterDisplayText.INSTANCE.of(start.getName(), StarterDisplayText.MAX), Toast.LENGTH_SHORT).show();
+                AppMessages.show(this, new AppMessage(getString(R.string.qrcode) + " "
+                        + StarterDisplayText.INSTANCE.of(start.getName(), StarterDisplayText.MAX), MessageKind.SUCCESS));
                 break;
             case OFF:
-                Toast.makeText(this, getString(R.string.qr_code_disabled), Toast.LENGTH_SHORT).show();
+                AppMessages.show(this, R.string.qr_code_disabled, MessageKind.ERROR);
                 break;
             case PAUSED:
-                Toast.makeText(this, getString(R.string.routines_paused), Toast.LENGTH_LONG).show();
+                AppMessages.show(this, R.string.routines_paused, MessageKind.INFO, true);
                 break;
             case UNREADABLE:
-                Toast.makeText(this, getString(R.string.routine_qr_unreadable), Toast.LENGTH_SHORT).show();
+                AppMessages.show(this, R.string.routine_qr_unreadable, MessageKind.ERROR);
                 break;
             default:
                 showUnknownQrCode(code);
@@ -1446,9 +1450,11 @@ public class MainActivity extends AppCompatAssistActivity {
                         isConfigUserEnabled(username));
                 if (click == UserClick.UPSELL) {
                     if (frameLayout != null) {
-                        Snackbar.make(frameLayout, getString(R.string.category_account) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                                .setAction(R.string.upgrade, view1 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
-                                .show();
+                        AppMessages.show(MainActivity.this, new AppMessage(
+                                getString(R.string.category_account) + " " + getString(R.string.premium_feature),
+                                MessageKind.INFO, true, getString(R.string.upgrade),
+                                () -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch())),
+                                frameLayout);
                     }
                 } else if (click == UserClick.ASK_PASSWORD && drawerConfig != null && drawerConfig.getUsers() != null) {
                     for (UserInfo user : drawerConfig.getUsers()) {
@@ -1465,21 +1471,22 @@ public class MainActivity extends AppCompatAssistActivity {
     /** An unknown QR code was scanned: say so and offer to add it as a starter (premium). [hex] is shown only through StarterDisplayText. */
     private void showUnknownQrCode(String hex) {
         if (frameLayout == null) {
-            Toast.makeText(MainActivity.this, getString(R.string.qrcode_new_found), Toast.LENGTH_SHORT).show();
+            AppMessages.show(MainActivity.this, R.string.qrcode_new_found);
             return;
         }
         String shown = StarterDisplayText.INSTANCE.of(StarterQr.INSTANCE.text(hex), 40);
-        Snackbar.make(frameLayout, getString(R.string.qrcode_new_found_add, shown), Snackbar.LENGTH_LONG)
-                .setAction(R.string.add, view1 -> {
-                    if (!EntitlementRepository.isPremium()) {
-                        Snackbar.make(frameLayout, getString(R.string.routines_title) + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                                .setAction(R.string.upgrade, view2 -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch()))
-                                .show();
-                    } else if (StarterAddQr.INSTANCE.isValidId(hex)) {
-                        startActivity(RoutineEditorActivity.intentAddQr(MainActivity.this, hex));
-                    }
-                })
-                .show();
+        AppMessages.show(this, new AppMessage(getString(R.string.qrcode_new_found_add, shown), MessageKind.INFO, true,
+                getString(R.string.add), () -> {
+            if (!EntitlementRepository.isPremium()) {
+                AppMessages.show(MainActivity.this, new AppMessage(
+                        getString(R.string.routines_title) + " " + getString(R.string.premium_feature),
+                        MessageKind.INFO, true, getString(R.string.upgrade),
+                        () -> UsefulBits.openPremiumAppStore(MainActivity.this, premium -> reloadFromScratch())),
+                        frameLayout);
+            } else if (StarterAddQr.INSTANCE.isValidId(hex)) {
+                startActivity(RoutineEditorActivity.intentAddQr(MainActivity.this, hex));
+            }
+        }), frameLayout);
     }
 
     /** The enabled servers the drawer rows were drawn from; row indexes refer to this list. */
@@ -1813,10 +1820,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void showSnackbar(String message) {
-        if (frameLayout != null)
-            UsefulBits.showSnackbar(this, frameLayout, message, Snackbar.LENGTH_SHORT);
-        else
-            Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+        AppMessages.show(this, new AppMessage(message), frameLayout);
     }
 
     private void stopCameraTimer() {

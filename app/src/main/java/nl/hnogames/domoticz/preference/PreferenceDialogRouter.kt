@@ -1,6 +1,6 @@
 package nl.hnogames.domoticz.preference
 
-import android.widget.Toast
+import nl.hnogames.domoticz.ui.message.AppMessages
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
@@ -65,7 +65,7 @@ object PreferenceDialogRouter {
                 val range = PrefBounds.rangeFor(key) ?: return false
                 val isTemp = key == PrefBounds.KEY_TEMP_MIN || key == PrefBounds.KEY_TEMP_MAX
                 if (isTemp && tempSign == null) {
-                    Toast.makeText(fragment.requireContext(), R.string.settings_not_ready, Toast.LENGTH_SHORT).show()
+                    AppMessages.show(fragment.requireContext(), R.string.settings_not_ready)
                     return true
                 }
                 val sign = tempSign ?: "C"

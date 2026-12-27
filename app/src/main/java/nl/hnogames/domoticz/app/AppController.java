@@ -1,7 +1,7 @@
 
 package nl.hnogames.domoticz.app;
 
-import android.widget.Toast;
+import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.sensors.ForegroundRun;
 import nl.hnogames.domoticz.sensors.SensorEvents;
 import nl.hnogames.domoticz.billing.PremiumChange;
@@ -128,20 +128,21 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             public void onReceived(@NonNull CustomerInfo customerInfo) {
                 HandleCustomerInfo(customerInfo);
                 tellRestore(EntitlementRepository.isPremium()
-                        ? R.string.premium_restored : R.string.premium_restore_nothing);
+                        ? R.string.premium_restored : R.string.premium_restore_nothing,
+                        EntitlementRepository.isPremium() ? MessageKind.SUCCESS : MessageKind.INFO);
                 if (listener != null)
                     listener.OnDone(EntitlementRepository.isPremium());
             }
 
             @Override
             public void onError(@NonNull PurchasesError purchasesError) {
-                tellRestore(R.string.premium_restore_failed);
+                tellRestore(R.string.premium_restore_failed, MessageKind.ERROR);
             }
         });
     }
 
-    private static void tellRestore(int message) {
-        Toast.makeText(mInstance, message, Toast.LENGTH_LONG).show();
+    private static void tellRestore(int message, MessageKind kind) {
+        AppMessages.show(mInstance, message, kind, true);
     }
 
     private static void HandleCustomerInfo(@NonNull CustomerInfo customerInfo) {

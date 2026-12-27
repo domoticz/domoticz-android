@@ -1,6 +1,8 @@
 
 package nl.hnogames.domoticz.onboarding.fragments;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 import android.Manifest;
 import android.content.pm.PackageManager;
@@ -54,7 +56,7 @@ public class AdvancedConfigFragment extends Fragment {
                 if (hasLocationPermission()) {
                     scanWifiNetworks();
                 } else if (getActivity() != null) {
-                    android.widget.Toast.makeText(getActivity(), R.string.permission_desc_location, android.widget.Toast.LENGTH_LONG).show();
+                    AppMessages.show(getActivity(), R.string.permission_desc_location, MessageKind.INFO, true);
                 }
             });
 

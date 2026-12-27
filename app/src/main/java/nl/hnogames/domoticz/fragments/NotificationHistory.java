@@ -1,6 +1,9 @@
 
 package nl.hnogames.domoticz.fragments;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -15,7 +18,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.MenuItemCompat;
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.snackbar.Snackbar;
 import com.stfalcon.chatkit.messages.MessageHolders;
 import com.stfalcon.chatkit.messages.MessagesList;
 
@@ -167,12 +169,14 @@ public class NotificationHistory extends Fragment {
                 @Override
                 public void onSuccess() {
                     adapter.addToStart(message, true);
-                    Snackbar.make(coordinatorLayout, R.string.notification_send, Snackbar.LENGTH_LONG).show();
+                    AppMessages.show(context, new AppMessage(context.getString(R.string.notification_send),
+                            MessageKind.SUCCESS, true), coordinatorLayout);
                 }
 
                 @Override
                 public void onError(Exception error) {
-                    Snackbar.make(coordinatorLayout, R.string.notification_error_send, Snackbar.LENGTH_LONG).show();
+                    AppMessages.show(context, new AppMessage(context.getString(R.string.notification_error_send),
+                            MessageKind.ERROR, true), coordinatorLayout);
                 }
             }));
             dialog.show();

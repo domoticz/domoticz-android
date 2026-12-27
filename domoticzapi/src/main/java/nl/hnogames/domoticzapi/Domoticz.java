@@ -362,17 +362,7 @@ public class Domoticz {
     }
 
     public String getErrorMessage(Exception error) {
-        String errorMessage = "";
-        if (error instanceof VolleyError) {
-            VolleyUtil mVolleyUtil = new VolleyUtil(mContext);
-            VolleyError volleyError = (VolleyError) error;
-            errorMessage = mVolleyUtil.getVolleyErrorMessage(volleyError);
-        }
-        if (error instanceof SignInNeededException)
-            errorMessage = mContext.getString(R.string.sign_in_needed);
-        if (UsefulBits.isEmpty(errorMessage))
-            errorMessage = error.getMessage();
-        return errorMessage;
+        return new VolleyUtil(mContext).getErrorMessage(error);
     }
 
     public String getUserCredentials(String credential) {

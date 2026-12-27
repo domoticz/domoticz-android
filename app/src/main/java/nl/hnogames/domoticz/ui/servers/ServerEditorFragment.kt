@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.app.Activity
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -9,7 +11,6 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
@@ -19,7 +20,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionManager
@@ -67,7 +67,7 @@ class ServerEditorFragment : Fragment() {
         val v = Views(view)
         views = v
         if (editor.missing) {
-            Toast.makeText(requireContext(), R.string.server_no_longer_exists, Toast.LENGTH_LONG).show()
+            AppMessages.show(requireContext(), R.string.server_no_longer_exists, MessageKind.ERROR, true)
             requireActivity().finish()
             return
         }
@@ -149,11 +149,11 @@ class ServerEditorFragment : Fragment() {
         }
         editor.notice?.let {
             editor.noticeShown()
-            val message = when (it) {
-                EditorNotice.NOT_SAVED -> R.string.server_editor_not_saved
-                EditorNotice.ENTER_PASSWORD -> R.string.server_editor_enter_password
+            val (message, kind) = when (it) {
+                EditorNotice.NOT_SAVED -> R.string.server_editor_not_saved to MessageKind.ERROR
+                EditorNotice.ENTER_PASSWORD -> R.string.server_editor_enter_password to MessageKind.INFO
             }
-            Snackbar.make(requireView(), message, Snackbar.LENGTH_LONG).show()
+            AppMessages.show(requireContext(), message, kind, true)
         }
     }
 

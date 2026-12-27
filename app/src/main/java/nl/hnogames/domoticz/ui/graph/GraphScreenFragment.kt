@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.graph
 
+import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Bundle
@@ -10,7 +12,6 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import android.text.format.DateFormat
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.TooltipCompat
@@ -251,7 +252,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             if (!isAdded) return@create
             activity?.invalidateMenu()
             if (uri == null) {
-                Toast.makeText(requireContext(), R.string.graph_share_failed, Toast.LENGTH_SHORT).show()
+                AppMessages.show(requireContext(), R.string.graph_share_failed, MessageKind.ERROR)
                 return@create
             }
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -263,7 +264,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
             try {
                 startActivity(Intent.createChooser(send, getString(R.string.action_share)))
             } catch (_: Exception) {
-                Toast.makeText(requireContext(), R.string.graph_share_failed, Toast.LENGTH_SHORT).show()
+                AppMessages.show(requireContext(), R.string.graph_share_failed, MessageKind.ERROR)
             }
         }
     }
@@ -273,7 +274,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
         vm.withCompareCandidates { list ->
             if (!isAdded) return@withCompareCandidates
             if (list != null && list.size >= 2) CompareDevicePicker.show(childFragmentManager, list, listOf(vm.deviceIdx), vm.deviceIdx)
-            else Toast.makeText(requireContext(), R.string.compare_none, Toast.LENGTH_SHORT).show()
+            else AppMessages.show(requireContext(), R.string.compare_none)
         }
     }
 
@@ -281,7 +282,7 @@ class GraphScreenFragment : Fragment(R.layout.fragment_graph_screen) {
     private fun startCompare(idxs: IntArray) {
         val chosen = CompareSelection.normalize(idxs.toList(), vm.deviceIdx)
         if (chosen.size < 2) {
-            Toast.makeText(requireContext(), R.string.compare_min, Toast.LENGTH_SHORT).show()
+            AppMessages.show(requireContext(), R.string.compare_min)
             return
         }
         val screen = lastFrame?.selected?.takeIf { it != ScreenRange.CUSTOM } ?: ScreenRange.DAY

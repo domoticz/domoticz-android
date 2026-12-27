@@ -1,10 +1,11 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.content.DialogInterface;
 import android.os.Bundle;
 import android.view.MenuItem;
-import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.StringRes;
@@ -116,7 +117,7 @@ public class ServerSettingsActivity extends AppCompatAssistActivity {
 
     public void ServerAdded(Boolean added) {
         if (!added) {
-            Toast.makeText(this, R.string.server_must_be_unique, Toast.LENGTH_SHORT).show();
+            AppMessages.show(this, R.string.server_must_be_unique, MessageKind.ERROR);
         } else {
             setResult(RESULT_OK);
             super.finish();

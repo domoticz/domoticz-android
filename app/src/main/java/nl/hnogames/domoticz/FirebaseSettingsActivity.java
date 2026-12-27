@@ -1,6 +1,9 @@
 
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -153,7 +156,8 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
 
             @Override
             public void onError(String error) {
-                showSnackbar(getString(R.string.firebase_test_failed) + ": " + error);
+                // the reason from Firebase is for the log only
+                showError(getString(R.string.firebase_test_failed) + "\n" + getString(R.string.firebase_test_hint));
             }
         });
     }
@@ -211,8 +215,12 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
 
         } catch (Exception e) {
             Log.e(TAG, "Failed to parse google-services.json", e);
-            showSnackbar(getString(R.string.firebase_json_parse_failed) + ": " + e.getMessage());
+            showError(getString(R.string.firebase_json_parse_failed));
         }
+    }
+
+    private void showError(String message) {
+        AppMessages.show(this, new AppMessage(message, MessageKind.ERROR, true), layoutManualConfig);
     }
 
     private void showSnackbar(String message) {

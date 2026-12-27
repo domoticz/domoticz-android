@@ -1,6 +1,10 @@
 
 package nl.hnogames.domoticz.preference;
 
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
+import com.revenuecat.purchases.Purchases;
 import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.billing.EntitlementRules;
@@ -169,7 +173,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             if (newMaxValue > existingMinValue)
                 return true;
             else
-                Toast.makeText(mContext, mContext.getString(R.string.default_values_max_error), Toast.LENGTH_SHORT).show();
+                AppMessages.show(mContext, R.string.default_values_max_error, MessageKind.ERROR);
             return false;
         });
 
@@ -179,7 +183,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
             if (newMinValue < existingMaxValue)
                 return true;
             else
-                Toast.makeText(mContext, mContext.getString(R.string.default_values_min_error), Toast.LENGTH_SHORT).show();
+                AppMessages.show(mContext, R.string.default_values_min_error, MessageKind.ERROR);
             return false;
         });
     }
@@ -310,7 +314,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 try {
                     final HashSet selectedDrawerItems = (HashSet) newValue;
                     if (selectedDrawerItems.size() < 1) {
-                        showSnackbar(mContext.getString(R.string.error_atLeastOneItemInDrawer));
+                        showSnackbar(mContext.getString(R.string.error_atLeastOneItemInDrawer), MessageKind.ERROR);
                         return false;
                     }
                 } catch (Exception ex) {
@@ -397,12 +401,12 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                         UsefulBits.getServerConfigForActiveServer(mContext, mLoginInfo, new ConfigReceiver() {
                             @Override
                             public void onReceiveConfig(ConfigInfo settings) {
-                                showSnackbar(mContext.getString(R.string.fetched_server_config_success));
+                                showSnackbar(mContext.getString(R.string.fetched_server_config_success), MessageKind.SUCCESS);
                             }
 
                             @Override
                             public void onError(Exception error) {
-                                showSnackbar(mContext.getString(R.string.fetched_server_config_failed));
+                                showSnackbar(mContext.getString(R.string.fetched_server_config_failed), MessageKind.ERROR);
                             }
                         }, null);
                     }
@@ -480,7 +484,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                 });
             if (restorePreference != null)
                 restorePreference.setOnPreferenceClickListener(preference -> {
-                    showSnackbar("Restoring subscriptions");
+                    // without a store only that is told, and this one would take its place
+                    if (Purchases.isConfigured())
+                        showSnackbar(mContext.getString(R.string.premium_restoring), MessageKind.INFO);
                     UsefulBits.RestoreSubscriptions(mContext, this);
                     return true;
                 });
@@ -582,7 +588,7 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         KeyguardManager keyguardManager = (KeyguardManager) mContext.getSystemService(KEYGUARD_SERVICE);
         PackageManager packageManager = mContext.getPackageManager();
         if (keyguardManager == null || !keyguardManager.isKeyguardSecure()) {
-            UsefulBits.showSimpleToast(mContext, "Lock screen security not enabled in Settings", Toast.LENGTH_LONG);
+            AppMessages.show(mContext, R.string.lock_screen_not_set, MessageKind.ERROR, true);
             return false;
         }
         if (ActivityCompat.checkSelfPermission(mContext,
@@ -673,9 +679,9 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         try {
             new Handler().postDelayed(() -> {
                 if (getView() != null) {
-                    Snackbar.make(getView(), category + " " + getString(R.string.premium_feature), Snackbar.LENGTH_LONG)
-                            .setAction(R.string.upgrade, view -> UsefulBits.openPremiumAppStore(mContext, this))
-                            .show();
+                    AppMessages.show(getContext(), new AppMessage(category + " " + getString(R.string.premium_feature),
+                            MessageKind.INFO, true, getString(R.string.upgrade),
+                            () -> UsefulBits.openPremiumAppStore(mContext, this)));
                 }
             }, (300));
         } catch (Exception ex) {
@@ -683,11 +689,11 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         }
     }
 
-    public void showSnackbar(final String text) {
+    public void showSnackbar(final String text, final MessageKind kind) {
         try {
             new Handler().postDelayed(() -> {
                 if (getView() != null) {
-                    Snackbar.make(getView(), text, Snackbar.LENGTH_LONG).show();
+                    AppMessages.show(getContext(), new AppMessage(text, kind, true));
                 }
             }, (300));
         } catch (Exception ex) {

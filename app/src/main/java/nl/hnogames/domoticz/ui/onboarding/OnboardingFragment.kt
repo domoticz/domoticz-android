@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.onboarding
 
+import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.AppMessages
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -7,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
@@ -16,7 +17,6 @@ import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.onboarding.OnboardingActivity
 import nl.hnogames.domoticz.permissions.Feature
@@ -255,11 +255,11 @@ class OnboardingFragment : Fragment() {
     private fun showNotice(editor: ServerEditorController) {
         val notice = editor.notice ?: return
         editor.noticeShown()
-        val message = when (notice) {
-            EditorNotice.NOT_SAVED -> R.string.server_editor_not_saved
-            EditorNotice.ENTER_PASSWORD -> R.string.server_editor_enter_password
+        val (message, kind) = when (notice) {
+            EditorNotice.NOT_SAVED -> R.string.server_editor_not_saved to MessageKind.ERROR
+            EditorNotice.ENTER_PASSWORD -> R.string.server_editor_enter_password to MessageKind.INFO
         }
-        Snackbar.make(requireView(), message, Snackbar.LENGTH_LONG).show()
+        AppMessages.show(requireContext(), message, kind, true)
     }
 
     private fun chooseBackup() {
@@ -278,7 +278,7 @@ class OnboardingFragment : Fragment() {
             val refusal = imported.importRefusal
             when {
                 refusal == null ->
-                    Toast.makeText(requireContext(), R.string.settings_import_failed, Toast.LENGTH_LONG).show()
+                    AppMessages.show(requireContext(), R.string.settings_import_failed, MessageKind.ERROR, true)
                 imported.importWayOut != ImportWayOut.NONE -> RoutineConfirmDialog.show(
                     childFragmentManager, ACTION_WAY_OUT, imported.importWayOut.name,
                     getString(R.string.settings_import_failed), refusal, getString(imported.importWayOut.label),
@@ -290,7 +290,7 @@ class OnboardingFragment : Fragment() {
             return
         }
         val notice = imported.importNotice
-        if (notice == null) Toast.makeText(requireContext(), R.string.settings_imported, Toast.LENGTH_LONG).show()
+        if (notice == null) AppMessages.show(requireContext(), R.string.settings_imported, MessageKind.SUCCESS, true)
         controller.imported(notice != null)
         if (imported.importWaiting > 0) {
             RoutineConfirmDialog.show(

@@ -13,6 +13,15 @@ import com.android.volley.ServerError;
 import com.android.volley.TimeoutError;
 import com.android.volley.VolleyError;
 
+import org.json.JSONException;
+
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.security.cert.CertificateException;
+
+import javax.net.ssl.SSLException;
+
 import nl.hnogames.domoticzapi.R;
 
 public class VolleyUtil {
@@ -28,41 +37,55 @@ public class VolleyUtil {
         this.mContext = mContext;
     }
 
-    public String getVolleyErrorMessage(VolleyError volleyError) {
+    /** The text of a string resource, formatted when there are [args]. */
+    interface Strings {
+        String get(int id, Object... args);
+    }
 
-        String errorMessage = "Unhandled error";
+    /** A text for the user. */
+    public String getErrorMessage(Exception error) {
+        Log.e(TAG, "Request failed: " + (error == null ? "unknown" : error.getClass().getSimpleName()));
+        return describe(error, (id, args) -> args.length == 0 ? mContext.getString(id) : mContext.getString(id, args));
+    }
 
-        if (volleyError instanceof AuthFailureError) {
-            Log.e(TAG, "Authentication failure");
-            errorMessage = mContext.getString(R.string.error_authentication) + "\r\n\r\n" + mContext.getString(R.string.error_authentication_basicauth);
-
-        } else if (volleyError instanceof TimeoutError || volleyError instanceof NoConnectionError) {
-            Log.e(TAG, "Timeout or no connection");
-            String detail;
-
-            if (volleyError.getCause() != null) detail = volleyError.getCause().getMessage();
-            else {
-                detail = volleyError.toString();
-            }
-            errorMessage = mContext.getString(R.string.error_timeout) + "\n" + detail;
-
-        } else if (volleyError instanceof ServerError) {
-            Log.e(TAG, "Server error");
-            errorMessage = mContext.getString(R.string.error_server);
-
-        } else if (volleyError instanceof NetworkError) {
-            Log.e(TAG, "Network error");
-
-            NetworkResponse networkResponse = volleyError.networkResponse;
-            if (networkResponse != null) {
-                Log.e("Status code", String.valueOf(networkResponse.statusCode));
-                errorMessage = String.format(mContext.getString(R.string.error_network), networkResponse.statusCode);
-            }
-        } else if (volleyError instanceof ParseError) {
-            Log.e(TAG, "Parse failure");
-            errorMessage = mContext.getString(R.string.error_parse);
+    /**
+     * Never the text of an exception, which can hold the address of the server. Only what Domoticz itself answered is
+     * passed on.
+     */
+    static String describe(Exception error, Strings strings) {
+        if (error instanceof SignInNeededException) return strings.get(R.string.sign_in_needed);
+        if (RequestRules.isAuthFailure(error)) {
+            return strings.get(R.string.error_authentication) + "\r\n\r\n"
+                    + strings.get(R.string.error_authentication_basicauth);
         }
+        int cause = causeOf(error);
+        if (error instanceof TimeoutError || error instanceof NoConnectionError) {
+            String text = strings.get(R.string.error_timeout);
+            return cause == 0 ? text : text + "\n" + strings.get(cause);
+        }
+        if (error instanceof ServerError) return strings.get(R.string.error_server);
+        if (error instanceof NetworkError) {
+            NetworkResponse response = ((NetworkError) error).networkResponse;
+            if (response != null) return strings.get(R.string.error_network, response.statusCode);
+        }
+        if (error instanceof ParseError || error instanceof JSONException) return strings.get(R.string.error_parse);
+        String reply = error == null ? null : error.getMessage();
+        if (reply != null && !(error instanceof VolleyError)
+                && (reply.startsWith("Domoticz returned ERR") || reply.startsWith("Failed: "))) {
+            return reply;
+        }
+        return strings.get(cause == 0 ? R.string.error_unknown : cause);
+    }
 
-        return errorMessage;
+    /** The string for a known reason somewhere in the causes, else 0. */
+    private static int causeOf(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof SSLException || t instanceof CertificateException) return R.string.error_certificate;
+            if (t instanceof PlainHttpRefusedException) return R.string.error_plain_http;
+            if (t instanceof UnknownHostException) return R.string.error_unknown_host;
+            if (t instanceof ConnectException) return R.string.error_connect;
+            if (t instanceof SocketTimeoutException || t instanceof TimeoutError) return R.string.error_no_answer;
+        }
+        return 0;
     }
 }

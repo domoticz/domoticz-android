@@ -239,18 +239,18 @@ public class UpdateActivity extends AppCompatAssistActivity {
             public void onDownloadStarted(boolean updateSuccess) {
                 if (!isCurrentAttempt(attempt)) return;
                 if (updateSuccess) {
-                    showSnackbar("Downloading the new update for the server");
+                    showSnackbar(getString(R.string.update_downloading));
                     StaticHelper.getDomoticz(UpdateActivity.this).getUpdateDownloadReady(new UpdateDownloadReadyReceiver() {
                         @Override
                         public void onUpdateDownloadReady(boolean downloadOk) {
                             if (!isCurrentAttempt(attempt)) return;
-                            showSnackbar("Download finished, starting to update Domoticz");
+                            showSnackbar(getString(R.string.update_downloaded));
                             StaticHelper.getDomoticz(UpdateActivity.this).updateDomoticzServer(new UpdateDomoticzServerReceiver() {
                                 @Override
                                 public void onUpdateFinish(boolean updateSuccess) {
                                     if (!isCurrentAttempt(attempt)) return;
                                     if (updateSuccess)
-                                        showSnackbar("Your system is updating at this moment");
+                                        showSnackbar(getString(R.string.update_system_updating));
                                     else
                                         onUpdateFailed(attempt, getString(R.string.update_not_started_unknown_error));
                                 }
@@ -260,9 +260,10 @@ public class UpdateActivity extends AppCompatAssistActivity {
                                     if (!isCurrentAttempt(attempt)) return;
                                     String msg = error != null ? error.getMessage() : null;
                                     if (msg != null && msg.contains("Time"))
-                                        showSnackbar("Your system is updating at this moment");
+                                        showSnackbar(getString(R.string.update_system_updating));
                                     else
-                                        onUpdateFailed(attempt, "Could not update the domoticz server via the script " + (msg != null ? msg : getString(R.string.update_not_started_unknown_error)));
+                                        onUpdateFailed(attempt, getString(R.string.update_script_failed) + "\n"
+                                                + StaticHelper.getDomoticz(UpdateActivity.this).getErrorMessage(error));
                                 }
                             });
                         }
@@ -279,7 +280,8 @@ public class UpdateActivity extends AppCompatAssistActivity {
 
             @Override
             public void onError(Exception error) {
-                onUpdateFailed(attempt, "Could not download the update " + (error != null && error.getMessage() != null ? error.getMessage() : getString(R.string.update_not_started_unknown_error)));
+                onUpdateFailed(attempt, getString(R.string.update_download_failed) + "\n"
+                        + StaticHelper.getDomoticz(UpdateActivity.this).getErrorMessage(error));
             }
         });
     }
