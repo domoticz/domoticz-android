@@ -13,6 +13,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
 /**
@@ -31,6 +32,8 @@ object SensorScheduler {
     private const val FASTER_MINUTES = 5L
     private const val RETRY_MINUTES = 5L
     private const val SOON_SECONDS = 10L
+    /** For all which queueing takes, the wait for its turn too: a broadcast may be held 10 seconds. */
+    private const val QUEUE_MS = 5_000L
     private const val TAG = "SensorScheduler"
 
     private fun constraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -115,6 +118,19 @@ object SensorScheduler {
     }
 
     /**
+     * Enqueues as [policy] says for the [queued] ones. Each wait is at most what is [left] in milliseconds, so that a
+     * stuck database does not hold the caller: then this throws.
+     */
+    internal fun <T> join(
+        queued: Future<out List<T>>, state: (T) -> WorkInfo.State,
+        policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, enqueue: (ExistingWorkPolicy) -> Future<*>,
+        left: () -> Long,
+    ) {
+        val states = queued.get(left(), TimeUnit.MILLISECONDS).map(state)
+        policy(states)?.let { enqueue(it).get(left(), TimeUnit.MILLISECONDS) }
+    }
+
+    /**
      * How a run asked for now joins the [queued] ones, or null to leave it to one which waits: without a network they
      * would pile up and all go at once. A forced run is not left out.
      */
@@ -162,10 +178,14 @@ object SensorScheduler {
         policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, done: () -> Unit = {},
     ) {
         val work = WorkManager.getInstance(context.applicationContext)
+        val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(QUEUE_MS)
         inQueue(queue, done) {
             try {
-                val queued = work.getWorkInfosForUniqueWork(name).get().map { it.state }
-                policy(queued)?.let { work.enqueueUniqueWork(name, it, request).result.get() }
+                join(
+                    work.getWorkInfosForUniqueWork(name), { it.state }, policy,
+                    { work.enqueueUniqueWork(name, it, request).result },
+                    { TimeUnit.NANOSECONDS.toMillis(end - System.nanoTime()).coerceAtLeast(0) },
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
             }

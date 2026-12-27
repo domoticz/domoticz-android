@@ -17,6 +17,7 @@ import nl.hnogames.domoticz.sensors.source.HomeAnswers
 import nl.hnogames.domoticz.sensors.source.PhoneSource
 import nl.hnogames.domoticz.sensors.source.PlaceSource
 import nl.hnogames.domoticz.sensors.source.RunHome
+import nl.hnogames.domoticz.sensors.source.cachedHome
 import nl.hnogames.domoticz.sensors.source.RunLocation
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.homeKey
@@ -126,6 +127,12 @@ class HomeRuleTest {
         // a failure is not kept as an answer
         run()
         assertEquals(4, asked)
+    }
+
+    @Test
+    fun aStoredConfigurationWithoutALocationDoesNotSayThatNoneIsSet() {
+        assertNull(cachedHome(0.0, 0.0))
+        assertEquals(10.0, cachedHome(10.0, 20.0)!!.home!!.latitude, 0.0)
     }
 
     @Test

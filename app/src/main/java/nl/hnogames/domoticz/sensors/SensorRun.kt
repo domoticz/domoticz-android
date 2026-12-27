@@ -163,17 +163,15 @@ class SensorRun(
         }
     }
 
-    /** A server which refuses or does not know the second question has no home; it does not fail the run. */
+    /**
+     * Null only when the server says that no location is set. When it refuses or does not know the second question, that
+     * is thrown on: [nl.hnogames.domoticz.sensors.source.RunHome] then takes home as not known.
+     */
     private fun askHome(context: RunContext): Position? {
         context.mayAsk()
         context.api.home()?.let { return it }
         context.mayAsk()
-        return try {
-            context.api.forecastHome()
-        } catch (e: DeviceException) {
-            if (e.failure != DeviceFailure.FORBIDDEN && e.failure != DeviceFailure.REJECTED) throw e
-            null
-        }
+        return context.api.forecastHome()
     }
 
     private fun work(context: RunContext, force: Boolean): SensorResult? {

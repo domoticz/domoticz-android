@@ -572,7 +572,7 @@ class SensorRunTest {
     }
 
     @Test
-    fun aRefusedOrUnknownForecastQuestionMeansNoHomeAndNoFailedRun() {
+    fun aRefusedOrUnknownForecastQuestionLeavesHomeUnknownAndNoFailedRun() {
         for (failure in listOf(DeviceFailure.FORBIDDEN, DeviceFailure.REJECTED)) {
             atHomeWanted()
             // one which needs no home, so that there is something to send
@@ -581,7 +581,7 @@ class SensorRunTest {
             server.calls.clear()
             run()
             assertEquals(listOf("home", "forecastHome"), homeQuestions())
-            assertTrue(store.state()!!.noHome)
+            assertFalse(store.state()!!.noHome)
             assertEquals(SensorResult.OK, result())
         }
     }

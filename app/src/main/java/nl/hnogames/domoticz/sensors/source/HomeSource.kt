@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.sensors.source
 
 import nl.hnogames.domoticz.sensors.DeviceException
 import nl.hnogames.domoticz.sensors.DeviceFailure
+import nl.hnogames.domoticz.sensors.HomeRule
 import nl.hnogames.domoticz.sensors.NamedPlace
 import nl.hnogames.domoticz.sensors.Position
 import nl.hnogames.domoticz.sensors.StopRun
@@ -9,6 +10,13 @@ import nl.hnogames.domoticzapi.Containers.ServerInfo
 
 /** What Domoticz said about home; [home] is null when no location was set there. */
 class HomeAnswer(val home: Position?)
+
+/**
+ * The answer which a stored configuration gives: none without a location, as newer servers never have it there, so that
+ * it does not say that none is set.
+ */
+internal fun cachedHome(latitude: Double, longitude: Double): HomeAnswer? =
+    HomeRule.position(latitude, longitude)?.let(::HomeAnswer)
 
 /** Where home is; null when that is not known. */
 interface HomeSource {
