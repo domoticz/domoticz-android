@@ -2262,6 +2262,7 @@
     <string name="sensors_detail_not_secure">Not sent: the connection to this server is not encrypted. Use https or your home network.</string>
     <string name="sensors_status_not_home">Not sent: home network not recognised, and the connection is not encrypted.</string>
     <string name="sensors_status_no_home_wifi">Set your home Wi-Fi in the server settings, or use https.</string>
+    <string name="sensors_status_vpn">A VPN is on. Location waits until it is off or your server uses https.</string>
     <string name="sensors_location_history">Turning this off does not erase what Domoticz already has. \"Remove from Domoticz\" does.</string>
     <plurals name="sensors_need_permission">
         <item quantity="one">%d needs a permission: turn it on one by one.</item>

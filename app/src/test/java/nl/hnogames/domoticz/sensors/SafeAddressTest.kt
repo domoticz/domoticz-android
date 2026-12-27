@@ -46,6 +46,7 @@ class SafeAddressTest {
         assertEquals(AddressVerdict.NOT_HOME, check("http://192.168.1.2:8080", HomeVerdict.AWAY))
         assertEquals(AddressVerdict.NO_HOME_WIFI, check("http://home:8080", HomeVerdict.NOT_SET))
         assertEquals(AddressVerdict.SAFE, check("https://home:443", HomeVerdict.AWAY))
+        assertEquals(AddressVerdict.VPN, check("http://192.168.1.2:8080", HomeVerdict.VPN))
         assertEquals(AddressVerdict.NOT_SECURE, check("http://public.local:80", HomeVerdict.NOT_SET))
     }
 
@@ -71,6 +72,25 @@ class SafeAddressTest {
     }
 
     @Test
+    fun theVerdictAndTheNetworkToBindFollowWhatTheVpnDoes() {
+        val networks = mapOf(
+            "home" to PhoneNetwork(wifiName = { "Home" }),
+            "hotel" to PhoneNetwork(wifiName = { "Hotel" }),
+            "vpn" to PhoneNetwork(),
+        )
+        fun choose(vpn: VpnRoute?, active: String = "vpn", underlying: String? = "home") =
+            HomeConnection.choose(vpn, active, underlying, setOf("Home")) { networks.getValue(it) }
+                .let { it.verdict to it.via }
+        assertEquals(HomeVerdict.HOME to "home", choose(null, active = "home", underlying = null))
+        assertEquals(HomeVerdict.AWAY to "hotel", choose(null, active = "hotel", underlying = null))
+        assertEquals(HomeVerdict.HOME to "vpn", choose(VpnRoute.CARRIES_HOME))
+        assertEquals(HomeVerdict.VPN to null, choose(VpnRoute.HOLDS))
+        assertEquals(HomeVerdict.HOME to null, choose(VpnRoute.PAST))
+        assertEquals(HomeVerdict.AWAY to null, choose(VpnRoute.PAST, underlying = "hotel"))
+        assertEquals(HomeVerdict.AWAY to null, choose(VpnRoute.PAST, underlying = null))
+    }
+
+    @Test
     fun atTheMomentOfConnectingTheNameIsResolvedOnceAndCheckedAgain() {
         var answer = addresses("fd00::2", "192.168.1.2")
         var home = HomeVerdict.HOME
@@ -92,6 +112,7 @@ class SafeAddressTest {
             { answer = emptyArray() },
             { answer = addresses("192.168.1.2"); home = HomeVerdict.AWAY },
             { home = HomeVerdict.NOT_SET },
+            { home = HomeVerdict.VPN },
         )) {
             refused()
             assertThrows(PlainHttpRefusedException::class.java) { guard.address("nas") }

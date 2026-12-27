@@ -39,6 +39,7 @@ class SensorGateTest {
         assertEquals(SensorBlock.BACKGROUND, block(phone = all.copy(background = false, locationOn = false)))
         assertEquals(SensorBlock.LOCATION_OFF, block(phone = all.copy(locationOn = false), address = unsafe))
         assertEquals(SensorBlock.NOT_HOME, block(address = AddressVerdict.NOT_HOME))
+        assertEquals(SensorBlock.VPN, block(address = AddressVerdict.VPN))
         assertEquals(SensorBlock.NO_HOME_WIFI, block(address = AddressVerdict.NO_HOME_WIFI))
     }
 

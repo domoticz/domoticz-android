@@ -79,6 +79,28 @@ class TunnelRouteTest {
     }
 
     @Test
+    fun aVpnWhichHoldsTheAddressWithoutLeadingHomeIsToldApart() {
+        fun route(routes: List<TunnelRoute>?, connected: List<Prefix>? = elsewhere) =
+            Tunnel.route(ip("192.168.1.25"), routes, own, connected)
+        assertEquals(VpnRoute.CARRIES_HOME, route(routes("192.168.1.0/24")))
+        assertEquals(VpnRoute.HOLDS, route(routes("0.0.0.0/0")))
+        // a full tunnel on the home Wi-Fi, whose own range is more exact
+        assertEquals(VpnRoute.HOLDS, route(routes("0.0.0.0/0"), connected = hotel))
+        assertEquals(VpnRoute.HOLDS, route(routes("0.0.0.0/0", "!192.168.0.0/16")))
+        assertEquals(VpnRoute.HOLDS, route(routes("192.168.0.0/16"), connected = null))
+        assertEquals(VpnRoute.HOLDS, route(null))
+        assertEquals(VpnRoute.PAST, route(routes("10.0.0.0/8", "!192.168.0.0/16")))
+        assertEquals(VpnRoute.PAST, route(emptyList()))
+    }
+
+    @Test
+    fun aRouteOfAnUnknownKindNeverLeadsHomeAndDoesHoldTheAddress() {
+        val unknown = listOf(TunnelRoute(prefix("192.168.1.0/24"), null))
+        assertEquals(false, Tunnel.carries(ip("192.168.1.25"), unknown, own, elsewhere))
+        assertEquals(VpnRoute.HOLDS, Tunnel.route(ip("192.168.1.25"), unknown, own, elsewhere))
+    }
+
+    @Test
     fun theUnderlyingNetworkMustBeBeyondDoubt() {
         fun link(name: String, local: Boolean, validated: Boolean = true) = PhysicalLink(name, local, validated)
         assertEquals(null, Tunnel.underlying(emptyList<PhysicalLink<String>>()))

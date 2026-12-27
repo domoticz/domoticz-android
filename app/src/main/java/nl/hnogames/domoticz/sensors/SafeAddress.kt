@@ -10,7 +10,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Whether a private value may go to an address. */
-enum class AddressVerdict { SAFE, NOT_SECURE, UNKNOWN, NOT_HOME, NO_HOME_WIFI }
+enum class AddressVerdict { SAFE, NOT_SECURE, UNKNOWN, NOT_HOME, NO_HOME_WIFI, VPN }
 
 /**
  * https always. Over http only when every address of the host is a local one (a name proves nothing by itself), and
@@ -52,6 +52,7 @@ object SafeAddress {
             HomeVerdict.HOME -> AddressVerdict.SAFE
             HomeVerdict.AWAY -> AddressVerdict.NOT_HOME
             HomeVerdict.NOT_SET -> AddressVerdict.NO_HOME_WIFI
+            HomeVerdict.VPN -> AddressVerdict.VPN
         }
     }
 

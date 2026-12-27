@@ -107,6 +107,7 @@ class SensorsModelTest {
             SensorBlock.ADDRESS_UNKNOWN to SensorStatus.NONE,
             SensorBlock.NOT_HOME to SensorStatus.NOT_HOME,
             SensorBlock.NO_HOME_WIFI to SensorStatus.NO_HOME_WIFI,
+            SensorBlock.VPN to SensorStatus.VPN,
         )
         assertEquals(SensorBlock.values().toSet(), expected.keys)
         expected.forEach { (block, status) ->

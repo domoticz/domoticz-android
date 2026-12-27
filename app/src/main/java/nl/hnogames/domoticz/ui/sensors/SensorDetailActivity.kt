@@ -191,6 +191,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                     SensorBlock.LOCATION_OFF -> R.string.sensors_status_location_off
                     SensorBlock.NOT_HOME -> R.string.sensors_status_not_home
                     SensorBlock.NO_HOME_WIFI -> R.string.sensors_status_no_home_wifi
+                    SensorBlock.VPN -> R.string.sensors_status_vpn
                     else -> R.string.sensors_detail_not_secure
                 },
             ),

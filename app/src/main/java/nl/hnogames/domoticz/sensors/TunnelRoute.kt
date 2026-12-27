@@ -17,8 +17,14 @@ class Prefix(private val address: ByteArray, val length: Int) {
     fun inside(range: Prefix) = length >= range.length && range.holds(address)
 }
 
-/** A route of a VPN; [unicast] is false for a throw or unreachable route, and for one of an unknown kind. */
-class TunnelRoute(val to: Prefix, val unicast: Boolean)
+/** A route of a VPN; [unicast] is false for a throw or unreachable route, and null when the kind is not known. */
+class TunnelRoute(val to: Prefix, val unicast: Boolean?)
+
+/**
+ * What a VPN does with an address: it leads home; else it may still take it, or that cannot be told; or what is sent
+ * there goes past the VPN.
+ */
+enum class VpnRoute { CARRIES_HOME, HOLDS, PAST }
 
 /** A network beside a VPN, with what tells which one carries what goes past it. */
 class PhysicalLink<T>(val network: T, val local: Boolean, val validated: Boolean)
@@ -46,8 +52,16 @@ object Tunnel {
         val matching = routes.filter { it.to.holds(ip) }
         val longest = matching.maxOfOrNull { it.to.length } ?: return false
         val best = matching.filter { it.to.length == longest }
-        if (!best.all { route -> route.unicast && PRIVATE.any { route.to.inside(it) } }) return false
+        if (!best.all { route -> route.unicast == true && PRIVATE.any { route.to.inside(it) } }) return false
         return connected.none { it.holds(ip) && it.length > longest }
+    }
+
+    /** [routes] is null when those of the VPN cannot be read. The rest is as for [carries]. */
+    fun route(ip: ByteArray, routes: List<TunnelRoute>?, own: List<Prefix>, connected: List<Prefix>?): VpnRoute = when {
+        routes == null -> VpnRoute.HOLDS
+        carries(ip, routes, own, connected) -> VpnRoute.CARRIES_HOME
+        routes.any { it.unicast != false && it.to.holds(ip) } -> VpnRoute.HOLDS
+        else -> VpnRoute.PAST
     }
 
     /**
