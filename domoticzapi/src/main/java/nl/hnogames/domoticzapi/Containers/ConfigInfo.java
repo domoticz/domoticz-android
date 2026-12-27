@@ -229,19 +229,23 @@ public class ConfigInfo implements Serializable {
     }
 
 
+    public boolean hasSameLocation(ConfigInfo other) {
+        return Latitude == other.Latitude && Longitude == other.Longitude;
+    }
+
+    /** Without the coordinates: they are where the user lives. */
     @Override
     public String toString() {
         int userCount = mUsers != null ? mUsers.size() : 0;
         String userInfo = "UserInfos{";
-        for (UserInfo u : mUsers)
-            userInfo += u.toString();
+        if (mUsers != null)
+            for (UserInfo u : mUsers)
+                userInfo += u.toString();
         userInfo += '}';
 
         return "ConfigInfo{" +
                 "DegreeDaysBaseTemperature='" + DegreeDaysBaseTemperature + '\'' +
                 "FiveMinuteHistoryDays='" + FiveMinuteHistoryDays + '\'' +
-                "Latitude='" + Latitude + '\'' +
-                "Longitude='" + Longitude + '\'' +
                 "TempScale='" + TempScale + '\'' +
                 "TempSign='" + TempSign + '\'' +
                 "WindScale='" + WindScale + '\'' +

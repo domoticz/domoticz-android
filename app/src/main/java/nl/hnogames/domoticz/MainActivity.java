@@ -1044,7 +1044,8 @@ public class MainActivity extends AppCompatAssistActivity {
     private void GetServerConfig(LoginInfo mLoginInfo) {
         SerializableManager.readSerializedObject(MainActivity.this, "ConfigInfo", ConfigInfo.class, settings -> {
             if (settings != null) {
-                if (MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
+                if (MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                        || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                     MainActivity.this.mConfigInfo = settings;
                     if (!fullReload)
                         mainState.setConfig(settings);
@@ -1054,7 +1055,8 @@ public class MainActivity extends AppCompatAssistActivity {
                 UsefulBits.getServerConfigForActiveServer(MainActivity.this, mLoginInfo, new ConfigReceiver() {
                     @Override
                     public void onReceiveConfig(ConfigInfo settings) {
-                        if (MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())) {
+                        if (MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                                || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                             MainActivity.this.mConfigInfo = settings;
                             if (!fullReload)
                                 mainState.setConfig(settings);
