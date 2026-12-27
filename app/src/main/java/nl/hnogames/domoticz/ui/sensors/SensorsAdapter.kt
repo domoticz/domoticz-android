@@ -2,7 +2,6 @@ package nl.hnogames.domoticz.ui.sensors
 
 import android.content.Context
 import android.os.Bundle
-import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,14 +19,14 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorCategory
-import nl.hnogames.domoticz.sensors.DeviceShape
-import nl.hnogames.domoticz.sensors.SensorValue
 
 /** What the page does when something is tapped. */
 interface SensorsClicks {
     fun master()
     fun setting(setting: SensorsSetting)
     fun sensor(sensor: PhoneSensor)
+    fun details(sensor: PhoneSensor)
+    fun turnGroup(group: SensorCategory?, on: Boolean)
     fun bannerMain(banner: SensorsBanner)
     fun bannerOther(banner: SensorsBanner)
     fun createAgain(sensor: PhoneSensor)
@@ -102,6 +101,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             visibility = if (row.collapsible) View.VISIBLE else View.GONE
             rotation = if (row.open) 180f else 0f
         }
+        groupButton(view, R.id.group_turn_on, row, true, row.turnOn)
+        groupButton(view, R.id.group_turn_off, row, false, row.turnOff)
         val toggle = { clicks.group(row.id) }
         view.setOnClickListener(if (row.collapsible) View.OnClickListener { toggle() } else null)
         view.isClickable = row.collapsible
@@ -140,8 +141,15 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         })
     }
 
+    private fun groupButton(view: View, id: Int, row: SensorsRow.Header, on: Boolean, shown: Boolean) {
+        val button = view.findViewById<MaterialButton>(id)
+        button.visibility = if (shown) View.VISIBLE else View.GONE
+        button.contentDescription = button.text.toString() + ", " + view.context.getString(groupName(row.group))
+        button.setOnClickListener { clicks.turnGroup(row.group, on) }
+    }
+
     @StringRes
-    private fun groupName(group: SensorCategory?): Int = when (group) {
+    internal fun groupName(group: SensorCategory?): Int = when (group) {
         null -> R.string.sensors_group_on
         SensorCategory.BATTERY -> R.string.sensors_group_battery
         SensorCategory.SYSTEM -> R.string.sensors_group_system
@@ -156,7 +164,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         MasterStatus.OFF -> context.getString(R.string.sensors_off)
         MasterStatus.SENDING -> context.getString(R.string.sensors_sending)
         MasterStatus.WAITING -> context.getString(R.string.sensors_waiting)
-        MasterStatus.SENT -> context.getString(R.string.sensors_last_sent, ago(row.sentAt))
+        MasterStatus.SENT -> context.getString(R.string.sensors_last_sent, SensorText.ago(row.sentAt))
         MasterStatus.ON -> context.getString(R.string.sensors_on)
     }
 
@@ -233,10 +241,10 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
 
     private fun sensor(view: View, row: SensorsRow.Sensor) {
         val context = view.context
-        val value = row.value?.let { shown(context, row.sensor, it) }
+        val value = row.value?.let { SensorText.value(context, row.sensor, it) }
         val status = when (row.status) {
             SensorStatus.NONE -> null
-            SensorStatus.SENT -> context.getString(R.string.sensors_sent, ago(row.sentAt))
+            SensorStatus.SENT -> context.getString(R.string.sensors_sent, SensorText.ago(row.sentAt))
             SensorStatus.MISSING -> context.getString(R.string.sensors_missing)
             SensorStatus.DIFFERENT -> context.getString(R.string.sensors_different)
             SensorStatus.FORBIDDEN -> context.getString(R.string.sensors_forbidden)
@@ -249,28 +257,14 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         bind(
             view, ui.icon, context.getString(ui.name),
             label = if (row.sensor.premium) context.getString(R.string.sensors_premium) else null,
-            status = value, note = notes.ifEmpty { null }, checked = row.on, click = { clicks.sensor(row.sensor) },
+            status = value, note = notes.ifEmpty { null }, checked = row.on, click = { clicks.details(row.sensor) },
+            toggle = { clicks.sensor(row.sensor) },
             first = if (lost) R.string.sensors_create_again to { clicks.createAgain(row.sensor) } else null,
             second = if (lost) R.string.sensors_turn_off to { clicks.sensor(row.sensor) } else null,
         )
         // no jump when the first answer comes
         if (!row.asked) view.findViewById<TextView>(R.id.row_status).visibility = View.INVISIBLE
     }
-
-    private fun shown(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type.shape) {
-        DeviceShape.SWITCH ->
-            context.getString(if (value.nvalue == 1) R.string.sensors_value_on else R.string.sensors_value_off)
-        DeviceShape.PERCENT -> context.getString(R.string.sensors_value_percent, value.svalue)
-        DeviceShape.TEMPERATURE -> context.getString(R.string.sensors_value_celsius, value.svalue)
-        DeviceShape.CUSTOM -> context.getString(R.string.sensors_value_unit, value.svalue, sensor.type.unit)
-        DeviceShape.LUX -> context.getString(R.string.sensors_value_unit, value.svalue, "lux")
-        DeviceShape.BAROMETER ->
-            context.getString(R.string.sensors_value_unit, value.svalue.substringBefore(';'), "hPa")
-        DeviceShape.TEXT -> value.svalue
-    }
-
-    private fun ago(at: Long): CharSequence =
-        DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
 
     private fun bind(
         view: View,
@@ -281,6 +275,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         note: String? = null,
         checked: Boolean? = null,
         click: (() -> Unit)? = null,
+        /** The switch is its own target; without this the whole row is the switch. */
+        toggle: (() -> Unit)? = null,
         first: Pair<Int, () -> Unit>? = null,
         second: Pair<Int, () -> Unit>? = null,
     ) {
@@ -291,8 +287,23 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         text(view, R.id.row_note, note)
         view.findViewById<MaterialSwitch>(R.id.row_switch).apply {
             visibility = if (checked == null) View.GONE else View.VISIBLE
+            setOnCheckedChangeListener(null)
             isChecked = checked == true
             jumpDrawablesToCurrentState()
+            isClickable = toggle != null
+            isFocusable = toggle != null
+            importantForAccessibility =
+                if (toggle != null) View.IMPORTANT_FOR_ACCESSIBILITY_YES else View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            contentDescription = if (toggle != null) title else null
+            if (toggle != null) {
+                // a tap or a drag only asks: the row shows what was stored
+                setOnCheckedChangeListener { button, now ->
+                    if (now != (checked == true)) {
+                        button.isChecked = checked == true
+                        toggle()
+                    }
+                }
+            }
         }
         button(view, R.id.row_first, first)
         button(view, R.id.row_second, second)
@@ -305,7 +316,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         ViewCompat.setAccessibilityDelegate(view, object : AccessibilityDelegateCompat() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
-                if (checked == null) return
+                if (checked == null || toggle != null) return
                 info.className = "android.widget.Switch"
                 info.isCheckable = true
                 info.isChecked = checked

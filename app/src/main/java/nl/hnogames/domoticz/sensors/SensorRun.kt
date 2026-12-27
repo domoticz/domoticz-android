@@ -70,6 +70,7 @@ class SensorRun(
     private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
     /** Asks for another run at once. */
     private val followUp: () -> Unit = {},
+    private val onWifi: () -> Boolean = { true },
 ) {
     /** [force] also sends numbers which did not move. A switch or a text is still only sent on a change. */
     fun run(force: Boolean = false) {
@@ -106,7 +107,7 @@ class SensorRun(
         if (context.api.signInAwaited()) return SensorResult.SIGN_IN
         val shown = HashMap<PhoneSensor, Boolean>()
         val verified = verify(context, shown)
-        val setup = DeviceSetup(context, random, clock, limits, reader)
+        val setup = DeviceSetup(context, random, clock, limits, reader) { held(context.state(), it) }
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref) }
         val told = setup.setUp(verified.values.toList(), defaultPhoneName)
         send(context, verified + setup.made, shown, force)
@@ -163,16 +164,20 @@ class SensorRun(
         val sensor: PhoneSensor, val ref: DeviceRef, val value: SensorValue, val due: SendPlan.Due, val device: StoredDevice,
     )
 
+    /** Whether the user's choice keeps the value back on this connection. It stays due. */
+    private fun held(state: SensorState, sensor: PhoneSensor) = state.options(sensor).wifiOnly && !onWifi()
+
     /** What is due now, each sensor read once. */
     private fun pending(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, shown: Map<PhoneSensor, Boolean>, force: Boolean,
     ): List<Pending> {
         val devices = context.record().devices
         val now = clock()
-        reader.prepare(verified.keys.filter { context.sends(it) })
+        val state = context.state()
+        reader.prepare(verified.keys.filter { context.sends(it) && !held(state, it) })
         return PhoneSensor.values().mapNotNull { sensor ->
             val ref = verified[sensor] ?: return@mapNotNull null
-            if (!context.sends(sensor)) return@mapNotNull null
+            if (!context.sends(sensor) || held(state, sensor)) return@mapNotNull null
             val device = devices[sensor] ?: return@mapNotNull null
             if (device.problem == DeviceProblem.FORBIDDEN &&
                 SensorBackoff.waiting(device.refusals, device.refusedAt, now)
@@ -181,7 +186,7 @@ class SensorRun(
             // a switch which was tapped on the server is set back to what the phone says
             val wrong = shown[sensor]?.let { it != (value.nvalue == 1) } == true
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
-                ?: SendPlan.due(sensor, device.sent, value, now)
+                ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
                 ?: SendPlan.Due.HEARTBEAT.takeIf { force && sensor.threshold != null }
                 ?: return@mapNotNull null
             Pending(sensor, ref, value, due, device)
@@ -202,7 +207,7 @@ class SensorRun(
             val ref = next.ref
             val value = next.value
             if (left == 0 || context.outOfTime()) break
-            if (!context.sends(sensor)) continue
+            if (!context.sends(sensor) || held(context.state(), sensor)) continue
             left--
             val now = clock()
             try {

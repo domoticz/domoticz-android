@@ -14,6 +14,8 @@ internal class DeviceSetup(
     private val clock: () -> Long,
     private val limits: RunLimits,
     private val reader: SensorReader,
+    /** Whether the user's choice keeps the sensor's value back now. */
+    private val held: (PhoneSensor) -> Boolean = { false },
 ) {
     /** Ends creating, and nothing else: the devices which there already are still get their values. */
     private class Refused(val result: SensorResult) : Exception()
@@ -135,8 +137,8 @@ internal class DeviceSetup(
                     unseen = true
                     continue
                 }
-                // no device for what this phone cannot tell; a later run may be able to
-                if (!readable(sensor)) continue
+                // no device for what this phone cannot tell or may not send now; a later run may be able to
+                if (held(sensor) || !readable(sensor)) continue
                 if (created >= limits.creations) {
                     more = true
                     continue

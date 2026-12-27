@@ -57,6 +57,9 @@ sealed class SensorsRow {
         val of: Int,
         val open: Boolean,
         val collapsible: Boolean,
+        /** Which of the two buttons for the whole group are shown. */
+        val turnOn: Boolean = false,
+        val turnOff: Boolean = false,
     ) : SensorsRow() {
         /** What the open groups are remembered by. */
         val id: String get() = group?.name ?: GROUP_ON
@@ -214,10 +217,16 @@ object SensorsModel {
         var found = false
         fun group(category: SensorCategory?, sensors: List<PhoneSensor>, on: Int, of: Int) {
             val shown = if (searching) sensors.filter { wanted in fold(name(it)) } else sensors
-            if (shown.isEmpty()) return
+            // a group with everything on stays, so that it can be turned off as a whole
+            if (shown.isEmpty() && (searching || on == 0)) return
             found = true
             val expanded = searching || (category?.name ?: SensorsRow.GROUP_ON) in open
-            rows += SensorsRow.Header(category, on, of, expanded, !searching)
+            // for the whole group, not for what a search leaves of it
+            val buttons = expanded && !searching
+            rows += SensorsRow.Header(
+                category, on, of, expanded, !searching,
+                turnOn = buttons && category != null && on < of, turnOff = buttons && on > 0,
+            )
             if (expanded) shown.forEach { rows += row(it) }
         }
 
@@ -232,6 +241,17 @@ object SensorsModel {
         if (searching && !found) rows += SensorsRow.NoMatch
         return rows
     }
+
+    /** The sensors which turning [group] on or off changes; null is the group of those which are on. */
+    fun groupChange(
+        group: SensorCategory?, on: Boolean, chosen: (PhoneSensor) -> Boolean, supported: (PhoneSensor) -> Boolean,
+    ): List<PhoneSensor> = PhoneSensor.values().filter {
+        supported(it) && (group == null || it.group == group) && chosen(it) != on
+    }
+
+    /** A group is changed as a whole or not at all. */
+    fun mayChangeAll(sensors: List<PhoneSensor>, premium: Boolean, on: Boolean): Boolean =
+        sensors.all { SensorPolicy.mayChange(it, premium, on) }
 
     private val MARKS = Regex("\\p{M}+")
 

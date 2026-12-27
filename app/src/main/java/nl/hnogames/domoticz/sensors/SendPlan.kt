@@ -22,14 +22,14 @@ object SendPlan {
      * A switch or a text is only sent on a change: an update with the same value may run the user's scripts again.
      * Null when nothing has to be sent.
      */
-    fun due(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Due? {
+    fun due(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long, factor: Int = 1): Due? {
         if (last == null) return Due.CHANGED
         if (sensor == PhoneSensor.LAST_RESTART && sameRestart(last.svalue, next.svalue)) return null
         val threshold = sensor.threshold
             ?: return Due.CHANGED.takeIf { last.nvalue != next.nvalue || last.svalue != next.svalue }
         val old = SensorValue.numberOf(last.svalue) ?: return Due.CHANGED
         val new = next.number ?: return Due.CHANGED
-        if (moved(old, new, threshold, sensor.relative)) return Due.CHANGED
+        if (moved(old, new, threshold * factor, sensor.relative * factor)) return Due.CHANGED
         // charging ended: what was left is not true any more, however little it was
         if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() == 0 && old.signum() != 0) return Due.CHANGED
         // a clock which was set back says nothing about how long ago it was

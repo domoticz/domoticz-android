@@ -138,6 +138,8 @@ class SensorRunTest {
     private var ticks = 0L
     private var followUps = 0
 
+    private var wifi = true
+
     private fun reader() = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
 
     /** Turns on the first [count] sensors which the fakes can tell. */
@@ -172,8 +174,35 @@ class SensorRunTest {
 
     private fun run(force: Boolean = false, on: Server = server, list: List<ServerInfo> = servers) = SensorRun(
         store, list, { on }, reader(), "Model", { paused }, { now }, Random(1),
-        limits = limits, elapsed = { ticks }, followUp = { followUps++ },
+        limits = limits, elapsed = { ticks }, followUp = { followUps++ }, onWifi = { wifi },
     ).run(force)
+
+    @Test
+    fun aSensorForWiFiOnlyWaitsForIt() {
+        run()
+        store.setOptions(PhoneSensor.BATTERY_LEVEL, SensorOptions(wifiOnly = true))
+        server.updates.clear()
+        wifi = false
+        now += 60_000
+        run(force = true)
+        assertTrue(server.updates.none { it.second == "0|80" })
+        server.updates.clear()
+        wifi = true
+        now += 60_000
+        run(force = true)
+        assertTrue(server.updates.any { it.second == "0|80" })
+    }
+
+    @Test
+    fun noDeviceIsMadeForASensorWhichWaitsForWiFi() {
+        store.setOptions(PhoneSensor.BATTERY_LEVEL, SensorOptions(wifiOnly = true))
+        wifi = false
+        run()
+        assertEquals(2, server.devices.size)
+        wifi = true
+        run()
+        assertEquals(3, server.devices.size)
+    }
 
     @Test
     fun whatIsOverTheUpdateLimitFollowsInTheNextRun() {

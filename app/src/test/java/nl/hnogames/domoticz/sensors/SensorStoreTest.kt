@@ -36,6 +36,35 @@ class SensorStoreTest {
         setServerUniqueId(id)
     }
 
+    @Test
+    fun optionsAreKeptPerSensor() {
+        assertEquals(SensorOptions(), store.state()!!.options(PhoneSensor.CHARGING))
+        store.setOptions(PhoneSensor.BATTERY_LEVEL, SensorOptions(5, true))
+        store.setOn(true)
+        assertEquals(SensorOptions(5, true), store.state()!!.options(PhoneSensor.BATTERY_LEVEL))
+        assertEquals(SensorOptions(), store.state()!!.options(PhoneSensor.CHARGING))
+    }
+
+    @Test
+    fun damagedOptionsMeanTheDefaultAndKeepTheRest() {
+        for (options in listOf("7", "{\"battery_level\":7}", "{\"battery_level\":{\"factor\":3,\"wifiOnly\":\"yes\"}}",
+            "{\"battery_level\":{\"factor\":2.5}}", "{\"battery_level\":{\"factor\":\"2\"}}")) {
+            prefs.document = "{\"on\":true,\"options\":$options}"
+            val state = store.state()!!
+            assertTrue(state.on)
+            assertEquals(options, SensorOptions(), state.options(PhoneSensor.BATTERY_LEVEL))
+        }
+    }
+
+    @Test
+    fun manyChoicesAreSetAtOnce() {
+        val two = listOf(PhoneSensor.CHARGER, PhoneSensor.BATTERY_HEALTH)
+        store.setChoices(two, true)
+        assertTrue(two.all { store.state()!!.chosen(it) })
+        store.setChoices(two, false)
+        assertTrue(two.none { store.state()!!.chosen(it) })
+    }
+
     private val home = server("h", "Home")
     private val office = server("o", "Office")
     private val servers = listOf(home, office)

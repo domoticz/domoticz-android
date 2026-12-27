@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -54,7 +56,14 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             paused = { EntitlementRepository.isPaused() },
             stopped = { isStopped },
             followUp = { SensorScheduler.runNow(context) },
+            onWifi = { onWifi(context) },
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
+    }
+
+    private fun onWifi(context: Context): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
     private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {

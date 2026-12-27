@@ -26,6 +26,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorActions
+import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.SensorState
@@ -107,7 +108,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             refresh()
         }
         TextInputDialogFragment.listen(supportFragmentManager, this, NAME_SWITCH) { name -> switchServer(name.trim()) }
-        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> if (action == RESET) reset() }
+        RoutineConfirmDialog.listen(supportFragmentManager, this) { action, payload ->
+            when (action) {
+                RESET -> reset()
+                GROUP_ON, GROUP_OFF ->
+                    setGroup(SensorCategory.values().firstOrNull { it.name == payload }, action == GROUP_ON)
+            }
+        }
         WorkManager.getInstance(applicationContext)
             .getWorkInfosForUniqueWorkLiveData(SensorScheduler.ONCE_NAME)
             .observe(this) { work ->
@@ -232,10 +239,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 open = openGroups,
                 query = query,
                 name = { getString(SensorUi.of(it).name) },
-                supported = { sensor ->
-                    Build.VERSION.SDK_INT >= sensor.minApi &&
-                        SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false
-                },
+                supported = ::supported,
             )
         adapter.submit(rows)
         // once, when a search turns up empty
@@ -244,6 +248,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         noMatch = none
         readings.want(adapter.sensors())
     }
+
+    private fun supported(sensor: PhoneSensor): Boolean = Build.VERSION.SDK_INT >= sensor.minApi &&
+        SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false
 
     private fun codeAwaited(server: ServerInfo?): Boolean =
         server != null && SessionUtil(this).isSignInAwaited(server.serverName)
@@ -423,6 +430,44 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         announce(getString(SensorUi.of(sensor).name) + ": " + spoken)
     }
 
+    override fun details(sensor: PhoneSensor) = startActivity(SensorDetailActivity.intent(this, sensor))
+
+    override fun turnGroup(group: SensorCategory?, on: Boolean) {
+        val state = store.state() ?: return
+        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
+        if (sensors.isEmpty() || !mayTurn(sensors, on)) return
+        val server = target(state, servers())?.serverName
+        val count = sensors.size
+        val message = when {
+            !on -> resources.getQuantityString(R.plurals.sensors_turn_off_question, count, count)
+            server == null -> resources.getQuantityString(R.plurals.sensors_turn_on_question, count, count)
+            else -> resources.getQuantityString(R.plurals.sensors_turn_on_question_server, count, count, server)
+        }
+        val title = getString(if (on) R.string.sensors_turn_on_all else R.string.sensors_turn_off_all)
+        RoutineConfirmDialog.show(
+            supportFragmentManager, if (on) GROUP_ON else GROUP_OFF, group?.name.orEmpty(), title, message, title,
+        )
+    }
+
+    /** Nothing of a group is turned on while it holds a sensor which needs premium. */
+    private fun mayTurn(sensors: List<PhoneSensor>, on: Boolean): Boolean {
+        if (SensorsModel.mayChangeAll(sensors, EntitlementRepository.isPremium(), on)) return true
+        upgrade()
+        return false
+    }
+
+    private fun setGroup(group: SensorCategory?, on: Boolean) {
+        val state = store.state() ?: return
+        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
+        if (sensors.isEmpty() || !mayTurn(sensors, on)) return
+        store.setChoices(sensors, on)
+        if (on) change { record -> sensors.fold(record, SensorActions::turnedOn) }
+        if (on && state.on) SensorScheduler.runNow(this)
+        refresh()
+        val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)
+        announce(getString(adapter.groupName(group)) + ": " + spoken)
+    }
+
     @Suppress("DEPRECATION")
     private fun announce(text: String) =
         findViewById<View>(R.id.coordinatorLayout).announceForAccessibility(text)
@@ -495,6 +540,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         const val NAME_SETUP = "sensors_name_setup"
         const val NAME_CHANGE = "sensors_name"
         const val NAME_SWITCH = "sensors_name_switch"
+        const val GROUP_ON = "sensors_group_on"
+        const val GROUP_OFF = "sensors_group_off"
         const val RESET = "sensors_reset"
         const val STATE_PENDING_ID = "pending_server_id"
         const val STATE_PENDING_NAME = "pending_server_name"

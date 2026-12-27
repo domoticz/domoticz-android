@@ -2244,4 +2244,27 @@
     <string name="sensors_banner_no_server">Add a Domoticz server first.</string>
     <string name="sensors_add_server">Add server</string>
     <string name="sensors_settings_summary">Send battery, connection and more to Domoticz</string>
+    <string name="sensors_turn_on_all">Turn on all</string>
+    <string name="sensors_turn_off_all">Turn off all</string>
+    <string name="sensors_now">Now</string>
+    <string name="sensors_detail_sent">Last sent</string>
+    <string name="sensors_detail_device">Device in Domoticz</string>
+    <string name="sensors_not_yet">Not yet</string>
+    <string name="sensors_change_by">Send when it changes by</string>
+    <string name="sensors_change_default">The usual amount</string>
+    <string name="sensors_change_double">2 times as much</string>
+    <string name="sensors_change_fivefold">5 times as much</string>
+    <string name="sensors_wifi_only">Only on Wi-Fi</string>
+    <plurals name="sensors_turn_on_question">
+        <item quantity="one">Turn on %1$d sensor?</item>
+        <item quantity="other">Turn on %1$d sensors?</item>
+    </plurals>
+    <plurals name="sensors_turn_on_question_server">
+        <item quantity="one">Turn on %1$d sensor? This adds up to %1$d device to %2$s.</item>
+        <item quantity="other">Turn on %1$d sensors? This adds up to %1$d devices to %2$s.</item>
+    </plurals>
+    <plurals name="sensors_turn_off_question">
+        <item quantity="one">Turn off %1$d sensor? Its device stays in Domoticz.</item>
+        <item quantity="other">Turn off %1$d sensors? Their devices stay in Domoticz.</item>
+    </plurals>
 </resources>

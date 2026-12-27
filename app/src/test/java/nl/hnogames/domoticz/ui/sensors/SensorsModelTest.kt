@@ -264,6 +264,38 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aWholeGroupTakesTheSupportedSensorsWhichWouldChange() {
+        val chosen = { sensor: PhoneSensor -> sensor == PhoneSensor.CHARGING }
+        val supported = { sensor: PhoneSensor -> sensor != PhoneSensor.CHARGER }
+        val battery = PhoneSensor.values().filter { it.group == SensorCategory.BATTERY }
+        assertEquals(
+            battery - PhoneSensor.CHARGING - PhoneSensor.CHARGER,
+            SensorsModel.groupChange(SensorCategory.BATTERY, true, chosen, supported),
+        )
+        assertEquals(
+            listOf(PhoneSensor.CHARGING), SensorsModel.groupChange(SensorCategory.BATTERY, false, chosen, supported),
+        )
+        assertEquals(listOf(PhoneSensor.CHARGING), SensorsModel.groupChange(null, false, chosen, supported))
+    }
+
+    @Test
+    fun aWholeGroupWithAPremiumSensorNeedsPremiumToBeTurnedOn() {
+        val group = listOf(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGER)
+        assertFalse(SensorsModel.mayChangeAll(group, premium = false, on = true))
+        assertTrue(SensorsModel.mayChangeAll(group, premium = true, on = true))
+        assertTrue(SensorsModel.mayChangeAll(group, premium = false, on = false))
+    }
+
+    @Test
+    fun aGroupWithEverythingOnStaysSoThatItCanBeTurnedOff() {
+        store.setChoices(PhoneSensor.values().filter { it.group == SensorCategory.CAR }, true)
+        val car = rows().headers().single { it.group == SensorCategory.CAR }
+        assertFalse(car.turnOn)
+        assertTrue(car.turnOff)
+        assertTrue(rows(query = "a").headers().none { it.turnOn || it.turnOff })
+    }
+
+    @Test
     fun rowsKeepTheirKeyWhenABannerComes() {
         store.setOn(true)
         val before = rows().map { it.key }

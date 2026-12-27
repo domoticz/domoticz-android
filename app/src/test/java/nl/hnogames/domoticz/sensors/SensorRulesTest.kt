@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.sensors
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,5 +73,13 @@ class SensorRulesTest {
             assertFalse(SensorBackoff.waiting(failures, start, start + wait))
         }
         assertFalse(SensorBackoff.waiting(3, start, start - 1))
+    }
+
+    @Test
+    fun aLargerFactorNeedsALargerChange() {
+        val last = Sent(0, "50", 0)
+        val next = SensorValue(0, "53")
+        assertEquals(SendPlan.Due.CHANGED, SendPlan.due(PhoneSensor.BATTERY_LEVEL, last, next, 1))
+        assertNull(SendPlan.due(PhoneSensor.BATTERY_LEVEL, last, next, 1, factor = 5))
     }
 }

@@ -84,6 +84,13 @@ data class ServerRecord(
     override fun toString() = "ServerRecord"
 }
 
+/** How one sensor is sent. [factor] is how many times the usual change a number needs before it is sent. */
+data class SensorOptions(val factor: Int = 1, val wifiOnly: Boolean = false) {
+    companion object {
+        val FACTORS = listOf(1, 2, 5)
+    }
+}
+
 class SensorState(
     val on: Boolean,
     val intervalMinutes: Int,
@@ -93,7 +100,10 @@ class SensorState(
     val phoneName: String?,
     val lastResult: SensorResult?,
     val lastResultAt: Long,
+    private val options: Map<PhoneSensor, SensorOptions> = emptyMap(),
 ) {
+    fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
+
     fun chosen(sensor: PhoneSensor): Boolean = choices[sensor] ?: sensor.defaultOn
 }
 
@@ -115,6 +125,20 @@ class SensorStore(private val prefs: SensorPrefs) {
 
     fun setChoice(sensor: PhoneSensor, chosen: Boolean): Boolean = write {
         it.put(CHOICES, (it.optJSONObject(CHOICES) ?: JSONObject()).put(sensor.id, chosen))
+    }
+
+    /** One write for all of [sensors]. */
+    fun setChoices(sensors: List<PhoneSensor>, chosen: Boolean): Boolean = write {
+        val choices = it.optJSONObject(CHOICES) ?: JSONObject()
+        sensors.forEach { sensor -> choices.put(sensor.id, chosen) }
+        it.put(CHOICES, choices)
+    }
+
+    fun setOptions(sensor: PhoneSensor, options: SensorOptions): Boolean = write {
+        val all = it.optJSONObject(OPTIONS) ?: JSONObject()
+        val own = all.optJSONObject(sensor.id) ?: JSONObject()
+        all.put(sensor.id, own.put(FACTOR, options.factor).put(WIFI_ONLY, options.wifiOnly))
+        it.put(OPTIONS, all)
     }
 
     /** How the last run ended says nothing about another server. */
@@ -230,7 +254,22 @@ class SensorStore(private val prefs: SensorPrefs) {
             phoneName = if (document.has(PHONE)) document.getString(PHONE) else null,
             lastResult = SensorResult.values().firstOrNull { it.name == document.optString(RESULT) },
             lastResultAt = document.optLong(RESULT_AT),
+            options = options(document),
         )
+    }
+
+    /** Lenient: what is not understood means the default, and never makes the document unreadable. */
+    private fun options(document: JSONObject): Map<PhoneSensor, SensorOptions> {
+        val all = document.optJSONObject(OPTIONS) ?: return emptyMap()
+        return PhoneSensor.values().mapNotNull { sensor ->
+            all.optJSONObject(sensor.id)?.let { json ->
+                val factor = (json.opt(FACTOR) as? Number)?.toDouble()
+                sensor to SensorOptions(
+                    factor = SensorOptions.FACTORS.firstOrNull { it.toDouble() == factor } ?: 1,
+                    wifiOnly = json.opt(WIFI_ONLY) == true,
+                )
+            }
+        }.toMap()
     }
 
     private fun record(json: JSONObject): ServerRecord {
@@ -332,6 +371,9 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val ON = "on"
         private const val INTERVAL = "interval"
         private const val CHOICES = "choices"
+        private const val OPTIONS = "options"
+        private const val FACTOR = "factor"
+        private const val WIFI_ONLY = "wifiOnly"
         private const val SERVER = "server"
         private const val SERVERS = "servers"
         private const val CODE = "code"

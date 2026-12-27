@@ -157,6 +157,10 @@
                 android:value="nl.hnogames.domoticz.SettingsActivity" />
         </activity>
         <activity
+            android:name="nl.hnogames.domoticz.ui.sensors.SensorDetailActivity"
+            android:exported="false"
+            android:parentActivityName="nl.hnogames.domoticz.ui.sensors.SensorsActivity" />
+        <activity
             android:name="nl.hnogames.domoticz.ui.sensors.SensorsActivity"
             android:exported="false"
             android:label="@string/sensors_title"
