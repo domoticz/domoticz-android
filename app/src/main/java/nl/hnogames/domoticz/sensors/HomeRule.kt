@@ -45,14 +45,17 @@ object PlaceRule {
 
     /**
      * [before] while the phone is within its radius and a margin, which is how exact the position is and at least
-     * [LEAVE_M], so that a position on the edge or in two places does not switch to and fro. Else the nearest of the
-     * places within whose radius the phone is; null when it is in none.
+     * [LEAVE_M], so that a position on the edge or in two places does not switch to and fro. A smaller place which the
+     * phone is in takes over from it, and keeps it by the same margin. Else the smallest of the places within whose
+     * radius the phone is, the nearest of equal ones; null when it is in none.
      */
     fun current(places: List<NamedPlace>, fix: Fix, before: NamedPlace? = null): NamedPlace? {
         fun metres(place: NamedPlace) =
             LocationRule.metres(fix.latitude, fix.longitude, place.latitude, place.longitude)
         val margin = maxOf(LEAVE_M, fix.accuracy?.toDouble() ?: 0.0)
-        if (before != null && metres(before) <= before.radius + margin) return before
-        return places.filter { metres(it) <= it.radius }.minByOrNull(::metres)
+        val found = places.filter { metres(it) <= it.radius }
+            .minWithOrNull(compareBy<NamedPlace> { it.radius }.thenBy { metres(it) })
+        if (before == null || metres(before) > before.radius + margin) return found
+        return found?.takeIf { it.radius < before.radius } ?: before
     }
 }

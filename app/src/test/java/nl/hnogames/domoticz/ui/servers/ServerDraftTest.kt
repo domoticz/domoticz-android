@@ -113,14 +113,32 @@ class ServerDraftTest {
         assertEquals("80", Endpoint(port = "8080").withAddress(ServerAddress("h", secure = false, directory = "")).port)
     }
 
-    @Test fun homeNetworksAreOfferedForASingleLocalAddressOverHttp() {
+    @Test fun homeNetworksAreOfferedForASingleAddressOverHttp() {
         val single = ServerDraft(remote = Endpoint(url = "192.168.1.25", port = "8080", secure = false))
         assertTrue(single.needsHomeWifi())
         assertTrue(single.needsHomeWifi("nas.local"))
-        assertFalse(single.needsHomeWifi("example.org"))
+        // a name can lead to a local address, such as one of the router
+        assertTrue(single.needsHomeWifi("nas.fritz.box"))
         assertFalse(single.needsHomeWifi(""))
         assertFalse(single.copy(remote = single.remote.copy(secure = true)).needsHomeWifi())
         assertFalse(single.copy(localDiffers = true).needsHomeWifi())
+    }
+
+    @Test fun withAlwaysTheLocalAddressThatOneIsJudged() {
+        val stored = ServerDraft(
+            remote = Endpoint(url = "home.example", port = "443", secure = true),
+            local = Endpoint(url = "192.168.1.25", port = "8080", secure = false),
+            useOnlyLocal = true,
+        )
+        assertTrue(stored.needsHomeWifi(stored = stored))
+        assertFalse(stored.copy(useOnlyLocal = false).needsHomeWifi(stored = stored))
+        val secureLocal = stored.copy(
+            remote = stored.remote.copy(secure = false),
+            local = stored.local.copy(secure = true),
+        )
+        assertFalse(secureLocal.needsHomeWifi(stored = secureLocal))
+        // saving an edited address puts it in the place of the local one
+        assertFalse(stored.copy(remote = stored.remote.copy(port = "8443")).needsHomeWifi(stored = stored))
     }
 
     @Test fun aHomeNetworkIsSavedWithoutAnAddressAtHome() {

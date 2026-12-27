@@ -153,17 +153,16 @@ internal fun anySensorNeeds(
 ): Boolean = state != null && state.on && PhoneSensor.values().any { featureOf(it) == feature && state.chosen(it) }
 
 /**
- * Whether the home Wi-Fi names of the sensors' server decide if a position may go there: it has only one address, a
- * local one over http, and a location sensor is on.
+ * Whether the home Wi-Fi names of the sensors' server decide if a position may go there: the only address they use is
+ * over http, and a location sensor is on.
  */
 internal fun sensorsUseHomeWifi(state: SensorState?, servers: List<ServerInfo>): Boolean {
     if (state == null || !state.on || PhoneSensor.values().none { it.location && state.chosen(it) }) return false
     val server = state.server?.let { ServerMatch.find(servers, it.id, it.name) } ?: return false
-    if (server.isLocalServerAddressDifferent || server.remoteServerSecure || server.localServerSsid.isNullOrEmpty()) {
-        return false
-    }
-    val host = LocalNetwork.hostOf(server.remoteServerUrl.orEmpty()) ?: return false
-    return LocalNetwork.isLocalLiteralOrName(host)
+    if (server.isLocalServerAddressDifferent || server.localServerSsid.isNullOrEmpty()) return false
+    val local = server.useOnlyLocal
+    if (if (local) server.localServerSecure else server.remoteServerSecure) return false
+    return LocalNetwork.hostOf(if (local) server.localServerUrl else server.remoteServerUrl) != null
 }
 
 /** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */

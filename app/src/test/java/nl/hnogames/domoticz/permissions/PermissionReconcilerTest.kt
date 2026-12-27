@@ -59,7 +59,14 @@ class PermissionReconcilerTest {
         val located = state(PhoneSensor.COORDINATES)
         assertTrue(sensorsUseHomeWifi(located, listOf(server())))
         assertFalse(sensorsUseHomeWifi(located, listOf(server(secure = true))))
-        assertFalse(sensorsUseHomeWifi(located, listOf(server(address = "home.example"))))
+        assertTrue(sensorsUseHomeWifi(located, listOf(server(address = "nas.fritz.box"))))
+        fun always(localSecure: Boolean) = server(secure = !localSecure, address = "home.example").apply {
+            useOnlyLocal = true
+            localServerUrl = "192.168.1.2"
+            localServerSecure = localSecure
+        }
+        assertTrue(sensorsUseHomeWifi(located, listOf(always(localSecure = false))))
+        assertFalse(sensorsUseHomeWifi(located, listOf(always(localSecure = true))))
         assertFalse(sensorsUseHomeWifi(located, listOf(server(ssids = null))))
         assertFalse(sensorsUseHomeWifi(state(PhoneSensor.COORDINATES, on = false), listOf(server())))
         assertFalse(sensorsUseHomeWifi(state(PhoneSensor.BATTERY_LEVEL), listOf(server())))

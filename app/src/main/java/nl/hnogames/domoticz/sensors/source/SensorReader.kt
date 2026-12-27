@@ -99,7 +99,7 @@ class SensorReader(
         return SensorReading.Place(line, accuracy, at)
     }
 
-    /** The place which was told [before] is kept for a while, else the nearest. */
+    /** The place which was told [before] is kept for a while, see [PlaceRule]. */
     private fun place(before: String?): SensorReading? {
         val fix = location.fix() ?: return null
         val all = places.places() ?: return null

@@ -230,7 +230,7 @@ class ServerFormBinder(
         home.isVisible = draft.localDiffers
         homeReplaced.isVisible = editor.replacesHome
         if (settledAddress == null || remote.address.editText?.hasFocus() != true) settledAddress = draft.remote.url
-        val forHttp = draft.needsHomeWifi(settledAddress.orEmpty())
+        val forHttp = draft.needsHomeWifi(settledAddress.orEmpty(), editor.baseline)
         wifiHint.isVisible = draft.localDiffers || forHttp
         wifiHint.setText(if (forHttp) R.string.server_editor_wifi_hint_http else R.string.server_editor_wifi_hint)
         // stored networks show also while no home address uses them

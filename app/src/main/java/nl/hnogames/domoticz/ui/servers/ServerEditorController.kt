@@ -93,7 +93,9 @@ class ServerEditorController(
 
     /** The stored server the form was filled from; null for a new one, or when it is gone by now. */
     private var original: ServerInfo? = null
-    private var baseline = ServerDraft.create()
+    /** The form as it was filled, from the stored server. */
+    var baseline = ServerDraft.create()
+        private set
 
     var draft: ServerDraft = ServerDraft.create()
         private set

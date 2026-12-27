@@ -104,13 +104,16 @@ data class ServerDraft(
     )
 
     /**
-     * Whether the only address, taken as [address], is a local one over http: phone sensors send a private value
-     * there only on one of the home networks.
+     * Whether the only address which phone sensors will use is over http: they send a private value there only on one
+     * of the home networks. Any name can lead to a local address, so the name is not judged here. [address] is what is
+     * taken as typed. With "always use the local address" the local one of [stored] counts, for as long as saving keeps
+     * it (see [applyTo]).
      */
-    fun needsHomeWifi(address: String = remote.url): Boolean {
-        if (localDiffers || remote.secure) return false
-        val host = LocalNetwork.hostOf(address) ?: return false
-        return LocalNetwork.isLocalLiteralOrName(host)
+    fun needsHomeWifi(address: String = remote.url, stored: ServerDraft = this): Boolean {
+        if (localDiffers) return false
+        val keepsLocal = useOnlyLocal && !stored.localDiffers && remote == stored.remote
+        val used = if (keepsLocal) stored.local else remote.copy(url = address)
+        return !used.secure && LocalNetwork.hostOf(used.url) != null
     }
 
     /**

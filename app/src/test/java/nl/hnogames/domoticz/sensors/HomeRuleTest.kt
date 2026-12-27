@@ -60,7 +60,7 @@ class HomeRuleTest {
     }
 
     @Test
-    fun theNearestPlaceWhichThePhoneIsInCounts() {
+    fun theSmallestPlaceWhichThePhoneIsInCounts() {
         val wide = NamedPlace("Town", 10.002, 20.0, 1000)
         val near = NamedPlace("Work", 10.0005, 20.0, 100)
         val closeButSmall = NamedPlace("Shed", 10.0003, 20.0, 10)
@@ -148,6 +148,23 @@ class HomeRuleTest {
             remoteServerPort = port
         }
         assertNotEquals(server("80").homeKey, server("81").homeKey)
+    }
+
+    @Test
+    fun aSmallerPlaceInsideTheKeptOneTakesOverAndDoesNotFlipAtItsEdge() {
+        val village = NamedPlace("Village", 10.0, 20.0, 1000)
+        val house = NamedPlace("House", 10.003, 20.0, 50)
+        val places = listOf(village, house)
+        fun now(north: Double, before: NamedPlace?) = PlaceRule.current(places, fix(north), before)?.name
+        assertEquals("Village", now(0.0, null))
+        assertEquals("House", now(0.003, village))
+        // in both, though nearer to the middle of the village
+        assertEquals("House", PlaceRule.current(places, fix(0.003), null)!!.name)
+        // 78 m from the house: past its radius, within the margin
+        assertEquals("House", now(0.0023, house))
+        assertEquals("Village", now(0.0023, village))
+        // 111 m: left
+        assertEquals("Village", now(0.002, house))
     }
 
     @Test
