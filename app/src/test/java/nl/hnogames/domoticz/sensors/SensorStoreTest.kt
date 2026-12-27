@@ -69,6 +69,51 @@ class SensorStoreTest {
     private val office = server("o", "Office")
     private val servers = listOf(home, office)
 
+    private fun sentBoth() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        for (server in listOf(home, office)) {
+            store.update(server, servers) {
+                it.with(PhoneSensor.COORDINATES, located).with(PhoneSensor.BATTERY_LEVEL, located)
+            }
+        }
+    }
+
+    private val located = StoredDevice("d", DeviceRef(1, 2, "General", "Text"), sent = Sent(0, "10.0, 20.0", 1))
+
+    private fun sent(server: ServerInfo, sensor: PhoneSensor) = store.record(server, servers)!!.devices[sensor]!!.sent
+
+    @Test
+    fun turningALocationSensorOffForgetsThePositionOnEveryServer() {
+        val offs = listOf<() -> Unit>(
+            { store.setChoice(PhoneSensor.COORDINATES, false) },
+            { store.setChoices(listOf(PhoneSensor.COORDINATES, PhoneSensor.BATTERY_LEVEL), false) },
+            { store.setOn(false) },
+        )
+        for (off in offs) {
+            sentBoth()
+            assertTrue(sent(office, PhoneSensor.COORDINATES) != null)
+            off()
+            for (server in listOf(home, office)) {
+                assertNull(sent(server, PhoneSensor.COORDINATES))
+                assertTrue(store.record(server, servers)!!.devices[PhoneSensor.COORDINATES]!!.ref != null)
+                assertTrue(sent(server, PhoneSensor.BATTERY_LEVEL) != null)
+            }
+        }
+    }
+
+    @Test
+    fun aPositionIsNotSavedForASensorWhichIsOff() {
+        sentBoth()
+        store.setChoice(PhoneSensor.COORDINATES, false)
+        store.update(home, servers) { it.with(PhoneSensor.COORDINATES, located) }
+        assertNull(sent(home, PhoneSensor.COORDINATES))
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        store.setOn(false)
+        store.update(home, servers) { it.with(PhoneSensor.COORDINATES, located) }
+        assertNull(sent(home, PhoneSensor.COORDINATES))
+    }
+
     private val record = ServerRecord(
         hardwareName = "Phone sensors: Pixel [a1b2c3]",
         hardwareIdx = 4,

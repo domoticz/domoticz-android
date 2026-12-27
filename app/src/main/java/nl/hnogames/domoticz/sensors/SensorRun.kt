@@ -85,6 +85,15 @@ class SensorRun(
     /** Whether the gate let any sensor through in this run. */
     private var passed = false
 
+    /** For each location sensor which this run read, whether it got a position. */
+    private val positions = HashMap<PhoneSensor, Boolean>()
+
+    private fun value(sensor: PhoneSensor): SensorValue? {
+        val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) }
+        if (sensor.location) positions[sensor] = value != null
+        return value
+    }
+
     /**
      * [force] tries also during a pause, and sends numbers which did not move. A switch or a text is still only sent on a
      * change.
@@ -123,6 +132,7 @@ class SensorRun(
         } catch (e: DeviceException) {
             failed(context, e.failure)
         }
+        if (positions.isNotEmpty()) store.positions(positions)
         val now = store.state() ?: return
         // of a run which another server took over, nothing is said
         if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
@@ -144,7 +154,7 @@ class SensorRun(
         val listed = HashMap<PhoneSensor, ListedDevice>()
         val verified = verify(context, listed)
         val setupVerdicts = Verdicts()
-        val setup = DeviceSetup(context, random, clock, limits, reader) {
+        val setup = DeviceSetup(context, random, clock, limits, reader, ::value) {
             held(context, context.state(), it, setupVerdicts)
         }
         verified.forEach { (sensor, ref) -> setup.hide(sensor, ref, listed[sensor]) }
@@ -267,7 +277,6 @@ class SensorRun(
         val verdicts = Verdicts()
         val open = verified.keys.filter { context.sends(it) && !held(context, state, it, verdicts) }.toSet()
         reader.prepare(open)
-        fun value(sensor: PhoneSensor) = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) }
         val due = PhoneSensor.values().mapNotNull { sensor ->
             val ref = verified[sensor] ?: return@mapNotNull null
             if (sensor !in open || !context.sends(sensor)) return@mapNotNull null

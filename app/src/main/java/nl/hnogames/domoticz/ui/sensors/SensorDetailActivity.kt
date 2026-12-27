@@ -14,6 +14,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
+import nl.hnogames.domoticz.billing.EntitlementRepository
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.sensors.AddressVerdict
 import nl.hnogames.domoticz.sensors.GateFacts
@@ -162,7 +163,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
     private fun block(): SensorBlock? {
         val state = store.state() ?: return null
         val needs = sensor.needs
-        if (!state.chosen(sensor) || (!needs.location && needs.feature == null)) return null
+        if (!SensorsModel.fixable(sensor, state.chosen(sensor), EntitlementRepository.isPaused())) return null
         val servers = ServerUtil(this).serverList.orEmpty()
         val server = SensorsModel.serverToUse(state.server, servers)
         val consented = server?.let { SensorGate.consented(state.consent, it, servers) } == true

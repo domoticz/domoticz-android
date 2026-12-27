@@ -50,4 +50,11 @@ class PermissionReconcilerTest {
         assertEquals(false, shouldRestart(true, true, true))
         assertEquals(false, shouldRestart(false, false, true))
     }
+
+    @Test
+    fun theSensorLocationRowIsOnlyThereWhileALocationSensorIsOn() {
+        assertFalse(hasRow(Feature.SENSOR_LOCATION, false))
+        assertTrue(hasRow(Feature.SENSOR_LOCATION, true))
+        assertTrue(hasRow(Feature.GEOFENCE, false))
+    }
 }

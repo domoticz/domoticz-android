@@ -2250,6 +2250,7 @@
     <string name="sensors_status_precise">Needs precise location</string>
     <string name="sensors_status_background">Needs location access all the time</string>
     <string name="sensors_status_location_off">Location is off</string>
+    <string name="sensors_status_no_position">No position</string>
     <string name="sensors_status_not_secure">Not sent: the connection is not encrypted.</string>
     <string name="sensors_detail_not_secure">Not sent: the connection to this server is not encrypted. Use https or your home network.</string>
     <string name="sensors_status_not_home">Not sent: you are not on your home network and the connection is not encrypted.</string>

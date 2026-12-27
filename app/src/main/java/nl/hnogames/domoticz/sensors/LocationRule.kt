@@ -30,11 +30,14 @@ object LocationRule {
 
     fun text(fix: Fix): String = String.format(Locale.ROOT, "%.5f, %.5f", fix.latitude, fix.longitude)
 
-    /** Whether two texts of [text] are [MOVE_M] or more apart. Also when one cannot be read. */
-    fun moved(old: String, new: String): Boolean {
+    /**
+     * Whether two texts of [text] are [MOVE_M] or more apart, and no less than [accuracy], how exact the new one is in
+     * metres: a smaller step can be the measuring alone. Also when one cannot be read.
+     */
+    fun moved(old: String, new: String, accuracy: Float = 0f): Boolean {
         val from = parse(old) ?: return true
         val to = parse(new) ?: return true
-        return metres(from.first, from.second, to.first, to.second) >= MOVE_M
+        return metres(from.first, from.second, to.first, to.second) >= maxOf(MOVE_M, accuracy.toDouble())
     }
 
     private fun parse(text: String): Pair<Double, Double>? {

@@ -507,7 +507,6 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val state = store.state() ?: return
         store.setChoice(sensor, on)
         if (on) change { SensorActions.turnedOn(it, sensor) }
-        else if (sensor.location) store.forgetSent(sensor)
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
         val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)
@@ -569,7 +568,6 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         if (sensors.isEmpty() || !mayTurn(sensors, on)) return
         store.setChoices(sensors, on)
         if (on) change { record -> sensors.fold(record, SensorActions::turnedOn) }
-        else sensors.filter { it.location }.forEach { store.forgetSent(it) }
         if (on && state.on) SensorScheduler.runNow(this)
         refresh()
         val spoken = getString(if (on) R.string.sensors_value_on else R.string.sensors_value_off)

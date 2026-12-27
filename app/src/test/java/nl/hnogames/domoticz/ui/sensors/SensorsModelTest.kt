@@ -151,16 +151,25 @@ class SensorsModelTest {
     }
 
     @Test
-    fun turningALocationSensorOffForgetsWhatItSent() {
-        val server = ServerInfo().apply { serverName = "Home" }
-        store.update(server, listOf(server)) {
-            it.with(PhoneSensor.BATTERY_LEVEL, device(sent = 1)).with(PhoneSensor.CHARGING, device(sent = 1))
-        }
-        store.forgetSent(PhoneSensor.BATTERY_LEVEL)
-        val record = store.record(server, listOf(server))!!
-        assertNull(record.devices[PhoneSensor.BATTERY_LEVEL]?.sent)
-        assertNotNull(record.devices[PhoneSensor.BATTERY_LEVEL]?.ref)
-        assertNotNull(record.devices[PhoneSensor.CHARGING]?.sent)
+    fun aSensorWhoseRunGotNoPositionSaysSo() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        fun status() = rows().sensor(PhoneSensor.COORDINATES).status
+        assertEquals(SensorStatus.NONE, status())
+        store.positions(mapOf(PhoneSensor.COORDINATES to false))
+        assertEquals(SensorStatus.NO_POSITION, status())
+        store.positions(mapOf(PhoneSensor.COORDINATES to true))
+        assertEquals(SensorStatus.NONE, status())
+    }
+
+    @Test
+    fun nothingIsToBeFixedWhileTheSensorRestsWithPremium() {
+        val coordinates = PhoneSensor.COORDINATES
+        assertTrue(SensorsModel.fixable(coordinates, chosen = true, paused = false))
+        assertFalse(SensorsModel.fixable(coordinates, chosen = true, paused = true))
+        assertFalse(SensorsModel.fixable(coordinates, chosen = false, paused = false))
+        assertFalse(SensorsModel.fixable(PhoneSensor.BATTERY_LEVEL, chosen = true, paused = false))
     }
 
     @Test

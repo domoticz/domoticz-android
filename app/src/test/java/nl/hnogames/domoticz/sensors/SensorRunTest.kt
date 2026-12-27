@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.LocationSource
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
 import nl.hnogames.domoticz.sensors.source.NetworkRaw
@@ -94,7 +96,11 @@ class SensorRunTest {
 
         override fun origin() = call("origin") { address }
 
+        /** A device whose updates the server answers with a redirect. */
+        var redirected: Int? = null
+
         override fun update(idx: Int, value: SensorValue, origin: String?) = call("update $idx") {
+            if (idx == redirected) throw DeviceException(DeviceFailure.REDIRECTED)
             if (origin != null && origin != address) throw DeviceException(DeviceFailure.ADDRESS_CHANGED)
             updates += idx to "${value.nvalue}|${value.svalue}"
             devices.firstOrNull { it.idx == idx && it.type == SensorDeviceType.SWITCH.replyType }?.status =
@@ -166,7 +172,14 @@ class SensorRunTest {
     private var verdict = AddressVerdict.SAFE
     private var lookups = 0
 
-    private fun reader() = SensorReader(phone, FakeSystem(), FakeScreen(), FakeAudio())
+    private var fix: Fix? = null
+
+    private fun reader() = SensorReader(
+        phone, FakeSystem(), FakeScreen(), FakeAudio(),
+        location = object : LocationSource {
+            override fun fix() = fix
+        },
+    )
 
     /** Turns on the first [count] sensors which the fakes can tell. */
     private fun choose(count: Int) {
@@ -1186,6 +1199,44 @@ class SensorRunTest {
         run()
         assertEquals(null, result())
         assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun aValueWhichIsRedirectedDoesNotStopTheOthers() {
+        run()
+        server.redirected = idx(PhoneSensor.BATTERY_LEVEL)
+        server.updates.clear()
+        now += 60_000
+        allDue()
+        run()
+        assertEquals(setOf(idx(PhoneSensor.CHARGING), idx(PhoneSensor.CONNECTION)), updated())
+        assertEquals(SensorResult.REDIRECTED, result())
+    }
+
+    @Test
+    fun aPositionWhichIsOnItsWayIsNotKeptForASensorTurnedOffMeanwhile() {
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        fix = Fix(10.0, 20.0, 10f, 0)
+        consent()
+        run()
+        val private = idx(PhoneSensor.COORDINATES)
+        assertTrue(record().devices[PhoneSensor.COORDINATES]!!.sent != null)
+        now += 60_000
+        allDue()
+        server.onCall = { if (it == "update $private") store.setChoice(PhoneSensor.COORDINATES, false) }
+        run()
+        assertEquals(null, record().devices[PhoneSensor.COORDINATES]!!.sent)
+    }
+
+    @Test
+    fun aRunWhichGetsNoPositionIsNoted() {
+        store.setChoice(PhoneSensor.COORDINATES, true)
+        consent()
+        run()
+        assertEquals(setOf(PhoneSensor.COORDINATES), store.state()!!.noPosition)
+        fix = Fix(10.0, 20.0, 10f, 0)
+        run()
+        assertEquals(emptySet<PhoneSensor>(), store.state()!!.noPosition)
     }
 
     @Test

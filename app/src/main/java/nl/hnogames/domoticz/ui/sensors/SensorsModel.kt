@@ -41,7 +41,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
-enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI,
+enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION,
     CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
@@ -256,6 +256,7 @@ object SensorsModel {
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 seen != null && seen.value == null && !sensor.location -> SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
+                state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
@@ -304,6 +305,14 @@ object SensorsModel {
     ): List<PhoneSensor> = PhoneSensor.values().filter {
         supported(it) && (group == null || it.group == group) && chosen(it) != on
     }
+
+    /**
+     * Whether something which keeps the sensor back is worth a fix now: it is on, needs something, and is not resting
+     * with premium.
+     */
+    fun fixable(
+        sensor: PhoneSensor, chosen: Boolean, paused: Boolean, needs: SensorNeeds = sensor.needs,
+    ): Boolean = SensorPolicy.sends(sensor, chosen, paused) && (needs.location || needs.feature != null)
 
     /** How a row tells a block; null for one which is nothing to tell, as the next run tries again. */
     fun statusOf(block: SensorBlock): SensorStatus? = when (block) {

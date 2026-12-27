@@ -134,6 +134,8 @@ class SensorState(
     val heard: Moment = Moment(lastOkAt),
     /** Kept when a server's record is started over. */
     val consent: Consent? = null,
+    /** The location sensors for which the last run which asked got no position. */
+    val noPosition: Set<PhoneSensor> = emptySet(),
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -157,6 +159,7 @@ class SensorStore(
 
     fun setOn(on: Boolean): Boolean = write {
         it.put(ON, on)
+        if (!on) forgetPositions(it, PhoneSensor.values().asList())
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
         if (on) hear(it) else it.remove(HEARD)
@@ -170,15 +173,44 @@ class SensorStore(
 
     fun setFaster(faster: Boolean): Boolean = write { it.put(FASTER, faster) }
 
-    fun setChoice(sensor: PhoneSensor, chosen: Boolean): Boolean = write {
-        it.put(CHOICES, (it.optJSONObject(CHOICES) ?: JSONObject()).put(sensor.id, chosen))
-    }
+    fun setChoice(sensor: PhoneSensor, chosen: Boolean): Boolean = setChoices(listOf(sensor), chosen)
 
     /** One write for all of [sensors]. */
     fun setChoices(sensors: List<PhoneSensor>, chosen: Boolean): Boolean = write {
         val choices = it.optJSONObject(CHOICES) ?: JSONObject()
         sensors.forEach { sensor -> choices.put(sensor.id, chosen) }
         it.put(CHOICES, choices)
+        if (!chosen) forgetPositions(it, sensors)
+    }
+
+    /**
+     * Turning a location sensor off also forgets the position which each server last took from it, so that none stays
+     * on the phone.
+     */
+    private fun forgetPositions(document: JSONObject, sensors: List<PhoneSensor>) {
+        val located = sensors.filter { it.location }
+        val records = document.optJSONArray(SERVERS)
+        for (i in 0 until (records?.length() ?: 0)) {
+            val devices = records!!.getJSONObject(i).optJSONObject(DEVICES) ?: continue
+            located.forEach { devices.optJSONObject(it.id)?.remove(SENT) }
+        }
+        noPosition(document, located.associateWith { true })
+    }
+
+    /** For each location sensor which a run read, whether it got a position. */
+    fun positions(found: Map<PhoneSensor, Boolean>): Boolean = write { noPosition(it, found) }
+
+    private fun noPosition(document: JSONObject, found: Map<PhoneSensor, Boolean>) {
+        val without = noPosition(document).toMutableSet()
+        found.forEach { (sensor, got) -> if (got) without -= sensor else without += sensor }
+        if (without.isEmpty()) document.remove(NO_POSITION)
+        else document.put(NO_POSITION, JSONArray(without.map { it.id }))
+    }
+
+    private fun noPosition(document: JSONObject): Set<PhoneSensor> {
+        val ids = document.optJSONArray(NO_POSITION) ?: return emptySet()
+        val stored = (0 until ids.length()).map { ids.optString(it) }
+        return PhoneSensor.values().filter { it.id in stored }.toSet()
     }
 
     fun setOptions(sensor: PhoneSensor, options: SensorOptions): Boolean = write {
@@ -220,17 +252,6 @@ class SensorStore(
 
     fun noteCurrent() {
         if (!currentSeen()) write { it.put(CURRENT_SEEN, true) }
-    }
-
-    /**
-     * Forgets what was last sent for [sensor], on every server: for a location which the phone should not keep once
-     * its sensor is off.
-     */
-    fun forgetSent(sensor: PhoneSensor): Boolean = write { document ->
-        val records = document.optJSONArray(SERVERS) ?: return@write
-        for (i in 0 until records.length()) {
-            records.getJSONObject(i).optJSONObject(DEVICES)?.optJSONObject(sensor.id)?.remove(SENT)
-        }
     }
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
@@ -319,7 +340,14 @@ class SensorStore(
             var at = indexOf(records, target, servers)
             if (at < 0) at = records.length()
             val json = records.optJSONObject(at) ?: JSONObject()
-            val next = change(record(json))
+            // in the same write: a sensor which was turned off while its value was on the way keeps none
+            val state = state(document)
+            val changed = change(record(json))
+            val next = changed.copy(
+                devices = changed.devices.mapValues { (sensor, device) ->
+                    if (!sensor.location || (state.on && state.chosen(sensor))) device else device.copy(sent = null)
+                },
+            )
             // the server as it is called now, so that the next rename is followed too
             // a null would leave the member out, and the document unreadable
             json.put(ID, target.serverUniqueId).put(NAME, target.serverName.orEmpty())
@@ -391,6 +419,7 @@ class SensorStore(
             faster = document.optBoolean(FASTER),
             heard = heard(document),
             consent = consent(document),
+            noPosition = noPosition(document),
         )
     }
 
@@ -551,6 +580,7 @@ class SensorStore(
         private const val TYPE = "type"
         private const val SUB_TYPE = "subType"
         private const val SENT = "sent"
+        private const val NO_POSITION = "noPosition"
         private const val NVALUE = "n"
         private const val SVALUE = "s"
         private const val AT = "t"

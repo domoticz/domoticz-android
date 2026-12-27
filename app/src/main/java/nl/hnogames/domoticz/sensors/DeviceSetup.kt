@@ -14,6 +14,8 @@ internal class DeviceSetup(
     private val clock: () -> Long,
     private val limits: RunLimits,
     private val reader: SensorReader,
+    /** What the sensor would send now. */
+    private val value: (PhoneSensor) -> SensorValue?,
     /** Whether the user's choice keeps the sensor's value back now. */
     private val held: (PhoneSensor) -> Boolean = { false },
 ) {
@@ -198,8 +200,7 @@ internal class DeviceSetup(
 
     private fun read(idx: Int) = run.api.devices(listOf(idx)).filter { !it.isScene && it.idx == idx }
 
-    private fun readable(sensor: PhoneSensor) =
-        reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) } != null
+    private fun readable(sensor: PhoneSensor) = value(sensor) != null
 
     /**
      * Makes a device which this app made "not used", once, with a fitting icon for a switch. [ref] has to be proven to

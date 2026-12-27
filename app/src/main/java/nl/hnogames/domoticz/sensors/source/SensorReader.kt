@@ -145,7 +145,7 @@ class SensorReader(
             PhoneSensor.PROXIMITY -> motion.value(Motion.PROXIMITY)?.let(NetworkMapping::proximity)
             PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
             PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
-            PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Words.of(LocationRule.text(it)) }
+            PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Place(LocationRule.text(it), it.accuracy ?: 0f) }
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service

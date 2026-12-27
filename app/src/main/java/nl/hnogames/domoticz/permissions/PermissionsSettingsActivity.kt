@@ -96,6 +96,7 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
         val status = PermissionGate.status(this, feature, this)
         if (status == FeatureStatus.NOT_APPLICABLE) return null
         val enabled = PermissionReconciler.isEnabled(this, feature)
+        if (!hasRow(feature, enabled)) return null
         val name = getString(PermissionReconciler.nameOf(feature))
 
         val text: String
@@ -122,7 +123,9 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
                 action = R.string.perm_fix
             }
         }
-        return Row.Item(spec.icon, name, text, warning, action) { manager.request(feature) }
+        // what the location is collected for is told here too, as Android 8 and 9 have no step of their own for it
+        val told = if (feature == Feature.SENSOR_LOCATION) text + "\n\n" + getString(spec.disclosure) else text
+        return Row.Item(spec.icon, name, told, warning, action) { manager.request(feature) }
     }
 
     @SuppressLint("BatteryLife")
@@ -214,3 +217,6 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
         }
     }
 }
+
+/** The location of the phone sensors is only listed while one of them is on. */
+internal fun hasRow(feature: Feature, enabled: Boolean): Boolean = enabled || feature != Feature.SENSOR_LOCATION

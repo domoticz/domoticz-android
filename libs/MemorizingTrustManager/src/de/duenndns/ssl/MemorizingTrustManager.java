@@ -111,6 +111,9 @@ public class MemorizingTrustManager implements X509TrustManager {
 	Executor mainThread;
 	private File keyStoreFile;
 	private KeyStore appKeyStore;
+	/** Whether the keystore file was read, and whether there is one which could not be read. */
+	private boolean keyStoreLoaded;
+	private boolean keyStoreUnreadable;
 	private X509TrustManager defaultTrustManager;
 	X509TrustManager appTrustManager;
 	long answerWithinMs = ANSWER_WITHIN_MS;
@@ -356,14 +359,25 @@ public class MemorizingTrustManager implements X509TrustManager {
 			LOGGER.log(Level.SEVERE, "getAppKeyStore()", e);
 			return null;
 		}
+		keyStoreLoaded = false;
 		try {
 			ks.load(null, null);
-			ks.load(new java.io.FileInputStream(keyStoreFile), "MTM".toCharArray());
+			try (java.io.FileInputStream in = new java.io.FileInputStream(keyStoreFile)) {
+				ks.load(in, "MTM".toCharArray());
+				keyStoreLoaded = true;
+			}
 		} catch (java.io.FileNotFoundException e) {
 			LOGGER.log(Level.INFO, "getAppKeyStore(" + keyStoreFile + ") - file does not exist");
 		} catch (Exception e) {
 			LOGGER.log(Level.SEVERE, "getAppKeyStore(" + keyStoreFile + ")", e);
+			try {
+				// nothing which was half read is kept
+				ks.load(null, null);
+			} catch (Exception again) {
+				LOGGER.log(Level.SEVERE, "getAppKeyStore()", again);
+			}
 		}
+		keyStoreUnreadable = !keyStoreLoaded && keyStoreFile.exists();
 		return ks;
 	}
 
@@ -421,7 +435,8 @@ public class MemorizingTrustManager implements X509TrustManager {
 	 * short, so it is not the only source.
 	 */
 	private void noteEarlierServerOwn() {
-		if (appKeyStore == null) return;
+		// without the certificates nothing can be taken over, and the file has to stay
+		if (appKeyStore == null || !keyStoreLoaded) return;
 		File file = new File(keyStoreFile.getPath() + ".own");
 		Set<String> named = new HashSet<>();
 		boolean read = false;
@@ -471,12 +486,30 @@ public class MemorizingTrustManager implements X509TrustManager {
 				appKeyStore.store(out, "MTM".toCharArray());
 				out.getFD().sync();
 			}
+			if (keyStoreUnreadable) {
+				// it may hold what was accepted: kept beside the new one rather than replaced by it
+				if (!moveAside()) {
+					next.delete();
+					return false;
+				}
+				keyStoreUnreadable = false;
+			}
 			if (next.renameTo(keyStoreFile)) return true;
 			LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + "): not replaced");
 		} catch (Exception e) {
 			LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + ")", e);
 		}
 		next.delete();
+		return false;
+	}
+
+	private boolean moveAside() {
+		if (!keyStoreFile.exists()) return true;
+		String path = keyStoreFile.getPath() + ".unreadable";
+		File aside = new File(path);
+		for (int i = 1; aside.exists(); i++) aside = new File(path + "." + i);
+		if (keyStoreFile.renameTo(aside)) return true;
+		LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + "): unreadable and not moved");
 		return false;
 	}
 

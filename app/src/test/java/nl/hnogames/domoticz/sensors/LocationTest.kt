@@ -81,6 +81,20 @@ class LocationTest {
     }
 
     @Test
+    fun aMoveWithinHowExactThePositionIsDoesNotCount() {
+        // 0.0012 of a degree of latitude is 133 m
+        fun due(accuracy: Float) = SendPlan.due(
+            PhoneSensor.COORDINATES, Sent(0, "10.00000, 20.00000", 0),
+            SensorValue(0, "10.00120, 20.00000", accuracy), 3_600_000,
+        )
+        assertNull(due(150f))
+        assertEquals(SendPlan.Due.CHANGED, due(130f))
+        assertEquals(SendPlan.Due.CHANGED, due(20f))
+        val value = SensorEncoder.encode(PhoneSensor.COORDINATES, SensorReading.Place("10.00000, 20.00000", 150f))!!
+        assertEquals(150f, value.accuracy, 0f)
+    }
+
+    @Test
     fun aLastPositionWhichPassesIsEnough() {
         val fused = Fused(last = fix())
         val location = RunLocation(fused, { now })
