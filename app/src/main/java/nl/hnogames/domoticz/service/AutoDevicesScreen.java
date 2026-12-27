@@ -89,7 +89,7 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
             maxListItems = constraintManager.getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST);
             Log.d(TAG, "Car supports " + maxListItems + " items per list");
         } catch (Exception e) {
-            Log.w(TAG, "Could not get list limit from ConstraintManager, using default: " + DEFAULT_MAX_ITEMS, e);
+            Log.w(TAG, "Could not get list limit from ConstraintManager, using default: " + DEFAULT_MAX_ITEMS + ": " + kindOf(e));
             maxListItems = DEFAULT_MAX_ITEMS;
         }
     }
@@ -424,7 +424,7 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
 
                         @Override
                         public void onError(Exception error) {
-                            Log.e(TAG, "Error executing scene action", error);
+                            Log.e(TAG, "Error executing scene action: " + kindOf(error));
                             CarToast.makeText(
                                     getCarContext(),
                                     R.string.security_no_rights,
@@ -434,7 +434,7 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
                     }
             );
         } catch (Exception e) {
-            Log.e(TAG, "Error clicking scene", e);
+            Log.e(TAG, "Error clicking scene: " + kindOf(e));
             CarToast.makeText(
                     getCarContext(),
                     getCarContext().getString(R.string.error_generic),
@@ -482,7 +482,7 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
                     ).show();
             }
         } catch (Exception e) {
-            Log.e(TAG, "Error clicking device", e);
+            Log.e(TAG, "Error clicking device: " + kindOf(e));
             CarToast.makeText(
                     getCarContext(),
                     getCarContext().getString(R.string.error_generic),
@@ -561,7 +561,7 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
 
                     @Override
                     public void onError(Exception error) {
-                        Log.e(TAG, "Error executing device action", error);
+                        Log.e(TAG, "Error executing device action: " + kindOf(error));
                         CarToast.makeText(
                                 getCarContext(),
                                 R.string.security_no_rights,
@@ -728,15 +728,20 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
             }
 
         } catch (Exception ex) {
-            Log.e(TAG, "Exception loading devices", ex);
+            Log.e(TAG, "Exception loading devices: " + kindOf(ex));
             isLoading = false;
             errorMessage = getCarContext().getString(R.string.error_generic);
             invalidate();
         }
     }
 
+    // a whole exception can name the address of the server: only its class is logged
+    private static String kindOf(Throwable error) {
+        return error == null ? "unknown" : error.getClass().getSimpleName();
+    }
+
     private void handleLoadError(Exception error) {
-        Log.e(TAG, "Error loading devices", error);
+        Log.e(TAG, "Error loading devices: " + kindOf(error));
         isLoading = false;
         errorMessage = getCarContext().getString(R.string.error_notConnected);
         invalidate();
