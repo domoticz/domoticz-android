@@ -82,12 +82,14 @@ class PermissionManager private constructor(
     /**
      * Start (or continue) the flow for [feature]. When it is already usable the listener is called right away.
      * @param includeBackground also run the background location step if the feature has one
+     * @param explained the screen has just said why, so the first sheet which only explains is left out. The sheets
+     * about approximate location and the settings, and the background location disclosure, still show.
      */
     @JvmOverloads
-    fun request(feature: Feature, includeBackground: Boolean = true) {
+    fun request(feature: Feature, includeBackground: Boolean = true, explained: Boolean = false) {
         this.feature = feature
         this.includeBackground = includeBackground
-        advance(afterSystem = false)
+        advance(afterSystem = false, explained = explained)
     }
 
     /** True when no sheet or system dialog of this manager is outstanding. */
@@ -101,7 +103,7 @@ class PermissionManager private constructor(
     private fun backgroundNeeded(spec: PermissionSpec) =
         includeBackground && spec.background != null && !PermissionGate.isGranted(host.context, spec.background)
 
-    private fun advance(afterSystem: Boolean) {
+    private fun advance(afterSystem: Boolean, explained: Boolean = false) {
         val f = feature ?: return finish(null, false)
         val spec = PermissionGate.spec(f)
         val missing = missingForeground(spec)
@@ -111,12 +113,9 @@ class PermissionManager private constructor(
             val permanent = missing.any { PermissionGate.permanentlyDenied(host.context, host.activity, it) }
             val approximate = spec.requiresPrecise && PermissionRegistry.FINE in missing &&
                     PermissionGate.isGranted(host.context, PermissionRegistry.COARSE)
-            val mode = when {
-                permanent -> PermissionRationaleSheet.MODE_SETTINGS
-                approximate -> PermissionRationaleSheet.MODE_PRECISE
-                else -> PermissionRationaleSheet.MODE_REQUEST
-            }
-            showSheet(PermissionRationaleSheet.newInstance(f, mode))
+            val mode = rationaleMode(permanent, approximate, explained)
+            if (mode == null) askForeground(spec)
+            else showSheet(PermissionRationaleSheet.newInstance(f, mode))
             return
         }
         if (backgroundNeeded(spec)) {
@@ -138,10 +137,7 @@ class PermissionManager private constructor(
                     phase = Phase.WAIT_FG
                     openSettings()
                 } else {
-                    val toAsk = (spec.foreground + spec.extras).filter { !PermissionGate.isGranted(host.context, it) }
-                    PermissionGate.markAsked(host.context, toAsk)
-                    phase = Phase.WAIT_FG
-                    permissionLauncher.launch(toAsk.toTypedArray())
+                    askForeground(spec)
                 }
             }
             Phase.SHEET_BG -> {
@@ -157,6 +153,13 @@ class PermissionManager private constructor(
             }
             else -> Unit
         }
+    }
+
+    private fun askForeground(spec: PermissionSpec) {
+        val toAsk = (spec.foreground + spec.extras).filter { !PermissionGate.isGranted(host.context, it) }
+        PermissionGate.markAsked(host.context, toAsk)
+        phase = Phase.WAIT_FG
+        permissionLauncher.launch(toAsk.toTypedArray())
     }
 
     private fun onSystemResult() {
@@ -185,6 +188,14 @@ class PermissionManager private constructor(
         private const val KEY_FEATURE = "feature"
         private const val KEY_BACKGROUND = "background"
         private const val KEY_PHASE = "phase"
+
+        /** The sheet to show before asking, or null when the system dialog can come right away. */
+        internal fun rationaleMode(permanent: Boolean, approximate: Boolean, explained: Boolean): String? = when {
+            permanent -> PermissionRationaleSheet.MODE_SETTINGS
+            approximate -> PermissionRationaleSheet.MODE_PRECISE
+            explained -> null
+            else -> PermissionRationaleSheet.MODE_REQUEST
+        }
 
         /** A key not used by another manager on the same registry; stable across recreation (same order). */
         private fun uniqueKey(registry: SavedStateRegistry): String {

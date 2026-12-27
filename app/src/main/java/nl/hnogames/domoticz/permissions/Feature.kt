@@ -10,7 +10,9 @@ enum class Feature {
     QR_SCAN,
     SPEECH,
     NOTIFICATIONS,
-    LOCAL_NETWORK
+    LOCAL_NETWORK,
+    /** The phone sensors which tell where the phone is. */
+    SENSOR_LOCATION
 }
 
 /** Result of evaluating a [Feature] against the granted permissions. */

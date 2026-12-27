@@ -7,6 +7,9 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.routines.KindSwitchRules
 import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorState
+import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.service.WifiReceiverManager
 import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
@@ -38,6 +41,7 @@ object PermissionReconciler {
                 }
             }.getOrDefault(false)
             Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
+            Feature.SENSOR_LOCATION -> anySensorNeeds(feature, SensorStore.of(context).state())
         }
     }
 
@@ -79,6 +83,7 @@ object PermissionReconciler {
         Feature.SPEECH -> R.string.perm_name_speech
         Feature.NOTIFICATIONS -> R.string.perm_name_notifications
         Feature.LOCAL_NETWORK -> R.string.perm_name_local_network
+        Feature.SENSOR_LOCATION -> R.string.perm_name_sensor_location
     }
 
     /**
@@ -129,9 +134,20 @@ object PermissionReconciler {
     }
 }
 
-/** While premium has ended the kinds of routines do not run, so a missing permission of theirs is nothing to tell. */
+/**
+ * While premium has ended the kinds of routines do not run and the location sensors, which are all premium, send
+ * nothing. So a missing permission of theirs is nothing to tell.
+ */
 internal fun restsWithPremium(feature: Feature, paused: Boolean): Boolean =
-    paused && StarterKind.values().any { KindSwitchRules.featureOf(it) == feature }
+    paused && (feature == Feature.SENSOR_LOCATION ||
+        StarterKind.values().any { KindSwitchRules.featureOf(it) == feature })
+
+/** Whether sensors are sent and one of the chosen ones needs [feature]. */
+internal fun anySensorNeeds(
+    feature: Feature,
+    state: SensorState?,
+    featureOf: (PhoneSensor) -> Feature? = { it.feature },
+): Boolean = state != null && state.on && PhoneSensor.values().any { featureOf(it) == feature && state.chosen(it) }
 
 /** Restart only on a false -> true transition of an enabled feature; an unknown previous state just seeds. */
 internal fun shouldRestart(was: Boolean?, usable: Boolean, enabled: Boolean): Boolean =

@@ -134,7 +134,7 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
         rows += Row.Item(
             R.drawable.my_location_24px, getString(R.string.perm_sys_location_title),
             getString(if (locationOn) R.string.perm_sys_location_on else R.string.perm_sys_location_off),
-            !locationOn && listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BEACON, Feature.LOCAL_SSID)
+            !locationOn && listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BEACON, Feature.LOCAL_SSID, Feature.SENSOR_LOCATION)
                 .any { PermissionReconciler.isEnabled(this, it) },
             if (locationOn) null else R.string.perm_sys_open_settings
         ) { startSafely(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }

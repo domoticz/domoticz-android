@@ -1,6 +1,10 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PermissionReconcilerTest {
@@ -17,10 +21,25 @@ class PermissionReconcilerTest {
         val resting = Feature.values().filter { restsWithPremium(it, true) }
         assertEquals(
             listOf(Feature.GEOFENCE, Feature.WIFI_TRIGGER, Feature.BLUETOOTH_TRIGGER, Feature.BEACON,
-                Feature.QR_SCAN, Feature.SPEECH).toSet(),
+                Feature.QR_SCAN, Feature.SPEECH, Feature.SENSOR_LOCATION).toSet(),
             resting.toSet(),
         )
         assertEquals(emptyList<Feature>(), Feature.values().filter { restsWithPremium(it, false) })
+    }
+
+    @Test
+    fun aSensorFeatureIsInUseWhileSendingIsOnAndOneOfItsSensorsIsChosen() {
+        // stands for a location sensor
+        val sensor = PhoneSensor.BATTERY_LEVEL
+        fun inUse(state: SensorState?) = anySensorNeeds(Feature.SENSOR_LOCATION, state) {
+            if (it == sensor) Feature.SENSOR_LOCATION else null
+        }
+        fun state(on: Boolean, chosen: Boolean) =
+            SensorState(on, 15, mapOf(sensor to chosen), null, null, null, null, 0)
+        assertTrue(inUse(state(on = true, chosen = true)))
+        assertFalse(inUse(state(on = false, chosen = true)))
+        assertFalse(inUse(state(on = true, chosen = false)))
+        assertFalse(inUse(null))
     }
 
     @Test

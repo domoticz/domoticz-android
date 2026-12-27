@@ -74,6 +74,12 @@ object PermissionRegistry {
                 R.drawable.settings_input_component_24px, R.string.perm_local_network_title,
                 R.string.perm_local_network_why, R.string.perm_local_network_denied, 0
             )
+            Feature.SENSOR_LOCATION -> PermissionSpec(
+                feature, LOCATION, bg, true, true, emptyList(),
+                R.drawable.my_location_24px, R.string.perm_sensor_location_title,
+                R.string.perm_sensor_location_why, R.string.perm_sensor_location_denied,
+                R.string.perm_sensor_location_disclosure
+            )
         }
     }
 

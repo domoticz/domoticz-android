@@ -99,6 +99,32 @@ class PermissionRegistryTest {
     }
 
     @Test
+    fun locationSensors_needPreciseLocationAllTheTime() {
+        val fg = setOf(FINE, COARSE)
+        for (sdk in listOf(26, 28, 29, 30, 37)) {
+            val s = spec(Feature.SENSOR_LOCATION, sdk)
+            assertEquals(fg.toList(), s.foreground)
+            assertEquals(if (sdk >= 29) BACKGROUND else null, s.background)
+            assertTrue(s.requiresPrecise && s.backgroundRequired)
+            assertEquals(FeatureStatus.ASKABLE, eval(Feature.SENSOR_LOCATION, sdk, emptySet()))
+            assertEquals(FeatureStatus.PARTIAL, eval(Feature.SENSOR_LOCATION, sdk, setOf(COARSE)))
+            assertEquals(
+                if (sdk >= 29) FeatureStatus.PARTIAL else FeatureStatus.GRANTED,
+                eval(Feature.SENSOR_LOCATION, sdk, fg)
+            )
+            assertEquals(FeatureStatus.GRANTED, eval(Feature.SENSOR_LOCATION, sdk, fg + BACKGROUND))
+        }
+    }
+
+    @Test
+    fun anExplainedRequestSkipsOnlyTheSheetWhichExplains() {
+        assertNull(PermissionManager.rationaleMode(permanent = false, approximate = false, explained = true))
+        assertEquals(PermissionRationaleSheet.MODE_REQUEST, PermissionManager.rationaleMode(false, false, false))
+        assertEquals(PermissionRationaleSheet.MODE_PRECISE, PermissionManager.rationaleMode(false, true, true))
+        assertEquals(PermissionRationaleSheet.MODE_SETTINGS, PermissionManager.rationaleMode(true, false, true))
+    }
+
+    @Test
     fun everyFeatureHasSpecOnEveryApi() {
         for (f in Feature.values()) for (sdk in listOf(26, 29, 30, 31, 33, 34, 37)) {
             val s = spec(f, sdk)
