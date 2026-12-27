@@ -132,6 +132,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             when {
                 value != null -> SensorText.value(this, sensor, value)
                 seen == null -> ""
+                sensor.needsHome && state.noHome -> getString(R.string.sensors_status_no_home_location)
                 sensor.location -> getString(R.string.sensors_not_yet)
                 else -> getString(R.string.sensors_no_reading)
             },

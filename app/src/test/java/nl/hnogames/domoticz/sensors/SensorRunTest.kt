@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.HomeAnswer
+import nl.hnogames.domoticz.sensors.source.HomeSource
 import nl.hnogames.domoticz.sensors.source.LocationSource
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
@@ -69,6 +71,8 @@ class SensorRunTest {
         }
 
         override fun signInAwaited() = awaited
+
+        override fun home(): Position? = null
 
         override fun admin() = true
 
@@ -173,11 +177,15 @@ class SensorRunTest {
     private var lookups = 0
 
     private var fix: Fix? = null
+    private var homeAnswer: HomeAnswer? = null
 
     private fun reader() = SensorReader(
         phone, FakeSystem(), FakeScreen(), FakeAudio(),
         location = object : LocationSource {
             override fun fix() = fix
+        },
+        home = object : HomeSource {
+            override fun home() = homeAnswer
         },
     )
 
@@ -1226,6 +1234,41 @@ class SensorRunTest {
         server.onCall = { if (it == "update $private") store.setChoice(PhoneSensor.COORDINATES, false) }
         run()
         assertEquals(null, record().devices[PhoneSensor.COORDINATES]!!.sent)
+    }
+
+    @Test
+    fun nearTheEdgeOfHomeTheSwitchStaysAsItWas() {
+        store.setChoice(PhoneSensor.AT_HOME, true)
+        consent()
+        homeAnswer = HomeAnswer(Position(10.0, 20.0))
+        fix = Fix(10.01, 20.0, 10f, 0)
+        run()
+        assertEquals(0, record().devices[PhoneSensor.AT_HOME]!!.sent!!.nvalue)
+        // 189 m: would be home if nothing was told before
+        fix = Fix(10.0017, 20.0, 10f, 0)
+        server.updates.clear()
+        now += 60_000
+        run()
+        assertTrue(idx(PhoneSensor.AT_HOME) !in updated())
+        fix = Fix(10.0, 20.0, 10f, 0)
+        run()
+        assertEquals(1, record().devices[PhoneSensor.AT_HOME]!!.sent!!.nvalue)
+    }
+
+    @Test
+    fun withoutALocationInDomoticzNothingIsSentAndThatIsNoted() {
+        store.setChoice(PhoneSensor.DISTANCE_HOME, true)
+        consent()
+        homeAnswer = HomeAnswer(null)
+        fix = Fix(10.0, 20.0, 10f, 0)
+        run()
+        assertTrue(record().devices[PhoneSensor.DISTANCE_HOME]?.sent == null)
+        assertTrue(store.state()!!.noHome)
+        assertEquals(emptySet<PhoneSensor>(), store.state()!!.noPosition)
+        homeAnswer = HomeAnswer(Position(10.0, 20.0))
+        run()
+        assertEquals("0.0", record().devices[PhoneSensor.DISTANCE_HOME]!!.sent!!.svalue)
+        assertTrue(!store.state()!!.noHome)
     }
 
     @Test

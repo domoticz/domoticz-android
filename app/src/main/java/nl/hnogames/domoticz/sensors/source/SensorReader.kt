@@ -1,8 +1,11 @@
 package nl.hnogames.domoticz.sensors.source
 
 import android.content.Context
+import nl.hnogames.domoticz.sensors.HomeRule
 import nl.hnogames.domoticz.sensors.LocationRule
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.PlaceRule
+import nl.hnogames.domoticz.sensors.Position
 import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.SensorStore
 import java.time.ZoneId
@@ -32,8 +35,22 @@ class SensorReader(
     private val motion: MotionSource = object : MotionSource {},
     private val current: CurrentNote = MemoryCurrentNote(),
     private val location: LocationSource = object : LocationSource {},
+    private val home: HomeSource = object : HomeSource {},
+    private val places: PlaceSource = object : PlaceSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
+    /** Whether there is a position; a location sensor can have nothing to say with one. */
+    fun located(): Boolean = location.fix() != null
+
+    /** What Domoticz said about home, asked for when first wanted. */
+    fun homeAnswer(): HomeAnswer? = home.home()
+
+    private fun fromHome(reading: (Fix, Position) -> SensorReading): SensorReading? {
+        val fix = location.fix() ?: return null
+        val at = home.home()?.home ?: return null
+        return reading(fix, at)
+    }
+
     private fun battery(): BatteryRaw? = source.battery()?.takeIf { it.present }
 
     private fun traffic(traffic: Traffic): SensorReading? = system.traffic(traffic)?.let(SystemMapping::megabytes)
@@ -146,6 +163,11 @@ class SensorReader(
             PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
             PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
             PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Place(LocationRule.text(it), it.accuracy ?: 0f) }
+            PhoneSensor.DISTANCE_HOME -> fromHome { fix, at -> SensorReading.Decimal(HomeRule.kilometres(fix, at)) }
+            PhoneSensor.AT_HOME -> fromHome(HomeRule::atHome)
+            PhoneSensor.CURRENT_PLACE -> location.fix()?.let { fix ->
+                places.places()?.let { SensorReading.Words.of(PlaceRule.current(it, fix)?.name ?: AWAY) }
+            }
         }
     } catch (e: RuntimeException) {
         // some phones refuse a system service
@@ -156,8 +178,10 @@ class SensorReader(
     }
 
     companion object {
-        /** A reader of this phone. Only a run gives a [location] which asks the phone for one. */
-        fun of(context: Context, location: LocationSource = LastRunLocation) = SensorReader(
+        private const val AWAY = "Away"
+
+        /** A reader of this phone. Only a run gives sources which ask the phone or the server. */
+        fun of(context: Context, location: LocationSource = LastRunLocation, home: HomeSource = LastRunHome) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
             current = SensorStore.of(context).let { store ->
@@ -167,6 +191,8 @@ class SensorReader(
                 }
             },
             location = location,
+            home = home,
+            places = RoutinePlaces(context),
         )
     }
 }

@@ -134,6 +134,9 @@ class SensorEncoderTest {
                 "android_auto|Android Auto|f449|null",
                 "fold_state|Fold state|f313|null",
                 "coordinates|Coordinates|f313|null",
+                "distance_to_home|Distance to home|f31f|1;km",
+                "at_home|At home|f449|null",
+                "current_place|Current place|f313|null",
             ),
             PhoneSensor.values().map {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"

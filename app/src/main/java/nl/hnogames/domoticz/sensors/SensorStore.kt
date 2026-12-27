@@ -136,6 +136,8 @@ class SensorState(
     val consent: Consent? = null,
     /** The location sensors for which the last run which asked got no position. */
     val noPosition: Set<PhoneSensor> = emptySet(),
+    /** The last run which asked found no location set in Domoticz. */
+    val noHome: Boolean = false,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -200,6 +202,8 @@ class SensorStore(
     /** For each location sensor which a run read, whether it got a position. */
     fun positions(found: Map<PhoneSensor, Boolean>): Boolean = write { noPosition(it, found) }
 
+    fun noHome(missing: Boolean): Boolean = write { if (missing) it.put(NO_HOME, true) else it.remove(NO_HOME) }
+
     private fun noPosition(document: JSONObject, found: Map<PhoneSensor, Boolean>) {
         val without = noPosition(document).toMutableSet()
         found.forEach { (sensor, got) -> if (got) without -= sensor else without += sensor }
@@ -227,6 +231,7 @@ class SensorStore(
             it.remove(RESULT)
             it.remove(RESULT_AT)
             it.remove(OK_AT)
+            it.remove(NO_HOME)
             hear(it)
         }
         it.put(SERVER, JSONObject().put(ID, id).put(NAME, name))
@@ -244,7 +249,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -420,6 +425,7 @@ class SensorStore(
             heard = heard(document),
             consent = consent(document),
             noPosition = noPosition(document),
+            noHome = document.optBoolean(NO_HOME),
         )
     }
 
@@ -581,6 +587,7 @@ class SensorStore(
         private const val SUB_TYPE = "subType"
         private const val SENT = "sent"
         private const val NO_POSITION = "noPosition"
+        private const val NO_HOME = "noHome"
         private const val NVALUE = "n"
         private const val SVALUE = "s"
         private const val AT = "t"

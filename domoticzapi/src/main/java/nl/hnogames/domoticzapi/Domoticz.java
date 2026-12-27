@@ -1310,6 +1310,11 @@ public class Domoticz {
         GetRequest(parser, url, true);
     }
 
+    public void getConfigFresh(ConfigReceiver receiver) {
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CONFIG);
+        GetRequest(new ConfigParser(receiver), url, true, false, true);
+    }
+
     public void getEnergyDashboard(EnergyDashboardReceiver receiver) {
         EnergyDashboardParser parser = new EnergyDashboardParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.ENERGY_DASHBOARD);

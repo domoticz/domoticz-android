@@ -88,9 +88,13 @@ class SensorRun(
     /** For each location sensor which this run read, whether it got a position. */
     private val positions = HashMap<PhoneSensor, Boolean>()
 
+    /** Whether Domoticz has no location set, when this run asked. */
+    private var noHome: Boolean? = null
+
     private fun value(sensor: PhoneSensor): SensorValue? {
         val value = reader.read(sensor)?.let { SensorEncoder.encode(sensor, it) }
-        if (sensor.location) positions[sensor] = value != null
+        if (sensor.location) positions[sensor] = value != null || reader.located()
+        if (sensor.needsHome && reader.located()) reader.homeAnswer()?.let { noHome = it.home == null }
         return value
     }
 
@@ -133,6 +137,7 @@ class SensorRun(
             failed(context, e.failure)
         }
         if (positions.isNotEmpty()) store.positions(positions)
+        noHome?.let { store.noHome(it) }
         val now = store.state() ?: return
         // of a run which another server took over, nothing is said
         if (result != null && now.on && now.server?.id == chosen.id && now.server.name == chosen.name) {
@@ -287,7 +292,7 @@ class SensorRun(
                 SensorBackoff.waitingAfterError(device.refusals, device.refusedAt, now)
             }
             if (waits) return@mapNotNull null
-            val value = value(sensor) ?: return@mapNotNull null
+            val value = value(sensor)?.let { SendPlan.settled(it, device.sent) } ?: return@mapNotNull null
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
             val wrong = on != null && on != (value.nvalue == 1)
@@ -305,7 +310,9 @@ class SensorRun(
                 .firstNotNullOfOrNull { sensor ->
                     val device = devices[sensor] ?: return@firstNotNullOfOrNull null
                     val ref = verified[sensor] ?: return@firstNotNullOfOrNull null
-                    value(sensor)?.let { Pending(sensor, ref, it, SendPlan.Due.HEARTBEAT, device) }
+                    value(sensor)?.let {
+                        Pending(sensor, ref, SendPlan.settled(it, device.sent), SendPlan.Due.HEARTBEAT, device)
+                    }
                 },
         )
     }

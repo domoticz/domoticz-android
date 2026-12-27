@@ -49,7 +49,8 @@ enum class SensorText(val sent: String) {
 /** What was read from the phone. Not data classes: a value must not end up in a toString. */
 sealed class SensorReading {
     class Percent(val value: Int) : SensorReading()
-    class Flag(val on: Boolean) : SensorReading()
+    /** [unsure]: only counts when nothing was told before. */
+    class Flag(val on: Boolean, val unsure: Boolean = false) : SensorReading()
     class Decimal(val value: Double) : SensorReading()
     class Text(val value: SensorText) : SensorReading()
 
@@ -86,6 +87,8 @@ class SensorValue(
     val nvalue: Int, val svalue: String,
     /** Of a position, in metres. Not stored. */
     val accuracy: Float = 0f,
+    /** Gives way to what was sent before. Not stored. */
+    val unsure: Boolean = false,
 ) {
     /** What a threshold looks at; an svalue can hold more than the number, as "1013.2;1" does. */
     val number: BigDecimal? get() = numberOf(svalue)
@@ -104,7 +107,9 @@ object SensorEncoder {
 
     /** Null when the reading cannot be sent for this sensor: then nothing is sent, never a 0 instead. */
     fun encode(sensor: PhoneSensor, reading: SensorReading): SensorValue? = when (sensor.type.shape) {
-        DeviceShape.SWITCH -> (reading as? SensorReading.Flag)?.let { SensorValue(if (it.on) 1 else 0, "") }
+        DeviceShape.SWITCH -> (reading as? SensorReading.Flag)?.let {
+            SensorValue(if (it.on) 1 else 0, "", unsure = it.unsure)
+        }
         DeviceShape.PERCENT ->
             (reading as? SensorReading.Percent)?.takeIf { it.value in 0..100 }?.let { SensorValue(0, it.value.toString()) }
         // always Celsius

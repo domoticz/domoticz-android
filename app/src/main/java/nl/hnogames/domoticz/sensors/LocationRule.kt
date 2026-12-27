@@ -25,7 +25,7 @@ object LocationRule {
     }
 
     // 0,0 is what a broken source gives
-    private fun valid(latitude: Double, longitude: Double) =
+    internal fun valid(latitude: Double, longitude: Double) =
         latitude in -90.0..90.0 && longitude in -180.0..180.0 && (latitude != 0.0 || longitude != 0.0)
 
     fun text(fix: Fix): String = String.format(Locale.ROOT, "%.5f, %.5f", fix.latitude, fix.longitude)
@@ -47,7 +47,7 @@ object LocationRule {
     }
 
     /** Along the surface of a ball, which is close enough at these distances. */
-    private fun metres(latitude: Double, longitude: Double, toLatitude: Double, toLongitude: Double): Double {
+    internal fun metres(latitude: Double, longitude: Double, toLatitude: Double, toLongitude: Double): Double {
         val north = sin(Math.toRadians(toLatitude - latitude) / 2)
         val east = sin(Math.toRadians(toLongitude - longitude) / 2)
         val half = north * north + cos(Math.toRadians(latitude)) * cos(Math.toRadians(toLatitude)) * east * east

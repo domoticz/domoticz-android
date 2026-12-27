@@ -15,6 +15,10 @@ object SendPlan {
     /** Why a value is sent: it differs from what the device has, or only to show that the phone lives. */
     enum class Due { CHANGED, HEARTBEAT }
 
+    /** What an unsure value stands for: what was sent before, if anything was. */
+    fun settled(next: SensorValue, last: Sent?): SensorValue =
+        if (next.unsure && last != null) SensorValue(last.nvalue, last.svalue) else next
+
     fun isDue(sensor: PhoneSensor, last: Sent?, next: SensorValue, now: Long): Boolean =
         due(sensor, last, next, now) != null
 

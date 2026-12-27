@@ -21,7 +21,10 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.sensors.source.AndroidFusedLocation
+import nl.hnogames.domoticz.sensors.source.HomeAnswer
+import nl.hnogames.domoticz.sensors.source.LastRunHome
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
+import nl.hnogames.domoticz.sensors.source.RunHome
 import nl.hnogames.domoticz.sensors.source.RunLocation
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -69,6 +72,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             reader = SensorReader.of(
                 context,
                 RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
+                target?.let { home(context, it) } ?: LastRunHome,
             ),
             defaultPhoneName = Build.MODEL.orEmpty(),
             paused = { EntitlementRepository.isPaused() },
@@ -85,6 +89,13 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             },
         ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
     }
+
+    private fun home(context: Context, server: ServerInfo) = RunHome(
+        "${server.serverName}\n${server.localServerUrl}\n${server.remoteServerUrl}",
+        ask = { DomoticzVirtualDevices(context, server).home() },
+        cached = { server.getConfigInfo(context)?.let { HomeAnswer(HomeRule.position(it.latitude, it.longitude)) } },
+        elapsed = SystemClock::elapsedRealtime,
+    )
 
     private fun localNetworkMissing(context: Context, server: ServerInfo): Boolean {
         if (PermissionGate.isUsable(context, Feature.LOCAL_NETWORK)) return false

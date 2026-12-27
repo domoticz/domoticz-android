@@ -2214,6 +2214,9 @@
     <string name="sensors_name_fold_state">Fold state</string>
     <string name="sensors_note_app_open">Android only gives this value while the app is open.</string>
     <string name="sensors_name_coordinates">Coordinates</string>
+    <string name="sensors_name_distance_home">Distance to home</string>
+    <string name="sensors_name_at_home">At home</string>
+    <string name="sensors_name_current_place">Current place</string>
     <string name="sensors_note_location">Android may send later.</string>
     <string name="sensors_value_on">On</string>
     <string name="sensors_value_off">Off</string>
@@ -2251,6 +2254,7 @@
     <string name="sensors_status_background">Needs location access all the time</string>
     <string name="sensors_status_location_off">Location is off</string>
     <string name="sensors_status_no_position">No position</string>
+    <string name="sensors_status_no_home_location">Set the location in the settings of Domoticz</string>
     <string name="sensors_status_not_secure">Not sent: the connection is not encrypted.</string>
     <string name="sensors_detail_not_secure">Not sent: the connection to this server is not encrypted. Use https or your home network.</string>
     <string name="sensors_status_not_home">Not sent: you are not on your home network and the connection is not encrypted.</string>

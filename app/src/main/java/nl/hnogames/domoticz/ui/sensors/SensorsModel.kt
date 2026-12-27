@@ -41,7 +41,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
-enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION,
+enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME,
     CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
@@ -256,6 +256,7 @@ object SensorsModel {
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 seen != null && seen.value == null && !sensor.location -> SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
+                state.on && chosen && sensor.needsHome && state.noHome -> SensorStatus.NO_HOME
                 state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
@@ -349,7 +350,7 @@ object SensorsModel {
      * which was last sent.
      */
     fun shown(sensor: PhoneSensor, seen: SensorValue?, sent: Sent?): SensorValue? =
-        seen ?: sent?.takeIf { sensor.location }?.let { SensorValue(it.nvalue, it.svalue) }
+        seen?.takeUnless { it.unsure && sent != null } ?: sent?.takeIf { sensor.location }?.let { SensorValue(it.nvalue, it.svalue) }
 
     /**
      * Whether "Only on Wi-Fi" keeps back a value which would be sent now, or the device which it would go to, as none

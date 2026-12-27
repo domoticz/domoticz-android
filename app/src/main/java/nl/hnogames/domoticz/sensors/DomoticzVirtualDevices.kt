@@ -8,11 +8,13 @@ import com.android.volley.TimeoutError
 import com.android.volley.VolleyError
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Utils.AddressChangedException
+import nl.hnogames.domoticzapi.Containers.ConfigInfo
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import nl.hnogames.domoticzapi.Containers.LoginInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
+import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
 import nl.hnogames.domoticzapi.Interfaces.HardwareReceiver
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver
@@ -37,6 +39,16 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
     private val main = Handler(Looper.getMainLooper())
 
     override fun signInAwaited(): Boolean = SessionUtil(app).isSignInAwaited(server.serverName)
+
+    override fun home(): Position? = ask { domoticz, answer ->
+        domoticz.getConfigFresh(object : ConfigReceiver {
+            override fun onReceiveConfig(settings: ConfigInfo?) =
+                if (settings == null) answer.failed(null)
+                else answer.done(HomeRule.position(settings.latitude, settings.longitude))
+
+            override fun onError(error: Exception?) = answer.failed(error)
+        })
+    }
 
     override fun hardware(): List<HardwareInfo> = ask { domoticz, answer ->
         domoticz.getHardwareFresh(object : HardwareReceiver {

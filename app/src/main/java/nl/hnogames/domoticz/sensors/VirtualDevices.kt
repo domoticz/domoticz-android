@@ -13,6 +13,9 @@ interface VirtualDevices {
     /** A two-factor code is being waited for: then nothing is sent at all. */
     fun signInAwaited(): Boolean
 
+    /** The location which is set in Domoticz, asked from the server now; null when none is set. */
+    fun home(): Position?
+
     fun hardware(): List<HardwareInfo>
 
     /** Whether the account is an administrator, asked from the server now. */

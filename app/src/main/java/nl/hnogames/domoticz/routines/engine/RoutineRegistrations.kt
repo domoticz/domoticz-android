@@ -10,6 +10,8 @@ import nl.hnogames.domoticz.containers.LocationInfo
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.routines.StarterKind
+import nl.hnogames.domoticz.sensors.NamedPlace
+import nl.hnogames.domoticz.ui.routines.StarterRadius
 import nl.hnogames.domoticz.utils.GeoUtils
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 
@@ -68,6 +70,18 @@ internal object RoutineRegistrations {
             byId[id] = PlaceRegistration(id, latitude, longitude, text(t, "radius")?.toDoubleOrNull()?.toInt() ?: 0)
         }
         return known(list, byId.values.toList())
+    }
+
+    /** The [places] which have a name, with it. A place without a radius has the usual one. */
+    fun namedPlaces(list: RoutineList): List<NamedPlace>? {
+        val places = places(list) ?: return null
+        val starters = starters(list, StarterKind.GEOFENCE).orEmpty()
+        return places.mapNotNull { place ->
+            val name = starters.lastOrNull { it.source.toIntOrNull() == place.id && !it.name.isNullOrBlank() }?.name
+                ?: return@mapNotNull null
+            val radius = place.radius.takeIf { it > 0 } ?: StarterRadius.DEFAULT
+            NamedPlace(name, place.latitude, place.longitude, radius)
+        }
     }
 
     /** [places] as the entries [LocationInfo.toGeofence] builds from. */

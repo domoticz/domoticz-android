@@ -143,7 +143,16 @@ enum class PhoneSensor(
     ANDROID_AUTO("android_auto", true, SensorDeviceType.SWITCH, "Android Auto", null, SensorCategory.CAR, icon = 9),
     FOLD_STATE("fold_state", true, SensorDeviceType.TEXT, "Fold state", null, SensorCategory.SCREEN, minApi = 30),
     COORDINATES("coordinates", true, SensorDeviceType.TEXT, "Coordinates", null, SensorCategory.LOCATION,
+        location = true, feature = Feature.SENSOR_LOCATION),
+    DISTANCE_HOME("distance_to_home", true, SensorDeviceType.custom("km"), "Distance to home", 0.5, SensorCategory.LOCATION,
+        relative = 0.05, location = true, feature = Feature.SENSOR_LOCATION),
+    AT_HOME("at_home", true, SensorDeviceType.SWITCH, "At home", null, SensorCategory.LOCATION, icon = 18,
+        location = true, feature = Feature.SENSOR_LOCATION),
+    CURRENT_PLACE("current_place", true, SensorDeviceType.TEXT, "Current place", null, SensorCategory.LOCATION,
         location = true, feature = Feature.SENSOR_LOCATION);
+
+    /** Has nothing to say without the location which is set in Domoticz. */
+    val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

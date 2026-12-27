@@ -49,6 +49,8 @@ class SensorRemovalTest {
 
         override fun signInAwaited() = false
 
+        override fun home(): Position? = null
+
         var administrator = true
 
         override fun admin() = administrator

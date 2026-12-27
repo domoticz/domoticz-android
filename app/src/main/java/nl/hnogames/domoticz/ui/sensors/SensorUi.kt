@@ -87,6 +87,9 @@ class SensorUi(
             PhoneSensor.ANDROID_AUTO -> SensorUi(R.string.sensors_name_android_auto, R.drawable.shortcut_dashboard_24px)
             PhoneSensor.FOLD_STATE -> SensorUi(R.string.sensors_name_fold_state, R.drawable.view_carousel_24px, R.string.sensors_note_app_open)
             PhoneSensor.COORDINATES -> SensorUi(R.string.sensors_name_coordinates, R.drawable.my_location_24px, R.string.sensors_note_location)
+            PhoneSensor.DISTANCE_HOME -> SensorUi(R.string.sensors_name_distance_home, R.drawable.my_location_24px, R.string.sensors_note_location)
+            PhoneSensor.AT_HOME -> SensorUi(R.string.sensors_name_at_home, R.drawable.my_location_24px, R.string.sensors_note_location)
+            PhoneSensor.CURRENT_PLACE -> SensorUi(R.string.sensors_name_current_place, R.drawable.my_location_24px, R.string.sensors_note_location)
         }
     }
 }

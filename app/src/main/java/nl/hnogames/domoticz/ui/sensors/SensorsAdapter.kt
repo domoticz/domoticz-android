@@ -274,6 +274,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.UNSEEN -> context.getString(R.string.sensors_unseen)
             SensorStatus.WAITING_WIFI -> context.getString(R.string.sensors_waiting_wifi)
             SensorStatus.NO_POSITION -> context.getString(R.string.sensors_status_no_position)
+            SensorStatus.NO_HOME -> context.getString(R.string.sensors_status_no_home_location)
             SensorStatus.CONFIRM -> context.getString(R.string.sensors_status_confirm)
             SensorStatus.NEEDS_PERMISSION -> context.getString(R.string.sensors_status_permission)
             SensorStatus.NEEDS_PRECISE -> context.getString(R.string.sensors_status_precise)
