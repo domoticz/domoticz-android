@@ -9,6 +9,10 @@ import kotlin.math.roundToLong
 
 /** Raw values of the radios, the car and the listener sensors to readings. Null for what cannot be told. */
 object NetworkMapping {
+    /** The steps which the phone counted since it was restarted. */
+    fun steps(count: Float): SensorReading? =
+        if (count.isFinite() && count >= 0) SensorReading.Whole(count.toLong()) else null
+
     /** The beacon service stays bound with Bluetooth switched off, when nothing is scanned. */
     fun scans(bound: Boolean, bluetoothOn: Boolean?): Boolean = bound && bluetoothOn == true
 

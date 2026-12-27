@@ -41,6 +41,8 @@ object SendPlan {
         if (moved(old, new, threshold * factor, sensor.relative * factor)) return Due.CHANGED
         // charging ended: what was left is not true any more, however little it was
         if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() == 0 && old.signum() != 0) return Due.CHANGED
+        // a lower count means the phone was restarted
+        if (sensor == PhoneSensor.STEPS && new < old) return Due.CHANGED
         // a clock which was set back says nothing about how long ago it was
         return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
     }

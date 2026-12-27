@@ -8,6 +8,8 @@ import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import nl.hnogames.domoticz.permissions.Feature
+import nl.hnogames.domoticz.permissions.PermissionGate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -66,6 +68,12 @@ class OneShotSensor(context: Context) : MotionSource {
         Motion.PROXIMITY -> manager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
         Motion.HINGE ->
             if (Build.VERSION.SDK_INT >= 30) manager.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) else null
+        // without the permission there would only be the wait
+        Motion.STEPS -> if (PermissionGate.isUsable(context, Feature.SENSOR_ACTIVITY)) {
+            manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        } else {
+            null
+        }
     }
 
     private companion object {

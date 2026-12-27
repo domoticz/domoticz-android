@@ -20,6 +20,7 @@ object SensorHardware {
         PhoneSensor.PROXIMITY -> PackageManager.FEATURE_SENSOR_PROXIMITY
         // only constants: the feature itself is as old as the sensor's minApi
         PhoneSensor.FOLD_STATE -> "android.hardware.sensor.hinge_angle"
+        PhoneSensor.STEPS -> PackageManager.FEATURE_SENSOR_STEP_COUNTER
         else -> null
     }
 }

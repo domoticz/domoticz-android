@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, MOVEMENT, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -162,7 +162,10 @@ enum class PhoneSensor(
     SIM_2_OPERATOR("sim_2_operator", true, SensorDeviceType.TEXT, "SIM 2 operator", null, SensorCategory.NETWORK,
         minApi = 29, feature = Feature.SENSOR_PHONE),
     CALL_STATE("call_state", true, SensorDeviceType.TEXT, "Call state", null, SensorCategory.SYSTEM, minApi = 29,
-        feature = Feature.SENSOR_PHONE);
+        feature = Feature.SENSOR_PHONE),
+    // the physical activity permission began with Android 10
+    STEPS("steps", true, SensorDeviceType.custom("steps"), "Steps", 50.0, SensorCategory.MOVEMENT, minApi = 29,
+        feature = Feature.SENSOR_ACTIVITY);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME

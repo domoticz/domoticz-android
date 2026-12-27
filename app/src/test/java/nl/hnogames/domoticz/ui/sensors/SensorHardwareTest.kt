@@ -28,6 +28,7 @@ class SensorHardwareTest {
             PhoneSensor.AIR_PRESSURE to PackageManager.FEATURE_SENSOR_BAROMETER,
             PhoneSensor.PROXIMITY to PackageManager.FEATURE_SENSOR_PROXIMITY,
             PhoneSensor.FOLD_STATE to "android.hardware.sensor.hinge_angle",
+            PhoneSensor.STEPS to PackageManager.FEATURE_SENSOR_STEP_COUNTER,
         )
         for (sensor in PhoneSensor.values()) assertEquals(sensor.name, needed[sensor], SensorHardware.feature(sensor))
     }

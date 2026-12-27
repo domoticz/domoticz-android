@@ -75,6 +75,7 @@ class SensorReader(
         PhoneSensor.AIR_PRESSURE -> Motion.PRESSURE
         PhoneSensor.PROXIMITY -> Motion.PROXIMITY
         PhoneSensor.FOLD_STATE -> Motion.HINGE
+        PhoneSensor.STEPS -> Motion.STEPS
         else -> null
     }
 
@@ -203,6 +204,7 @@ class SensorReader(
             PhoneSensor.BLUETOOTH_DEVICES -> network.bluetoothDevices()?.let { SensorReading.Whole(it.toLong()) }
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
             PhoneSensor.CALL_STATE -> network.callState()?.let(PhoneMapping::callState)
+            PhoneSensor.STEPS -> motion.value(Motion.STEPS)?.let(NetworkMapping::steps)
             PhoneSensor.NETWORK_TYPE -> network.dataNetworkType()?.let(PhoneMapping::networkType)
             PhoneSensor.SIM_2_OPERATOR -> network.secondSimOperator()?.let {
                 if (it.isEmpty()) SensorReading.Text(SensorText.NONE) else SensorReading.Words.of(it)

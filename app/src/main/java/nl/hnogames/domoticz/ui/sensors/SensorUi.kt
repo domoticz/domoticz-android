@@ -102,6 +102,8 @@ class SensorUi(
             PhoneSensor.CALL_STATE -> SensorUi(
                 R.string.sensors_name_call_state, R.drawable.wifi_tethering_24px, R.string.sensors_note_call_state,
             )
+            PhoneSensor.STEPS ->
+                SensorUi(R.string.sensors_name_steps, R.drawable.watch_24px, R.string.sensors_note_app_open)
         }
     }
 }

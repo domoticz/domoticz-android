@@ -10,6 +10,7 @@ object PermissionRegistry {
     const val BT_SCAN = "android.permission.BLUETOOTH_SCAN"
     const val BT_CONNECT = "android.permission.BLUETOOTH_CONNECT"
     const val PHONE_STATE = "android.permission.READ_PHONE_STATE"
+    const val ACTIVITY = "android.permission.ACTIVITY_RECOGNITION"
     const val CAMERA = "android.permission.CAMERA"
     const val AUDIO = "android.permission.RECORD_AUDIO"
     const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
@@ -97,6 +98,12 @@ object PermissionRegistry {
                 feature, if (sdkInt in API_Q until API_TIRAMISU) listOf(PHONE_STATE) else emptyList(), null, false,
                 false, emptyList(), R.drawable.wifi_tethering_24px, R.string.perm_sensor_network_type_title,
                 R.string.perm_sensor_network_type_why, R.string.perm_sensor_network_type_denied, 0
+            )
+            // the sensors which use it are only there from Android 10, where the permission began
+            Feature.SENSOR_ACTIVITY -> PermissionSpec(
+                feature, if (sdkInt >= API_Q) listOf(ACTIVITY) else emptyList(), null, false, false, emptyList(),
+                R.drawable.watch_24px, R.string.perm_sensor_activity_title,
+                R.string.perm_sensor_activity_why, R.string.perm_sensor_activity_denied, 0
             )
         }
     }

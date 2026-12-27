@@ -18,7 +18,9 @@ enum class Feature {
     /** Phone sensors which need the phone permission. */
     SENSOR_PHONE,
     /** The mobile network type sensor: a question up to Android 12 only. */
-    SENSOR_NETWORK_TYPE
+    SENSOR_NETWORK_TYPE,
+    /** Phone sensors about movement and sleep, which need the physical activity permission. */
+    SENSOR_ACTIVITY
 }
 
 /** Result of evaluating a [Feature] against the granted permissions. */

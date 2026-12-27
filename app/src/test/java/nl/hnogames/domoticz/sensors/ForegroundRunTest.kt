@@ -45,7 +45,8 @@ class ForegroundRunTest {
 
     @Test
     fun notWhilePremiumIsPaused() {
-        for (sensor in listOf(PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE)) {
+        for (sensor in listOf(PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE,
+            PhoneSensor.STEPS)) {
             assertEquals(sensor.name, !sensor.premium, ForegroundRun.due(state(sensor = sensor), true, hour))
         }
     }
