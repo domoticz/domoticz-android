@@ -3,6 +3,10 @@ package nl.hnogames.domoticz.ui.sensors
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -484,6 +488,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 if (target != null && codeAwaited(target)) return signIn(target)
                 change(SensorActions::tryAgain)
             }
+            SensorsBanner.OVERDUE -> return appSettings()
             SensorsBanner.PAUSED -> return upgrade()
             SensorsBanner.SERVER_GONE -> return chooseServer(SERVER_CHANGE)
             SensorsBanner.LOCAL_NETWORK -> return manager.request(Feature.LOCAL_NETWORK)
@@ -507,6 +512,17 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         }
         SensorScheduler.runNow(this)
         refresh()
+    }
+
+    /** The app's page in the system settings, which leads to its battery use. Needs no permission. */
+    private fun appSettings() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        } catch (e: ActivityNotFoundException) {
+            // a device without that page
+        }
     }
 
     /** The code prompt of the main screen, for the sensors' server. */

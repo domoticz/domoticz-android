@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.NetworkMapping
+import nl.hnogames.domoticz.sensors.source.HostAddress
 import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
 import nl.hnogames.domoticz.sensors.source.Motion
@@ -35,7 +37,7 @@ class NetworkSensorTest {
         override fun bluetoothOn() = true
         override fun wifiOn() = false
         override fun wifi() = wifi
-        override fun addresses(): List<InetAddress> = addresses.map { InetAddress.getByName(it) }
+        override fun addresses() = addresses.map { HostAddress(InetAddress.getByName(it)) }
         override fun operatorName() = "KPN"
         override fun mobileDataOn() = true
         override fun dataRoamingOn() = false
@@ -109,6 +111,23 @@ class NetworkSensorTest {
         assertEquals("0|", sent(PhoneSensor.ANDROID_AUTO))
         radios.addresses = listOf("fd00::2")
         assertEquals("0|fd00:0:0:0:0:0:0:2", sent(PhoneSensor.IPV6_ADDRESS))
+    }
+
+    @Test
+    fun theSameIpv6AddressIsSentAsLongAsTheNetworkKeepsIt() {
+        fun chosen(vararg addresses: Pair<String, Int>): String? {
+            val list = addresses.map { HostAddress(InetAddress.getByName(it.first), it.second) }
+            val one = NetworkMapping.ipv6(list)
+            assertEquals((one as SensorReading.Words?)?.text, (NetworkMapping.ipv6(list.reversed()) as SensorReading.Words?)?.text)
+            return (one as SensorReading.Words?)?.text
+        }
+        val temporary = 0x01
+        val deprecated = 0x20
+        assertEquals("2001:db8:0:0:0:0:0:9", chosen("2001:db8::1" to temporary, "2001:db8::9" to 0))
+        assertEquals("2001:db8:0:0:0:0:0:9", chosen("2001:db8::1" to deprecated, "2001:db8::9" to 0))
+        assertEquals("2001:db8:0:0:0:0:0:1", chosen("2001:db8::1" to temporary))
+        assertNull(chosen("2001:db8::1" to deprecated))
+        assertEquals("2001:db8:0:0:0:0:0:3", chosen("fd00::2" to 0, "2001:db8::4" to 0, "2001:db8::3" to 0))
     }
 
     @Test

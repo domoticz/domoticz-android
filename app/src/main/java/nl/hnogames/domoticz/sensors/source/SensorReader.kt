@@ -62,7 +62,7 @@ class SensorReader(
                 system.batteryCurrent()?.let { SystemMapping.batteryPower(it, battery.voltage) }
             }
             PhoneSensor.CHARGE_TIME_LEFT -> system.chargeTime()?.let { millis ->
-                battery()?.let { SystemMapping.chargeTime(it.status, millis) }
+                battery()?.let { SystemMapping.chargeTime(it.status, millis, it.scale > 0 && it.level >= it.scale) }
             }
             PhoneSensor.BATTERY_CYCLES -> battery()?.let { SystemMapping.cycles(it.cycles) }
             PhoneSensor.ANDROID_VERSION -> SensorReading.Words.of(system.androidVersion())
@@ -87,7 +87,7 @@ class SensorReader(
             PhoneSensor.LOCK_SCREEN_SHOWING -> flag(screen.keyguardShowing())
             PhoneSensor.SCREEN_LOCK_SET -> flag(screen.deviceSecure())
             PhoneSensor.LOCK_SCREEN_SECURED -> flag(screen.keyguardSecure())
-            PhoneSensor.SCREEN_BRIGHTNESS -> screen.brightness()?.let { ScreenMapping.brightness(it, screen.brightnessMax()) }
+            PhoneSensor.SCREEN_BRIGHTNESS -> screen.brightness()?.let { ScreenMapping.brightness(it, screen.brightnessMax(), screen.brightnessMin()) }
             PhoneSensor.SCREEN_TIMEOUT -> screen.timeoutMillis()?.let(ScreenMapping::timeout)
             PhoneSensor.SCREEN_ORIENTATION -> screen.display()?.let(ScreenMapping::orientation)
             PhoneSensor.SCREEN_ROTATION -> screen.display()?.let(ScreenMapping::rotation)

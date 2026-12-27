@@ -9,6 +9,10 @@ import kotlin.math.roundToLong
 
 /** Raw values of the radios, the car and the listener sensors to readings. Null for what cannot be told. */
 object NetworkMapping {
+    /** IFA_F_TEMPORARY and IFA_F_DEPRECATED of Linux. */
+    private const val TEMPORARY = 0x01
+    private const val DEPRECATED = 0x20
+
     /** What WifiInfo gives without a connection. */
     private const val NO_RSSI = -127
 
@@ -24,14 +28,24 @@ object NetworkMapping {
     private fun usable(address: InetAddress) = !address.isLoopbackAddress && !address.isLinkLocalAddress &&
         !address.isAnyLocalAddress && !address.isMulticastAddress
 
-    fun ipv4(addresses: List<InetAddress>): SensorReading? =
-        SensorReading.Words.of(addresses.firstOrNull { it is Inet4Address && usable(it) }?.hostAddress)
+    fun ipv4(addresses: List<HostAddress>): SensorReading? =
+        SensorReading.Words.of(addresses.firstOrNull { it.address is Inet4Address && usable(it.address) }
+            ?.address?.hostAddress)
 
-    /** A public address before one which only counts in the own network (fc00::/7). */
-    fun ipv6(addresses: List<InetAddress>): SensorReading? {
-        val usable = addresses.filter { it is Inet6Address && usable(it) }
-        val chosen = usable.firstOrNull { it.address[0].toInt() and 0xFE != 0xFC } ?: usable.firstOrNull()
-        return SensorReading.Words.of(chosen?.hostAddress?.substringBefore('%'))
+    /**
+     * An address which lasts: never a deprecated one, a temporary one only when there is no other, as it changes every
+     * day. Then a public one before one which only counts in the own network (fc00::/7), and the lowest of those, so
+     * that the order in which Android lists them does not matter.
+     */
+    fun ipv6(addresses: List<HostAddress>): SensorReading? {
+        val chosen = addresses
+            .filter { it.address is Inet6Address && usable(it.address) && it.flags and DEPRECATED == 0 }
+            .minWithOrNull(
+                compareBy<HostAddress> { it.flags and TEMPORARY }
+                    .thenBy { it.address.address[0].toInt() and 0xFE == 0xFC }
+                    .thenBy { it.address.hostAddress },
+            )
+        return SensorReading.Words.of(chosen?.address?.hostAddress?.substringBefore('%'))
     }
 
     /** The first radio with a real value; an unknown one is reported as Int.MAX_VALUE. */

@@ -41,10 +41,11 @@ class SensorsModelTest {
         open: Set<String> = SensorCategory.values().map { it.name }.toSet() + SensorsRow.GROUP_ON,
         query: String = "",
         supported: (PhoneSensor) -> Boolean = { true },
+        now: Long = 0,
         read: (PhoneSensor) -> Seen? = { Seen(if (it == PhoneSensor.FREE_STORAGE) null else SensorValue(0, "1")) },
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
-        { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported,
+        { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now,
     )
 
     private fun List<SensorsRow>.sensors() = filterIsInstance<SensorsRow.Sensor>().map { it.sensor }
@@ -61,6 +62,22 @@ class SensorsModelTest {
     private fun device(sent: Long = 0, problem: DeviceProblem? = null) = StoredDevice(
         "name", DeviceRef(1, 2, "t", "s"), if (sent > 0) Sent(0, "1", sent) else null, problem,
     )
+
+    @Test
+    fun missingRunsAreSaidOnceTheyAreLongOverdue() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setResult(SensorResult.OK, 1_000)
+        val interval = store.state()!!.intervalMinutes
+        val limit = 1_000 + maxOf(3L * interval, 60L) * 60_000
+        assertNull(rows(now = limit).banner())
+        assertEquals(SensorsBanner.OVERDUE, rows(now = limit + 1).banner())
+        assertEquals(1_000L, rows(now = limit + 1).master().sentAt)
+        // not while a run is under way
+        assertNull(rows(now = limit + 1, busy = SensorsBusy.RUNNING).banner())
+        store.setOn(false)
+        assertNull(rows(now = limit + 1).banner())
+    }
 
     @Test
     fun offShowsEverySensorAndItsReadingWithoutABanner() {

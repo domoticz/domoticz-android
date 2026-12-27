@@ -2100,7 +2100,7 @@
     <string name="sensors_send_data">Send phone data</string>
     <string name="sensors_off">Off. Nothing is sent.</string>
     <string name="sensors_on">On</string>
-    <string name="sensors_last_sent">Last sent %1$s</string>
+    <string name="sensors_last_sent">Last successful update %1$s</string>
     <string name="sensors_sent">Sent %1$s</string>
     <string name="sensors_sending">Sending…</string>
     <string name="sensors_waiting">Waiting for a connection</string>
@@ -2201,7 +2201,7 @@
     <string name="sensors_name_mobile_data">Mobile data</string>
     <string name="sensors_name_data_roaming">Data roaming</string>
     <string name="sensors_name_mobile_signal">Mobile signal</string>
-    <string name="sensors_name_light">Light</string>
+    <string name="sensors_name_light">Light level</string>
     <string name="sensors_name_air_pressure">Air pressure</string>
     <string name="sensors_name_proximity">Proximity</string>
     <string name="sensors_name_android_auto">Android Auto</string>
@@ -2244,6 +2244,8 @@
     <string name="sensors_banner_no_server">Add a Domoticz server first.</string>
     <string name="sensors_add_server">Add server</string>
     <string name="sensors_settings_summary">Send battery, connection and more to Domoticz</string>
+    <string name="sensors_banner_overdue">No successful update for a while. Android may be holding the app back to save battery, or the app was force stopped. To help, set the battery use of this app to unrestricted.</string>
+    <string name="sensors_battery_settings">Battery settings</string>
     <string name="sensors_turn_on_all">Turn on all</string>
     <string name="sensors_turn_off_all">Turn off all</string>
     <string name="sensors_now">Now</string>

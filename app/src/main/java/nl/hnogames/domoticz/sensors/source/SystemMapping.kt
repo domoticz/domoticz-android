@@ -40,12 +40,15 @@ object SystemMapping {
     }
 
     /**
-     * 0 when nothing is charging, so that the device does not keep the last number. Android says -1 when it does not
-     * know the time.
+     * 0 when nothing is charging or the battery is [full], so that the device does not keep the last number. While
+     * charging, Android says -1 when it does not know the time, and some phones say 0: both are no reading.
      */
-    fun chargeTime(status: Int, millis: Long): SensorReading? = when (status) {
-        BatteryManager.BATTERY_STATUS_CHARGING ->
-            if (millis < 0) null else SensorReading.Whole(millis / 60_000 + if (millis % 60_000 >= 30_000) 1 else 0)
+    fun chargeTime(status: Int, millis: Long, full: Boolean = false): SensorReading? = when (status) {
+        BatteryManager.BATTERY_STATUS_CHARGING -> when {
+            full -> SensorReading.Whole(0)
+            millis <= 0 -> null
+            else -> SensorReading.Whole(maxOf(1, millis / 60_000 + if (millis % 60_000 >= 30_000) 1 else 0))
+        }
         BatteryManager.BATTERY_STATUS_DISCHARGING, BatteryManager.BATTERY_STATUS_NOT_CHARGING,
         BatteryManager.BATTERY_STATUS_FULL -> SensorReading.Whole(0)
         else -> null

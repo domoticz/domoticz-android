@@ -241,6 +241,23 @@ class SensorStoreTest {
     }
 
     @Test
+    fun theLastGoodRunIsKeptThroughFailures() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setResult(SensorResult.OK, 5)
+        store.setResult(SensorResult.SIGN_IN, 9)
+        assertEquals(5L, store.state()!!.lastOkAt)
+        store.setResult(SensorResult.DEVICES_MISSING, 11)
+        assertEquals(11L, store.state()!!.lastOkAt)
+        store.setOn(false)
+        assertEquals(0L, store.state()!!.lastOkAt)
+        store.setOn(true)
+        store.setResult(SensorResult.OK, 13)
+        store.setServer("o", "Office")
+        assertEquals(0L, store.state()!!.lastOkAt)
+    }
+
+    @Test
     fun aResetMakesDamagedDataUsableAgain() {
         prefs.document = "{"
         assertNull(store.state())

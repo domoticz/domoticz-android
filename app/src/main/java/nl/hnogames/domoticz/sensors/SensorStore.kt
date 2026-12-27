@@ -105,6 +105,10 @@ class SensorState(
     val lastResult: SensorResult?,
     val lastResultAt: Long,
     private val options: Map<PhoneSensor, SensorOptions> = emptyMap(),
+    /** When a run last ended well. */
+    val lastOkAt: Long = 0,
+    /** When the app coming to the screen last asked for a run. */
+    val foregroundAt: Long = 0,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -123,7 +127,11 @@ class SensorStore(private val prefs: SensorPrefs) {
     /** Null when the stored data cannot be read. */
     fun state(): SensorState? = synchronized(LOCK) { load()?.let { state(it) } }
 
-    fun setOn(on: Boolean): Boolean = write { it.put(ON, on) }
+    fun setOn(on: Boolean): Boolean = write {
+        it.put(ON, on)
+        // a time from before the feature was off would look like runs which were missed
+        if (!on) it.remove(OK_AT)
+    }
 
     fun setInterval(minutes: Int): Boolean = write { it.put(INTERVAL, minutes) }
 
@@ -151,6 +159,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         if (before?.optString(ID) != id || before.optString(NAME) != name) {
             it.remove(RESULT)
             it.remove(RESULT_AT)
+            it.remove(OK_AT)
         }
         it.put(SERVER, JSONObject().put(ID, id).put(NAME, name))
     }
@@ -160,7 +169,12 @@ class SensorStore(private val prefs: SensorPrefs) {
 
     fun setPhoneName(name: String): Boolean = write { it.put(PHONE, name) }
 
-    fun setResult(result: SensorResult, at: Long): Boolean = write { it.put(RESULT, result.name).put(RESULT_AT, at) }
+    fun setResult(result: SensorResult, at: Long): Boolean = write {
+        it.put(RESULT, result.name).put(RESULT_AT, at)
+        if (result == SensorResult.OK || result == SensorResult.DEVICES_MISSING) it.put(OK_AT, at)
+    }
+
+    fun setForegroundAt(at: Long): Boolean = write { it.put(FOREGROUND_AT, at) }
 
     /** The code of this install, made on first use. Null when it cannot be read or kept. */
     fun installCode(random: Random): String? = synchronized(LOCK) {
@@ -259,6 +273,8 @@ class SensorStore(private val prefs: SensorPrefs) {
             lastResult = SensorResult.values().firstOrNull { it.name == document.optString(RESULT) },
             lastResultAt = document.optLong(RESULT_AT),
             options = options(document),
+            lastOkAt = document.optLong(OK_AT),
+            foregroundAt = document.optLong(FOREGROUND_AT),
         )
     }
 
@@ -380,6 +396,8 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val INTERVAL = "interval"
         private const val CHOICES = "choices"
         private const val OPTIONS = "options"
+        private const val OK_AT = "okAt"
+        private const val FOREGROUND_AT = "foregroundAt"
         private const val FACTOR = "factor"
         private const val WIFI_ONLY = "wifiOnly"
         private const val SERVER = "server"

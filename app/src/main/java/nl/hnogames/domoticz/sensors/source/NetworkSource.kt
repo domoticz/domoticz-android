@@ -5,6 +5,9 @@ import java.net.InetAddress
 /** The Wi-Fi connection, without what would say where the phone is. */
 class WifiRaw(val linkSpeed: Int, val frequency: Int, val rssi: Int)
 
+/** An address of the phone with the flags Linux keeps of it. */
+class HostAddress(val address: InetAddress, val flags: Int = 0)
+
 /** Radios, addresses and the car. Each is null when the phone cannot tell it. */
 interface NetworkSource {
     fun bluetoothOn(): Boolean? = null
@@ -14,7 +17,7 @@ interface NetworkSource {
     fun wifi(): WifiRaw? = null
 
     /** The addresses of the network in use. */
-    fun addresses(): List<InetAddress>? = null
+    fun addresses(): List<HostAddress>? = null
 
     fun operatorName(): String? = null
 

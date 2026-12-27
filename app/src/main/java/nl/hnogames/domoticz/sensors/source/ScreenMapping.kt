@@ -6,14 +6,28 @@ import android.media.AudioManager
 import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.SensorText
 import java.util.Locale
+import kotlin.math.ln
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** As [PhoneMapping], for the screen and the sound. */
 object ScreenMapping {
-    /** [max] is the phone's own brightest, which some make far more than 255; null when it cannot be read. */
-    fun brightness(raw: Int, max: Int?): SensorReading? = if (max == null || max <= 0 || raw !in 0..max) {
-        null
-    } else {
-        SensorReading.Percent(((raw * 100L + max / 2) / max).toInt())
+    private const val HLG_R = 0.5
+    private const val HLG_A = 0.17883277
+    private const val HLG_B = 0.28466892
+    private const val HLG_C = 0.55991073
+
+    /**
+     * Where Android's brightness slider stands. The stored number is linear in light and the slider is not: this is
+     * the mapping of Android's BrightnessUtils (the HLG curve). [max] is the phone's own brightest, which some make
+     * far more than 255; null when it cannot be read. [min] is its dimmest, the left end of the slider.
+     */
+    fun brightness(raw: Int, max: Int?, min: Int? = null): SensorReading? {
+        if (max == null || max <= 0 || raw !in 0..max) return null
+        val low = min?.takeIf { it in 0 until max } ?: 0
+        val linear = (raw - low).coerceAtLeast(0).toDouble() / (max - low) * 12
+        val gamma = if (linear <= 1) sqrt(linear) * HLG_R else HLG_A * ln(linear - HLG_B) + HLG_C
+        return SensorReading.Percent((gamma * 100).roundToInt().coerceIn(0, 100))
     }
 
     /**

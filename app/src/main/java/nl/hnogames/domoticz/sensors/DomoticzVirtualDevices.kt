@@ -134,7 +134,9 @@ class DomoticzVirtualDevices(context: Context, private val server: ServerInfo) :
                 status == 403 -> DeviceFailure.FORBIDDEN
                 status == 401 || error is AuthFailureError -> DeviceFailure.SIGN_IN
                 status == 400 || error is DomoticzStatusException -> DeviceFailure.REJECTED
-                error is NetworkError || error is TimeoutError -> DeviceFailure.NO_CONNECTION
+                // a server or proxy which is restarting: try again in the next run, without the pause
+                error is NetworkError || error is TimeoutError || (status != null && status >= 500) ->
+                    DeviceFailure.NO_CONNECTION
                 else -> DeviceFailure.FAILED
             }
         }

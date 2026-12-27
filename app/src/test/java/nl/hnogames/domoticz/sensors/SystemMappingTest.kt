@@ -80,6 +80,16 @@ class SystemMappingTest {
     }
 
     @Test
+    fun noTimeToGoWhileNotYetFullIsUnknown() {
+        val status = BatteryManager.BATTERY_STATUS_CHARGING
+        assertNull(SystemMapping.chargeTime(status, 0))
+        assertEquals(0L, (SystemMapping.chargeTime(status, 0, full = true) as SensorReading.Whole).value)
+        assertEquals(0L, (SystemMapping.chargeTime(status, -1, full = true) as SensorReading.Whole).value)
+        // less than a minute is still not full
+        assertEquals("1", SensorEncoder.encode(PhoneSensor.CHARGE_TIME_LEFT, SystemMapping.chargeTime(status, 1_000)!!)!!.svalue)
+    }
+
+    @Test
     fun noChargeTimeIsLeftWithoutCharging() {
         val charging = SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, 90_000)!!
         assertEquals("2", SensorEncoder.encode(PhoneSensor.CHARGE_TIME_LEFT, charging)!!.svalue)

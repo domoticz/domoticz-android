@@ -11,7 +11,6 @@ import android.os.Looper
 import android.telephony.TelephonyManager
 import androidx.car.app.connection.CarConnection
 import androidx.lifecycle.Observer
-import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -36,10 +35,10 @@ class AndroidNetworkSource(context: Context) : NetworkSource {
     override fun wifi(): WifiRaw? =
         service<WifiManager>()?.connectionInfo?.let { WifiRaw(it.linkSpeed, it.frequency, it.rssi) }
 
-    override fun addresses(): List<InetAddress>? {
+    override fun addresses(): List<HostAddress>? {
         val manager = service<ConnectivityManager>() ?: return null
         val properties = manager.getLinkProperties(manager.activeNetwork ?: return null) ?: return null
-        return properties.linkAddresses.map { it.address }
+        return properties.linkAddresses.map { HostAddress(it.address, it.flags) }
     }
 
     override fun operatorName(): String? = telephony()?.networkOperatorName

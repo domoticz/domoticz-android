@@ -36,7 +36,7 @@ class ScreenMappingTest {
             PhoneSensor.LOCK_SCREEN_SHOWING to "0|",
             PhoneSensor.SCREEN_LOCK_SET to "1|",
             PhoneSensor.LOCK_SCREEN_SECURED to "1|",
-            PhoneSensor.SCREEN_BRIGHTNESS to "0|50",
+            PhoneSensor.SCREEN_BRIGHTNESS to "0|87",
             PhoneSensor.SCREEN_TIMEOUT to "0|30",
             PhoneSensor.SCREEN_ORIENTATION to "0|Landscape",
             PhoneSensor.SCREEN_ROTATION to "0|90",
@@ -66,8 +66,17 @@ class ScreenMappingTest {
 
     @Test
     fun brightnessIsAShareOfThePhonesOwnBrightest() {
-        fun percent(raw: Int, max: Int?) = (ScreenMapping.brightness(raw, max) as SensorReading.Percent?)?.value
-        assertEquals(50, percent(2048, 4095))
+        fun percent(raw: Int, max: Int?, min: Int? = null) =
+            (ScreenMapping.brightness(raw, max, min) as SensorReading.Percent?)?.value
+        assertEquals(0, percent(0, 255))
+        assertEquals(100, percent(255, 255))
+        assertEquals(100, percent(4095, 4095))
+        // the slider is not linear: a twelfth of the light is halfway up
+        assertEquals(50, percent(100, 1200))
+        // what the slider shows at about 60% is a seventh of the raw value
+        assertEquals(61, percent(35, 255, 1))
+        assertEquals(0, percent(10, 255, 10))
+        assertEquals(0, percent(5, 255, 10))
         assertNull(percent(2048, 255))
         assertNull(percent(100, null))
     }

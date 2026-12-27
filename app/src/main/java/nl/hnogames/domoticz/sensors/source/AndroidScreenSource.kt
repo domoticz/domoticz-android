@@ -29,11 +29,15 @@ class AndroidScreenSource(context: Context) : ScreenSource {
 
     override fun brightness(): Int = setting(Settings.System.SCREEN_BRIGHTNESS)
 
-    // no public method tells it, and a wrong guess would give a wrong percentage
+    // no public method tells these, and a wrong guess would give a wrong percentage
+    override fun brightnessMax(): Int? = systemInteger("config_screenBrightnessSettingMaximum")
+
+    override fun brightnessMin(): Int? = systemInteger("config_screenBrightnessSettingMinimum")
+
     @SuppressLint("DiscouragedApi")
-    override fun brightnessMax(): Int? {
+    private fun systemInteger(name: String): Int? {
         val resources = Resources.getSystem()
-        val id = resources.getIdentifier("config_screenBrightnessSettingMaximum", "integer", "android")
+        val id = resources.getIdentifier(name, "integer", "android")
         return if (id == 0) null else resources.getInteger(id)
     }
 

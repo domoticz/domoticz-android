@@ -2,6 +2,7 @@
 package nl.hnogames.domoticz.app;
 
 import android.widget.Toast;
+import nl.hnogames.domoticz.sensors.ForegroundRun;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
@@ -631,6 +632,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
                     }
                 }
                 isInBackground = false;
+                ForegroundRun.start(AppController.this);
                 mainHandler.removeCallbacks(foregroundRefresh);
                 foregroundRefresh.run();
             }

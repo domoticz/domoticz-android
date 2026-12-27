@@ -184,6 +184,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.NO_CONNECTION -> context.getString(R.string.sensors_banner_no_connection, row.server)
             SensorsBanner.REFUSED -> context.getString(R.string.sensors_banner_refused)
             SensorsBanner.FAILED -> context.getString(R.string.sensors_banner_failed, row.server)
+            SensorsBanner.OVERDUE -> context.getString(R.string.sensors_banner_overdue)
             SensorsBanner.PAUSED -> context.getString(R.string.sensors_banner_paused)
         }
         @StringRes val main = when (row.banner) {
@@ -193,6 +194,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsBanner.HARDWARE_UNKNOWN -> R.string.sensors_add_again
             SensorsBanner.SERVER_GONE -> R.string.sensors_choose_server
             SensorsBanner.LOCAL_NETWORK -> R.string.sensors_allow
+            SensorsBanner.OVERDUE -> R.string.sensors_battery_settings
             SensorsBanner.PAUSED -> R.string.upgrade
             else -> R.string.sensors_try_again
         }

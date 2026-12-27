@@ -128,7 +128,7 @@ class SensorEncoderTest {
                 "mobile_data|Mobile data|f449|null",
                 "data_roaming|Data roaming|f449|null",
                 "mobile_signal|Mobile signal|f31f|1;dBm",
-                "light|Light|f601|null",
+                "light|Light level|f601|null",
                 "air_pressure|Air pressure|f31a|null",
                 "proximity|Proximity|f31f|1;cm",
                 "android_auto|Android Auto|f449|null",

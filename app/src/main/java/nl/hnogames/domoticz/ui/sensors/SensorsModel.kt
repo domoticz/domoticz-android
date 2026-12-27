@@ -19,7 +19,7 @@ import java.util.Locale
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
     NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED,
-    PAUSED,
+    OVERDUE, PAUSED,
 }
 
 /** The run asked for now, as WorkManager has it. */
@@ -160,12 +160,14 @@ object SensorsModel {
         query: String = "",
         name: (PhoneSensor) -> String = { it.id },
         supported: (PhoneSensor) -> Boolean = { true },
+        now: Long = System.currentTimeMillis(),
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
         val rows = ArrayList<SensorsRow>()
 
-        val sentAt = known.devices.values.maxOfOrNull { it.sent?.at ?: 0L } ?: 0L
+        // a run which had nothing new to send also counts
+        val sentAt = maxOf(state.lastOkAt, known.devices.values.maxOfOrNull { it.sent?.at ?: 0L } ?: 0L)
         val status = when {
             !state.on -> MasterStatus.OFF
             busy == SensorsBusy.RUNNING -> MasterStatus.SENDING
@@ -179,7 +181,8 @@ object SensorsModel {
             rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
         }
 
-        val shown = if (serverCount == 0) SensorsBanner.NO_SERVER else banner(state, known, serverGone, paused)
+        val late = busy == SensorsBusy.NO && overdue(state, paused, now)
+        val shown = if (serverCount == 0) SensorsBanner.NO_SERVER else banner(state, known, serverGone, paused, late)
         shown?.let {
             rows += SensorsRow.Banner(
                 it, server, known.found.map { phone -> phone.name }, it == SensorsBanner.SIGN_IN && codeAwaited,
@@ -259,7 +262,20 @@ object SensorsModel {
     private fun fold(text: String): String =
         MARKS.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase(Locale.ROOT)
 
-    private fun banner(state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean): SensorsBanner? {
+    /**
+     * Whether runs are missing: the last good one is three intervals old, and at least an hour. Only when something
+     * is being sent at all.
+     */
+    fun overdue(state: SensorState, paused: Boolean, now: Long): Boolean =
+        state.on && state.lastOkAt > 0 &&
+            now - state.lastOkAt > maxOf(3L * state.intervalMinutes, LATE_MINUTES) * 60_000 &&
+            PhoneSensor.values().any { SensorPolicy.sends(it, state.chosen(it), paused) }
+
+    private const val LATE_MINUTES = 60L
+
+    private fun banner(
+        state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean,
+    ): SensorsBanner? {
         val last = state.lastResult
         val active = if (!state.on) {
             null
@@ -279,6 +295,7 @@ object SensorsModel {
                     SensorsBanner.NO_CONNECTION -> last == SensorResult.NO_CONNECTION
                     SensorsBanner.REFUSED -> last == SensorResult.REFUSED
                     SensorsBanner.FAILED -> last == SensorResult.FAILED
+                    SensorsBanner.OVERDUE -> late
                     SensorsBanner.PAUSED -> false
                 }
             }

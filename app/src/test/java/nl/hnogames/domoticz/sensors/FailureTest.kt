@@ -26,4 +26,11 @@ class FailureTest {
         assertEquals(DeviceFailure.FAILED, of(Exception("x")))
         assertEquals(DeviceFailure.FAILED, of(null))
     }
+
+    @Test
+    fun aServerWhichIsRestartingIsNoReasonToPause() {
+        for (status in listOf(500, 502, 503, 504)) {
+            assertEquals("$status", DeviceFailure.NO_CONNECTION, of(ServerError(response(status))))
+        }
+    }
 }
