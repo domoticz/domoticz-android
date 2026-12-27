@@ -85,6 +85,85 @@ class ActivitySensorTest {
         assertNull(store.event(sensor))
     }
 
+    private fun told(sensor: PhoneSensor, value: Long, at: Long) = mapOf(sensor to PhoneEvent(value, at))
+
+    @Test
+    fun onlyAMoveOfTheThresholdIsWorthARun() {
+        val guess = PhoneSensor.SLEEP_CONFIDENCE
+        store.setOn(true)
+        store.setChoice(guess, true)
+        fun note(value: Long, at: Long) = store.noteEvents(told(guess, value, at))
+        assertTrue(note(50, 1))
+        assertTrue(!note(55, 2))
+        assertEquals(55L, store.event(guess))
+        // small steps add up
+        assertTrue(note(60, 3))
+        store.setOptions(guess, SensorOptions(factor = 2))
+        assertTrue(!note(75, 4))
+        assertTrue(note(80, 5))
+    }
+
+    @Test
+    fun anEventIsOnlyTakenWhileTheSensorIsSent() {
+        fun note(usable: Boolean = true, paused: Boolean = false) =
+            ActivityRegistration.note(store, usable, paused, told(sensor, 7, 500))
+        // the feature is off
+        store.setChoice(sensor, true)
+        assertTrue(!note())
+        store.setOn(true)
+        assertTrue(!note(paused = true))
+        assertTrue(!note(usable = false))
+        assertNull(store.event(sensor))
+        assertTrue(note())
+        assertEquals(7L, store.event(sensor))
+    }
+
+    @Test
+    fun whatIsNotListenedForIsDropped() {
+        val guess = PhoneSensor.SLEEP_CONFIDENCE
+        val night = PhoneSensor.SLEEP_DURATION
+        assertEquals(listOf(sensor, guess, night), ActivityRegistration.unwanted(Wanted()))
+        assertEquals(listOf(guess, night), ActivityRegistration.unwanted(Wanted(activity = true)))
+        assertEquals(listOf(sensor, guess), ActivityRegistration.unwanted(Wanted(sleep = SleepData.SEGMENTS)))
+        assertEquals(listOf(sensor, night), ActivityRegistration.unwanted(Wanted(sleep = SleepData.GUESSES)))
+        assertEquals(emptyList<PhoneSensor>(), ActivityRegistration.unwanted(Wanted(true, SleepData.BOTH)))
+    }
+
+    @Test
+    fun onFootIsNotAskedFor() {
+        assertTrue(MovementMapping.ON_FOOT !in ActivityRegistration.ACTIVITIES)
+    }
+
+    @Test
+    fun aRestartOfThePhoneForgetsTheActivityOnly() {
+        val night = PhoneSensor.SLEEP_DURATION
+        turn(true)
+        store.setChoice(night, true)
+        note(7, 500)
+        store.noteEvents(told(night, 420, 500))
+        ActivityRegistration.dropOld(store)
+        assertNull(store.event(sensor))
+        assertEquals(420L, store.event(night))
+    }
+
+    @Test
+    fun forgettingTheInstallForgetsEvents() {
+        turn(true)
+        note(7, 500)
+        store.forgetInstall()
+        assertNull(store.event(sensor))
+    }
+
+    @Test
+    fun aRefusalIsKeptUntilItWorks() {
+        val sleep = listOf(PhoneSensor.SLEEP_CONFIDENCE, PhoneSensor.SLEEP_DURATION)
+        store.setNotListening(sleep, true)
+        store.setNotListening(listOf(sensor), true)
+        assertEquals((sleep + sensor).toSet(), store.state()!!.notListening)
+        store.setNotListening(sleep, false)
+        assertEquals(setOf(sensor), store.state()!!.notListening)
+    }
+
     private val nothing = object : PhoneSource {
         override fun battery() = null
         override fun network() = null

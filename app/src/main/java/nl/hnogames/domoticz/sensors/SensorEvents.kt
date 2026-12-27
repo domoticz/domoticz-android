@@ -80,18 +80,21 @@ object SensorEvents {
 
     /**
      * A Bluetooth device connected or disconnected. The manifest receiver tells this, also to a process which was not
-     * running. Its profiles follow a moment later, so the run waits.
+     * running. Its profiles follow a moment later, so the run waits. [done] is run once, when nothing has to be queued
+     * any more.
      */
     @JvmStatic
-    fun bluetoothChanged(context: Context) {
+    fun bluetoothChanged(context: Context, done: Runnable) {
         try {
             val state = SensorStore.of(context).state()
             if (SensorEvent.sends(state, PhoneSensor.BLUETOOTH_DEVICES, EntitlementRepository.isPaused())) {
-                SensorScheduler.runSoon(context)
+                SensorScheduler.runSoon(context) { done.run() }
+                return
             }
         } catch (e: Exception) {
             Log.e(TAG, "Start failed: ${e.javaClass.simpleName}")
         }
+        done.run()
     }
 
     // held here, as the preferences keep their listeners weakly

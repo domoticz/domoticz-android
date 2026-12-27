@@ -42,7 +42,8 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
-    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN }
+    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
+    NOT_LISTENING }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
@@ -258,6 +259,7 @@ object SensorsModel {
                 seen != null && seen.value == null && !sensor.location && !sensor.fromEvent && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
+                state.on && chosen && sensor in state.notListening -> SensorStatus.NOT_LISTENING
                 state.on && chosen && sensor.needsHome && state.noHome -> SensorStatus.NO_HOME
                 state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
                 state.on && chosen && sensor == PhoneSensor.ADDRESS && state.noAddress -> SensorStatus.NO_ADDRESS

@@ -23,7 +23,7 @@ public class UpdateReceiver extends BroadcastReceiver {
                 GeoUtils.geofencesAlreadyRegistered = false;
                 new GeoUtils(context.getApplicationContext(), null).AddGeofences();
             }
-            ActivityRegistration.again(context);
+            ActivityRegistration.again(context, false);
             // buttons drawn by an older version still point at the old component: redraw them from the cache now,
             // without waiting for the network-constrained worker
             final Context app = context.getApplicationContext();

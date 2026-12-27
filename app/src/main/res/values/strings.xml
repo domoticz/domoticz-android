@@ -2234,6 +2234,7 @@
     <string name="sensors_name_android_auto">Android Auto</string>
     <string name="sensors_name_fold_state">Fold state</string>
     <string name="sensors_note_app_open">Android only gives this value while the app is open.</string>
+    <string name="sensors_note_steps">Counted by the phone since its last restart, and read when the app is open. On some phones it only counts while another app tracks steps.</string>
     <string name="sensors_name_bluetooth_devices">Bluetooth devices connected</string>
     <string name="sensors_note_bluetooth_devices">Only the number is sent, no names or addresses.</string>
     <string name="sensors_name_beacon_scanning">Beacon scanning</string>
@@ -2291,6 +2292,7 @@
     <string name="sensors_status_background">Needs location access all the time</string>
     <string name="sensors_status_location_off">Location is off</string>
     <string name="sensors_status_no_position">No position</string>
+    <string name="sensors_status_not_listening">Android did not start listening. The app tries again later.</string>
     <string name="sensors_status_no_address">This phone could not look up an address</string>
     <string name="sensors_status_no_home_location">Set the location in the settings of Domoticz</string>
     <string name="sensors_status_not_secure">Not sent: the connection is not encrypted.</string>

@@ -10,6 +10,7 @@ import com.google.android.gms.location.ActivityTransitionResult
 import com.google.android.gms.location.SleepClassifyEvent
 import com.google.android.gms.location.SleepSegmentEvent
 import nl.hnogames.domoticz.sensors.ActivityRegistration
+import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.source.MovementMapping
 import nl.hnogames.domoticz.sensors.source.SleepGuess
 import nl.hnogames.domoticz.sensors.source.SleepSegment
@@ -50,7 +51,11 @@ class ActivityReceiver : BroadcastReceiver() {
                 }
                 else -> emptyMap()
             }
-            ActivityRegistration.received(context, events)
+            if (ActivityRegistration.received(context, events)) {
+                // Android may stop a process which this started before the run is queued
+                val pending = goAsync()
+                SensorScheduler.runNow(context) { pending.finish() }
+            }
         } catch (e: Exception) {
             Log.e("ActivityReceiver", "Event failed: ${e.javaClass.simpleName}")
         }

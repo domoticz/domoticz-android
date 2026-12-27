@@ -9,6 +9,7 @@ import android.content.Intent;
 import java.util.Date;
 
 import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
+import nl.hnogames.domoticz.routines.engine.Countdown;
 import nl.hnogames.domoticz.routines.engine.RoutineStarts;
 import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.R;
@@ -40,31 +41,32 @@ public class BluetoothConnectionReceiver extends BroadcastReceiver {
         if (event == null)
             return;
 
+        // one goAsync for two things which have to be queued: the sensor run and the routines
+        final BroadcastReceiver.PendingResult pending = goAsync();
+        final Countdown queued = new Countdown(2, pending::finish);
+
         // the phone sensor follows also without a Bluetooth starter
-        SensorEvents.bluetoothChanged(context);
-
-        if (!mSharedPrefs.isBluetoothEnabled())
-            return;
-
-        // Permission revoked while the feature is on: paused, resumes once granted again
-        if (!PermissionGate.isUsable(context, Feature.BLUETOOTH_TRIGGER))
-            return;
+        SensorEvents.bluetoothChanged(context, queued::done);
 
         BluetoothDevice bluetoothDevice = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-        startDevice(context, mSharedPrefs, bluetoothDevice, event);
+        // Permission revoked while the feature is on: paused, resumes once granted again
+        if (bluetoothDevice == null || !mSharedPrefs.isBluetoothEnabled()
+                || !PermissionGate.isUsable(context, Feature.BLUETOOTH_TRIGGER)) {
+            queued.done();
+            return;
+        }
+        startDevice(context, mSharedPrefs, bluetoothDevice, event, queued);
     }
 
     @SuppressLint("MissingPermission")
-    private void startDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice device, StarterEvent event) {
-        if (device == null)
-            return;
+    private void startDevice(Context context, SharedPrefUtil mSharedPrefs, BluetoothDevice device, StarterEvent event,
+                             Countdown queued) {
         final boolean notify = mSharedPrefs.isBluetoothNotificationsEnabled();
-        final BroadcastReceiver.PendingResult pending = goAsync();
         final RoutineDispatcher.Dispatched routines =
                 RoutineStarts.bluetooth(context, device.getAddress(), device.getName(), event, notify);
         if (notify && !routines.getNames().isEmpty())
             notifyDevice(context, routines.getNames().get(0));
-        routines.whenQueued(pending::finish);
+        routines.whenQueued(queued::done);
     }
 
     private void notifyDevice(Context context, String name) {

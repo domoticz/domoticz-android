@@ -142,17 +142,18 @@ object SensorScheduler {
 
     /**
      * A run in a few seconds, for a change which takes a moment to settle. Another one in that time starts the wait
-     * again.
+     * again. [done] as at [runNow].
      */
-    fun runSoon(context: Context) {
+    fun runSoon(context: Context, done: () -> Unit = {}) {
         try {
             val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
                 .setConstraints(constraints())
                 .setInitialDelay(SOON_SECONDS, TimeUnit.SECONDS)
                 .build()
-            enqueue(context, SOON_NAME, request, ::soonPolicy)
+            enqueue(context, SOON_NAME, request, ::soonPolicy, done)
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+            done()
         }
     }
 

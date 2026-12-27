@@ -149,6 +149,8 @@ class SensorState(
     val noHome: Boolean = false,
     /** The phone has no address look-up, or it failed run upon run. */
     val noAddress: Boolean = false,
+    /** The event sensors for which Play services last refused to listen. */
+    val notListening: Set<PhoneSensor> = emptySet(),
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -203,9 +205,26 @@ class SensorStore(
         load()?.optJSONObject(EVENTS)?.optJSONObject(sensor.id)?.takeIf { it.has(EVENT_VALUE) }?.getLong(EVENT_VALUE)
     }
 
+    private fun notListening(document: JSONObject): Set<PhoneSensor> {
+        val ids = document.optJSONArray(NOT_LISTENING) ?: return emptySet()
+        val stored = (0 until ids.length()).map { ids.optString(it) }.toSet()
+        return PhoneSensor.values().filter { it.id in stored }.toSet()
+    }
+
+    /** Whether Play services refused to listen for [sensors]. Writes only when that changed. */
+    fun setNotListening(sensors: List<PhoneSensor>, failed: Boolean) {
+        val before = state()?.notListening ?: return
+        val after = if (failed) before + sensors else before - sensors.toSet()
+        if (after == before) return
+        write { document ->
+            if (after.isEmpty()) document.remove(NOT_LISTENING)
+            else document.put(NOT_LISTENING, JSONArray(after.map { it.id }))
+        }
+    }
+
     /**
      * Keeps an event of a sensor which is on when it is newer than the kept one and than when the sensor was last
-     * turned off. True when a value changed.
+     * turned off. True when a value moved far enough from the last one which was worth a run to be worth one too.
      */
     fun noteEvents(events: Map<PhoneSensor, PhoneEvent>): Boolean {
         var changed = false
@@ -219,12 +238,23 @@ class SensorStore(
                 val cleared = own.optLong(CLEARED).takeIf { it <= now } ?: 0L
                 val kept = own.optLong(AT).takeIf { it <= now } ?: 0L
                 if (event.at <= cleared || event.at < kept) return@forEach
-                if (!own.has(EVENT_VALUE) || own.getLong(EVENT_VALUE) != event.value) changed = true
+                if (!own.has(ASKED) || worthARun(sensor, own.getLong(ASKED), event.value, state.options(sensor).factor)) {
+                    changed = true
+                    own.put(ASKED, event.value)
+                }
                 all.put(sensor.id, own.put(EVENT_VALUE, event.value).put(AT, event.at))
             }
             if (all.length() > 0) document.put(EVENTS, all)
         }
         return stored && changed
+    }
+
+    /** As [SendPlan] decides for a number: a small move waits for the next periodic run. */
+    private fun worthARun(sensor: PhoneSensor, asked: Long, value: Long, factor: Int): Boolean {
+        val threshold = sensor.threshold ?: return asked != value
+        return SendPlan.moved(
+            asked.toBigDecimal(), value.toBigDecimal(), threshold * factor, sensor.relative * factor,
+        )
     }
 
     /** Removes the events of [sensors]. Writes only when there is one. */
@@ -236,6 +266,7 @@ class SensorStore(
                 all.optJSONObject(it.id)?.run {
                     remove(EVENT_VALUE)
                     remove(AT)
+                    remove(ASKED)
                 }
             }
         }
@@ -339,7 +370,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -517,6 +548,7 @@ class SensorStore(
             noPosition = noPosition(document),
             noHome = document.optBoolean(NO_HOME),
             noAddress = document.optInt(ADDRESS_FAILS) >= NO_ADDRESS_AT,
+            notListening = notListening(document),
         )
     }
 
@@ -684,6 +716,8 @@ class SensorStore(
         private const val EVENTS = "events"
         private const val EVENT_VALUE = "value"
         private const val CLEARED = "cleared"
+        private const val ASKED = "asked"
+        private const val NOT_LISTENING = "notListening"
         private const val ADDRESS_FAILS = "addressFails"
 
         /** How many runs in a row without an address are told. */

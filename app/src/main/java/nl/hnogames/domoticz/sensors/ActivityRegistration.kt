@@ -19,6 +19,7 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.sensors.source.MovementMapping
 import nl.hnogames.domoticz.service.ActivityReceiver
 import nl.hnogames.domoticz.utils.PlayServices
+import java.util.concurrent.CancellationException
 
 /** Which sleep events are asked for. */
 enum class SleepData { BOTH, SEGMENTS, GUESSES }
@@ -116,7 +117,8 @@ object ActivityRegistration {
     private const val PREFS = "activity_registration"
     private const val REQUEST_ACTIVITY = 1
     private const val REQUEST_SLEEP = 2
-    private val ACTIVITIES = listOf(
+    /** Not ON_FOOT: walking and running say more. */
+    internal val ACTIVITIES = listOf(
         MovementMapping.STILL, MovementMapping.WALKING, MovementMapping.RUNNING, MovementMapping.ON_BICYCLE,
         MovementMapping.IN_VEHICLE,
     )
@@ -135,15 +137,31 @@ object ActivityRegistration {
         handler.post { apply(app) }
     }
 
-    /** After a restart of the phone or an update of the app: what was registered is registered again. */
+    /**
+     * After a restart of the phone or an update of the app: what was registered is registered again. [restarted] is
+     * true for the first of these only.
+     */
     @JvmStatic
-    fun again(context: Context) {
+    fun again(context: Context, restarted: Boolean) {
         val app = context.applicationContext
+        if (restarted) dropOld(SensorStore.of(app))
         handler.post {
             activity?.forget()
             sleep?.forget()
             apply(app)
         }
+    }
+
+    /** The activity from before the phone was off says nothing about now. */
+    internal fun dropOld(store: SensorStore) = store.dropEvents(listOf(PhoneSensor.ACTIVITY))
+
+    /** The event sensors of which [wanted] listens for nothing. */
+    internal fun unwanted(wanted: Wanted): List<PhoneSensor> {
+        val unwanted = ArrayList<PhoneSensor>()
+        if (!wanted.activity) unwanted += PhoneSensor.ACTIVITY
+        if (wanted.sleep == null || wanted.sleep == SleepData.SEGMENTS) unwanted += PhoneSensor.SLEEP_CONFIDENCE
+        if (wanted.sleep == null || wanted.sleep == SleepData.GUESSES) unwanted += PhoneSensor.SLEEP_DURATION
+        return unwanted
     }
 
     private fun apply(context: Context) {
@@ -152,26 +170,43 @@ object ActivityRegistration {
             val state = store.state() ?: return
             val wanted = Wanted.of(state, EntitlementRepository.isPaused(), isUsable(context))
             // what is not listened for does not come back later
-            val unwanted = ArrayList<PhoneSensor>()
-            if (!wanted.activity) unwanted += PhoneSensor.ACTIVITY
-            if (wanted.sleep == null || wanted.sleep == SleepData.SEGMENTS) unwanted += PhoneSensor.SLEEP_CONFIDENCE
-            if (wanted.sleep == null || wanted.sleep == SleepData.GUESSES) unwanted += PhoneSensor.SLEEP_DURATION
-            store.dropEvents(unwanted)
+            store.dropEvents(unwanted(wanted))
             val notes = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             fun <T : Any> registration(key: String, call: (T?, (Boolean) -> Unit) -> Unit) = Registration(
                 call, { notes.getBoolean(key, false) }, { notes.edit().putBoolean(key, it).apply() },
                 SystemClock::elapsedRealtime,
             )
             val activities = activity
-                ?: registration<Boolean>("activity") { on, done -> listenToActivity(context, on != null, done) }
+                ?: registration<Boolean>("activity") { on, done ->
+                    told(store, listOf(PhoneSensor.ACTIVITY), done) { listenToActivity(context, on != null, it) }
+                }
                     .also { activity = it }
             val nights = sleep
-                ?: registration<SleepData>("sleep") { data, done -> listenToSleep(context, data, done) }
+                ?: registration<SleepData>("sleep") { data, done ->
+                    val sensors = listOf(PhoneSensor.SLEEP_CONFIDENCE, PhoneSensor.SLEEP_DURATION)
+                    told(store, sensors, done) { listenToSleep(context, data, it) }
+                }
                     .also { sleep = it }
             activities.sync(true.takeIf { wanted.activity })
             nights.sync(wanted.sleep)
         } catch (e: Exception) {
             Log.e(TAG, "Registration failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Makes [call], and keeps for the pages whether it failed. */
+    private fun told(
+        store: SensorStore, sensors: List<PhoneSensor>, done: (Boolean) -> Unit, call: ((Exception?) -> Unit) -> Unit,
+    ) {
+        val answer = { failure: Exception? ->
+            if (failure != null) Log.e(TAG, "Listening failed: ${failure.javaClass.simpleName}")
+            store.setNotListening(sensors, failure != null)
+            done(failure == null)
+        }
+        try {
+            call(answer)
+        } catch (e: RuntimeException) {
+            answer(e)
         }
     }
 
@@ -182,7 +217,7 @@ object ActivityRegistration {
     )
 
     @SuppressLint("MissingPermission")
-    private fun listenToActivity(context: Context, on: Boolean, done: (Boolean) -> Unit) {
+    private fun listenToActivity(context: Context, on: Boolean, done: (Exception?) -> Unit) {
         val client = ActivityRecognition.getClient(context)
         val intent = intent(context, ACTION_ACTIVITY, REQUEST_ACTIVITY)
         val task = if (on) {
@@ -194,11 +229,14 @@ object ActivityRegistration {
         } else {
             client.removeActivityTransitionUpdates(intent)
         }
-        task.addOnCompleteListener { done(it.isSuccessful) }
+        // a cancelled task has no exception of its own
+        task.addOnCompleteListener {
+            done(if (it.isSuccessful) null else it.exception ?: CancellationException())
+        }
     }
 
     @SuppressLint("MissingPermission")
-    private fun listenToSleep(context: Context, data: SleepData?, done: (Boolean) -> Unit) {
+    private fun listenToSleep(context: Context, data: SleepData?, done: (Exception?) -> Unit) {
         val client = ActivityRecognition.getClient(context)
         val intent = intent(context, ACTION_SLEEP, REQUEST_SLEEP)
         val task = if (data == null) {
@@ -211,16 +249,25 @@ object ActivityRegistration {
             }
             client.requestSleepSegmentUpdates(intent, SleepSegmentRequest(type))
         }
-        task.addOnCompleteListener { done(it.isSuccessful) }
+        // a cancelled task has no exception of its own
+        task.addOnCompleteListener {
+            done(if (it.isSuccessful) null else it.exception ?: CancellationException())
+        }
     }
 
-    /** What the receiver got. Only for a sensor which is sent now. */
-    fun received(context: Context, events: Map<PhoneSensor, PhoneEvent>) {
-        if (events.isEmpty() || !isUsable(context)) return
-        val store = SensorStore.of(context)
-        val state = store.state() ?: return
-        val paused = EntitlementRepository.isPaused()
+    /** What the receiver got. True when a run should send it now. */
+    fun received(context: Context, events: Map<PhoneSensor, PhoneEvent>): Boolean {
+        if (events.isEmpty()) return false
+        return note(SensorStore.of(context), isUsable(context), EntitlementRepository.isPaused(), events)
+    }
+
+    /** Only for a sensor which is sent now. */
+    internal fun note(
+        store: SensorStore, usable: Boolean, paused: Boolean, events: Map<PhoneSensor, PhoneEvent>,
+    ): Boolean {
+        if (!usable) return false
+        val state = store.state() ?: return false
         val sent = events.filterKeys { SensorEvent.sends(state, it, paused) }
-        if (sent.isNotEmpty() && store.noteEvents(sent)) SensorScheduler.runNow(context)
+        return sent.isNotEmpty() && store.noteEvents(sent)
     }
 }

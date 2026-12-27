@@ -20,7 +20,8 @@ public class BootUpReceiver extends BroadcastReceiver {
 
         WidgetUtils.RefreshWidgets(context);
         startGeofenceService(context);
-        ActivityRegistration.again(context);
+        ActivityRegistration.again(context, Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
+                || "android.intent.action.QUICKBOOT_POWERON".equals(intent.getAction()));
     }
 
     private void startGeofenceService(Context context) {
