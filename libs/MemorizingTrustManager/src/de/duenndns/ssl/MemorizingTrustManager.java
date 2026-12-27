@@ -508,7 +508,13 @@ public class MemorizingTrustManager implements X509TrustManager {
 		String path = keyStoreFile.getPath() + ".unreadable";
 		File aside = new File(path);
 		for (int i = 1; aside.exists(); i++) aside = new File(path + "." + i);
-		if (keyStoreFile.renameTo(aside)) return true;
+		if (keyStoreFile.renameTo(aside)) {
+			// the notes of an earlier version belong to that keystore
+			File own = new File(keyStoreFile.getPath() + ".own");
+			if (own.exists() && !own.renameTo(new File(aside.getPath() + ".own")))
+				LOGGER.log(Level.SEVERE, "storeCert(" + own + "): not moved");
+			return true;
+		}
 		LOGGER.log(Level.SEVERE, "storeCert(" + keyStoreFile + "): unreadable and not moved");
 		return false;
 	}

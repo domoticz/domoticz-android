@@ -16,28 +16,33 @@ object InstallCheck {
      * Without the marker: an updated install keeps its data, as it was there before there was a marker. A first install
      * which already has data got it from elsewhere. False when this has to be done again.
      *
-     * Nothing is forgotten before the marker is written: without it, every start would forget again.
+     * Nothing is forgotten before [markPending] is written, and it becomes the marker after the forget: a process which
+     * dies in between forgets again at the next start.
      */
     fun check(
-        store: SensorStore, marked: Boolean, updated: Boolean, mark: () -> Boolean, unmark: () -> Unit,
+        store: SensorStore, marked: Boolean, pending: Boolean, updated: Boolean,
+        mark: () -> Boolean, markPending: () -> Boolean, markDone: () -> Boolean,
     ): Boolean {
         if (marked) return true
-        if (!mark()) return false
         // data which cannot be read is never used, and can only be reset
-        if (!updated && store.hasData() && store.state() != null && !store.forgetInstall()) {
-            unmark()
-            return false
+        val foreign = (pending || !updated) && store.hasData() && store.state() != null
+        if (!pending) {
+            if (!foreign) return mark()
+            if (!markPending()) return false
         }
-        return true
+        if (foreign && !store.forgetInstall()) return false
+        return markDone()
     }
 
     fun run(app: Context, store: SensorStore): Boolean = try {
         val marker = File(app.noBackupFilesDir, MARKER)
+        val pending = File(app.noBackupFilesDir, "$MARKER.pending")
         val info = app.packageManager.getPackageInfo(app.packageName, 0)
         check(
-            store, marker.exists(), info.firstInstallTime != info.lastUpdateTime,
+            store, marker.exists(), pending.exists(), info.firstInstallTime != info.lastUpdateTime,
             mark = { marker.createNewFile() || marker.exists() },
-            unmark = { marker.delete() },
+            markPending = { pending.createNewFile() || pending.exists() },
+            markDone = { pending.renameTo(marker) },
         )
     } catch (e: Exception) {
         Log.e(TAG, "Check failed: ${e.javaClass.simpleName}")

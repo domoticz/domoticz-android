@@ -71,10 +71,18 @@ class SensorGateTest {
         val consent = Consent(SensorGate.CONSENT_VERSION, "h", "Home", 1)
         home.remoteServerUrl = "home.example"
         assertFalse(SensorGate.consented(consent, home, servers))
+        val agreedPort = home.remoteServerPort
         val agreed = consent.copy(hosts = SensorGate.hosts(home))
         assertTrue(SensorGate.consented(agreed, home, servers))
         home.remoteServerUrl = "HOME.example/domoticz"
         assertTrue(SensorGate.consented(agreed, home, servers))
+        home.remoteServerUrl = "https://home.example"
+        assertTrue(SensorGate.consented(agreed, home, servers))
+        // stored before the ports counted: asked again
+        assertFalse(SensorGate.consented(consent.copy(hosts = setOf("home.example")), home, servers))
+        home.remoteServerPort = "8081"
+        assertFalse(SensorGate.consented(agreed, home, servers))
+        home.remoteServerPort = agreedPort
         home.remoteServerUrl = "other.example"
         assertFalse(SensorGate.consented(agreed, home, servers))
         home.remoteServerUrl = ""

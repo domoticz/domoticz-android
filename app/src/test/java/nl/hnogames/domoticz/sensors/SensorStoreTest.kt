@@ -356,4 +356,14 @@ class SensorStoreTest {
         store.forgetInstall()
         assertEquals(null, store.state()!!.consent)
     }
+
+    @Test
+    fun aSensorTurnedOffDuringARunIsNotNotedAsWithoutAPosition() {
+        val located = PhoneSensor.values().filter { it.location }.take(2)
+        store.setOn(true)
+        store.setChoices(located, true)
+        store.setChoice(located[1], false)
+        store.positions(located.associateWith { false })
+        assertEquals(setOf(located[0]), store.state()!!.noPosition)
+    }
 }

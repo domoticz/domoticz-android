@@ -42,15 +42,18 @@ object SensorGate {
         else -> null
     }
 
-    /** The hosts which the app can send to for [server]. */
+    /** The hosts with their ports which the app can send to for [server], whatever the scheme. */
     fun hosts(server: ServerInfo): Set<String> = listOfNotNull(
-        server.remoteServerUrl,
-        server.localServerUrl.takeIf { server.isLocalServerAddressDifferent || server.useOnlyLocal },
-    ).map { it.trim().substringAfter("://").substringBefore('/').lowercase(Locale.ROOT) }
-        .filterTo(HashSet()) { it.isNotEmpty() }
+        server.remoteServerUrl?.let { it to server.remoteServerPort },
+        server.localServerUrl?.takeIf { server.isLocalServerAddressDifferent || server.useOnlyLocal }
+            ?.let { it to server.localServerPort },
+    ).mapNotNull { (url, port) ->
+        val host = url.trim().substringAfter("://").substringBefore('/').lowercase(Locale.ROOT)
+        if (host.isEmpty()) null else "$host:${port.orEmpty().trim()}"
+    }.toHashSet()
 
     /**
-     * A consent counts for the server it was given for, at the hosts it had then, and for the warning as it is now.
+     * A consent counts for the server it was given for, at the hosts and ports it had then, and for the warning as it is now.
      */
     fun consented(consent: Consent?, target: ServerInfo, servers: List<ServerInfo>): Boolean =
         consent != null && consent.version >= CONSENT_VERSION &&

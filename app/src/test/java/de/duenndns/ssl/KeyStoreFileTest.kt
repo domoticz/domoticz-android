@@ -55,6 +55,9 @@ class KeyStoreFileTest {
         assertArrayEquals(garbage, file.readBytes())
         manager.storeCert("a", certificate)
         assertArrayEquals(garbage, File(dir, "KeyStore.bks.unreadable").readBytes())
+        // its notes go with it
+        assertFalse(earlier.exists())
+        assertEquals("fingerprint\n", File(dir, "KeyStore.bks.unreadable.own").readText())
         assertEquals(listOf("a"), aliases())
 
         // a second one does not replace the first

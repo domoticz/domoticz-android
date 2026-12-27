@@ -29,10 +29,11 @@ class InstallCheckTest {
     }
     private var marks = 0
     private var marker = false
+    private var pending = false
     private var markFails = false
 
     private fun check(marked: Boolean, updated: Boolean) = InstallCheck.check(
-        store, marked, updated,
+        store, marked, pending, updated,
         mark = {
             if (!markFails) {
                 marks++
@@ -40,7 +41,16 @@ class InstallCheckTest {
             }
             !markFails
         },
-        unmark = { marker = false },
+        markPending = {
+            if (!markFails) pending = true
+            !markFails
+        },
+        markDone = {
+            marks++
+            marker = true
+            pending = false
+            true
+        },
     )
 
     private fun fill() {
@@ -97,6 +107,19 @@ class InstallCheckTest {
         prefs.fails = true
         assertFalse(check(marked = false, updated = false))
         assertFalse(marker)
+    }
+
+    @Test
+    fun aForgetWhichDidNotHappenIsDoneAtTheNextStartAlsoAfterAnUpdate() {
+        fill()
+        prefs.fails = true
+        check(marked = false, updated = false)
+        assertTrue(pending)
+        prefs.fails = false
+        assertTrue(check(marked = false, updated = true))
+        assertNull(store.state()!!.installCode)
+        assertTrue(marker)
+        assertFalse(pending)
     }
 
     @Test

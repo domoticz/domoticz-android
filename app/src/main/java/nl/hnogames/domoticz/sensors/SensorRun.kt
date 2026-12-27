@@ -91,6 +91,9 @@ class SensorRun(
     /** Whether Domoticz has no location set, when this run asked. */
     private var noHome: Boolean? = null
 
+    /** The sensors whose value may go out now. */
+    private var open: Set<PhoneSensor> = emptySet()
+
     /** [last] is what the server has, when it has something. */
     private fun value(sensor: PhoneSensor, last: Sent? = null): SensorValue? {
         val value = reader.read(sensor, last?.addressAt)?.let { SensorEncoder.encode(sensor, it) }
@@ -170,14 +173,18 @@ class SensorRun(
         val blocked = allBlocked(context)
         // without a request nothing is known which was not known before: what was told stays, and so do the counts
         if (!context.asked && told == null) {
-            if (!blocked) store.heard(clock())
+            // a run which the gate held back is not one which is missing either
+            store.heard(clock())
             return null
         }
         context.save { it.copy(authFailures = 0, failedAt = 0) }
         if (setup.more) followUp()
         if (told != null) return told
         if (stuck != null) return stuck
-        if (blocked) return null
+        if (blocked) {
+            store.heard(clock())
+            return null
+        }
         val gone = context.record().devices.filterKeys { context.sends(it) }.values
             .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
         return if (gone) SensorResult.DEVICES_MISSING else SensorResult.OK
@@ -281,7 +288,7 @@ class SensorRun(
         val now = clock()
         val state = context.state()
         val verdicts = Verdicts()
-        val open = verified.keys.filter { context.sends(it) && !held(context, state, it, verdicts) }.toSet()
+        open = verified.keys.filter { context.sends(it) && !held(context, state, it, verdicts) }.toSet()
         reader.prepare(open)
         val due = PhoneSensor.values().mapNotNull { sensor ->
             val ref = verified[sensor] ?: return@mapNotNull null
@@ -304,19 +311,60 @@ class SensorRun(
             Pending(sensor, ref, value, due, device)
         }
         if (due.isNotEmpty() || !context.record().silent) return due
-        // one device probes in every run while nothing gets through, the one which was left alone the longest
-        return listOfNotNull(
-            open.filter { devices[it]?.problem != DeviceProblem.FORBIDDEN }
-                .sortedBy { devices[it]?.refusedAt ?: 0L }
-                .firstNotNullOfOrNull { sensor ->
-                    val device = devices[sensor] ?: return@firstNotNullOfOrNull null
-                    val ref = verified[sensor] ?: return@firstNotNullOfOrNull null
-                    value(sensor, device.sent)?.let {
-                        Pending(sensor, ref, SendPlan.settled(it, device.sent), SendPlan.Due.HEARTBEAT, device)
-                    }
-                },
-        )
+        // one device probes in every run while nothing gets through
+        val probe = probe(context, verified)
+        if (probe == null) settle(context)
+        return listOfNotNull(probe)
     }
+
+    /**
+     * A device to try the server with, the one which was left alone the longest. Only a number: a switch or a text
+     * which did not change is never sent again. With [besides], only one which was never refused and is not among them.
+     */
+    private fun probe(
+        context: RunContext, verified: Map<PhoneSensor, DeviceRef>, besides: Set<PhoneSensor>? = null,
+    ): Pending? {
+        val devices = context.record().devices
+        return open.filter { sensor ->
+            val device = devices[sensor]
+            sensor.threshold != null && context.sends(sensor) && device != null &&
+                device.problem != DeviceProblem.FORBIDDEN &&
+                (besides == null || (sensor !in besides && device.refusals == 0))
+        }
+            .sortedWith(compareBy({ devices[it]?.refusedAt ?: 0L }, { devices[it]?.sent?.at ?: 0L }))
+            .firstNotNullOfOrNull { sensor ->
+                val device = devices[sensor] ?: return@firstNotNullOfOrNull null
+                val ref = verified[sensor] ?: return@firstNotNullOfOrNull null
+                value(sensor, device.sent)?.let {
+                    Pending(sensor, ref, SendPlan.settled(it, device.sent), SendPlan.Due.HEARTBEAT, device)
+                }
+            }
+    }
+
+    /**
+     * Without a number to try the server with, it counts as silent only while a value which it did not take still
+     * differs from what it has. Else a value which went back would leave it silent for good.
+     */
+    private fun settle(context: RunContext) {
+        if (open.isEmpty()) return
+        val state = context.state()
+        val now = clock()
+        val waiting = context.record().devices.any { (sensor, device) ->
+            sensor in open && device.refusals > 0 && device.problem != DeviceProblem.FORBIDDEN &&
+                value(sensor, device.sent)?.let {
+                    SendPlan.due(sensor, device.sent, SendPlan.settled(it, device.sent), now, state.options(sensor).factor)
+                } == SendPlan.Due.CHANGED
+        }
+        if (!waiting) context.save { it.heardAgain() }
+    }
+
+    /** Nothing is silent any more, and no device waits for a server error. */
+    private fun ServerRecord.heardAgain() = copy(
+        silent = false,
+        devices = devices.mapValues { (_, device) ->
+            if (device.problem == DeviceProblem.FORBIDDEN) device else device.copy(refusals = 0, refusedAt = 0)
+        },
+    )
 
     /** What has to be told about the values which did not get through, else null. */
     private fun send(
@@ -330,90 +378,110 @@ class SensorRun(
             )
         var left = if (force) order.size else limits.updates
         var errorsInRow = 0
-        var failed = false
+        // the devices which the server answered with an error in this run
+        val failed = HashSet<PhoneSensor>()
+        var probed = false
         var accepted = false
         var redirected = false
-        for (next in order) {
-            val sensor = next.sensor
-            val ref = next.ref
-            val value = next.value
-            if (left == 0 || context.outOfTime()) break
-            if (!context.sends(sensor)) continue
-            val state = context.state()
-            if (waitsForWifi(state, sensor)) continue
-            val passage = passage(context, state, sensor)
-            // the look-up takes a while, in which the sensor can be turned off
-            if (passage.block != null || !context.sends(sensor)) continue
-            left--
-            val now = clock()
-            try {
-                context.api.update(ref.idx, value, passage.origin)
-            } catch (e: DeviceException) {
-                when (e.failure) {
-                    // checked again in the next run
-                    DeviceFailure.REJECTED -> {
-                        errorsInRow = 0
-                        context.save { record -> record.changed(sensor) { it.copy(sent = null) } }
-                        continue
+        val queue = ArrayDeque(order)
+        try {
+            while (true) {
+                // errors and nothing taken can be the server or those devices: one which was never refused tells which
+                if (queue.isEmpty() && !probed && failed.isNotEmpty() && !accepted) {
+                    probed = true
+                    probe(context, verified, failed)?.let {
+                        queue.add(it)
+                        left++
                     }
-                    // the account may not see or operate this one device. It ends the run, as each 403 can start a
-                    // login, and this device waits longer every time.
-                    DeviceFailure.FORBIDDEN -> {
-                        val nothingAccepted = !context.record().accepted
-                        context.save { record ->
-                            record.changed(sensor) {
-                                it.copy(
-                                    sent = null, problem = DeviceProblem.FORBIDDEN,
-                                    refusals = it.refusals + 1, refusedAt = now,
-                                )
+                }
+                val next = queue.removeFirstOrNull() ?: break
+                val sensor = next.sensor
+                val ref = next.ref
+                val value = next.value
+                if (left == 0 || context.outOfTime()) break
+                if (!context.sends(sensor)) continue
+                val state = context.state()
+                if (waitsForWifi(state, sensor)) continue
+                val passage = passage(context, state, sensor)
+                // the look-up takes a while, in which the sensor can be turned off
+                if (passage.block != null || !context.sends(sensor)) continue
+                left--
+                val now = clock()
+                try {
+                    context.api.update(ref.idx, value, passage.origin)
+                } catch (e: DeviceException) {
+                    when (e.failure) {
+                        // checked again in the next run
+                        DeviceFailure.REJECTED -> {
+                            errorsInRow = 0
+                            context.save { record -> record.changed(sensor) { it.copy(sent = null) } }
+                            continue
+                        }
+                        // the account may not see or operate this one device. It ends the run, as each 403 can start a
+                        // login, and this device waits longer every time.
+                        DeviceFailure.FORBIDDEN -> {
+                            val nothingAccepted = !context.record().accepted
+                            context.save { record ->
+                                record.changed(sensor) {
+                                    it.copy(
+                                        sent = null, problem = DeviceProblem.FORBIDDEN,
+                                        refusals = it.refusals + 1, refusedAt = now,
+                                    )
+                                }
                             }
+                            if (!nothingAccepted) throw StopRun(SensorResult.OK)
+                            // an account which may not operate anything: each device would cost a login of its own
+                            context.save { it.copy(authFailures = it.authFailures + 1, failedAt = now) }
+                            throw StopRun(SensorResult.NO_SWITCH_RIGHTS)
                         }
-                        if (!nothingAccepted) throw StopRun(SensorResult.OK)
-                        // an account which may not operate anything: each device would cost a login of its own
-                        context.save { it.copy(authFailures = it.authFailures + 1, failedAt = now) }
-                        throw StopRun(SensorResult.NO_SWITCH_RIGHTS)
-                    }
-                    // this device is skipped and waits longer every time; a server which fails for one after the
-                    // other ends the run
-                    DeviceFailure.SERVER_ERROR -> {
-                        context.save { record ->
-                            val counted = if (accepted) Int.MAX_VALUE else SensorBackoff.SILENT_FAILURES
-                            record.changed(sensor) {
-                                it.copy(refusals = minOf(it.refusals + 1, counted), refusedAt = now)
-                            }.copy(silent = record.silent || !accepted)
+                        // this device is skipped and waits longer every time; a server which fails for one after the
+                        // other ends the run
+                        DeviceFailure.SERVER_ERROR -> {
+                            context.save { record ->
+                                record.changed(sensor) { it.copy(refusals = it.refusals + 1, refusedAt = now) }
+                            }
+                            failed += sensor
+                            if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) {
+                                // also when the server took values before it began to fail
+                                context.save { it.copy(silent = true) }
+                                throw StopRun(SensorResult.NO_CONNECTION)
+                            }
+                            continue
                         }
-                        failed = true
-                        if (++errorsInRow >= SensorBackoff.SERVER_ERRORS) throw StopRun(SensorResult.NO_CONNECTION)
-                        continue
+                        // stays due, and the others still go
+                        DeviceFailure.ADDRESS_CHANGED -> continue
+                        // the same, and told: this value may not follow to where the server points
+                        DeviceFailure.REDIRECTED -> {
+                            redirected = true
+                            continue
+                        }
+                        else -> throw e
                     }
-                    // stays due, and the others still go
-                    DeviceFailure.ADDRESS_CHANGED -> continue
-                    // the same, and told: this value may not follow to where the server points
-                    DeviceFailure.REDIRECTED -> {
-                        redirected = true
-                        continue
+                }
+                errorsInRow = 0
+                accepted = true
+                // a device which the server answered with an error gets through again: the others need not wait either
+                val recovered = next.device.refusals > 0 && context.record().silent
+                context.save { record ->
+                    val all = if (recovered) record.heardAgain() else record
+                    all.changed(sensor) {
+                        it.copy(sent = Sent(value.nvalue, value.svalue, now, value.addressAt), problem = null, refusals = 0, refusedAt = 0)
+                    }.copy(accepted = true, authFailures = 0, failedAt = 0, failedRuns = 0, failedRunAt = 0, silent = false)
+                }
+                if (recovered) followUp()
+            }
+        } finally {
+            // nothing got through: the server is silent, and these devices wait an hour at most
+            if (failed.isNotEmpty() && !accepted) {
+                store.update(context.target, context.servers) { record ->
+                    failed.fold(record.copy(silent = true)) { next, sensor ->
+                        next.changed(sensor) { it.copy(refusals = minOf(it.refusals, SensorBackoff.SILENT_FAILURES)) }
                     }
-                    else -> throw e
                 }
             }
-            errorsInRow = 0
-            accepted = true
-            // a device which the server answered with an error gets through again: the others need not wait either
-            val recovered = next.device.refusals > 0 && context.record().silent
-            context.save { record ->
-                val all = if (!recovered) record else record.copy(
-                    devices = record.devices.mapValues { (_, device) ->
-                        if (device.problem == DeviceProblem.FORBIDDEN) device else device.copy(refusals = 0, refusedAt = 0)
-                    },
-                )
-                all.changed(sensor) {
-                    it.copy(sent = Sent(value.nvalue, value.svalue, now, value.addressAt), problem = null, refusals = 0, refusedAt = 0)
-                }.copy(accepted = true, authFailures = 0, failedAt = 0, failedRuns = 0, failedRunAt = 0, silent = false)
-            }
-            if (recovered) followUp()
         }
         return when {
-            failed && !accepted -> SensorResult.NO_CONNECTION
+            failed.isNotEmpty() && !accepted -> SensorResult.NO_CONNECTION
             redirected -> SensorResult.REDIRECTED
             // nothing was tried or nothing was taken since a server error: that is still what there is to tell
             !accepted && context.record().silent -> SensorResult.NO_CONNECTION

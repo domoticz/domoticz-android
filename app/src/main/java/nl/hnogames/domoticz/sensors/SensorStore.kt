@@ -200,7 +200,11 @@ class SensorStore(
     }
 
     /** For each location sensor which a run read, whether it got a position. */
-    fun positions(found: Map<PhoneSensor, Boolean>): Boolean = write { noPosition(it, found) }
+    fun positions(found: Map<PhoneSensor, Boolean>): Boolean = write { document ->
+        // in the same write: a sensor which was turned off during the run is not noted again
+        val state = state(document)
+        noPosition(document, found.mapValues { (sensor, got) -> got || !(state.on && state.chosen(sensor)) })
+    }
 
     fun noHome(missing: Boolean): Boolean = write { if (missing) it.put(NO_HOME, true) else it.remove(NO_HOME) }
 

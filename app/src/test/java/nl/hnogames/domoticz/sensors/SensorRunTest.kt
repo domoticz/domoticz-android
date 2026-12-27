@@ -389,6 +389,87 @@ class SensorRunTest {
         assertEquals(SensorResult.OK, store.state()!!.lastResult)
     }
 
+    private fun only(vararg sensors: PhoneSensor) =
+        PhoneSensor.values().forEach { store.setChoice(it, it in sensors) }
+
+    private fun refusals(sensor: PhoneSensor) = record().devices.getValue(sensor).refusals
+
+    @Test
+    fun oneBrokenDeviceIsNotASilentServer() {
+        phone.free = 5_000_000_000L
+        only(PhoneSensor.BATTERY_LEVEL, PhoneSensor.CHARGING, PhoneSensor.CONNECTION, PhoneSensor.FREE_STORAGE)
+        run()
+        val bad = server.device(PhoneSensor.BATTERY_LEVEL).idx
+        val healthy = server.device(PhoneSensor.FREE_STORAGE).idx
+        server.broken += "update $bad"
+        phone.level = 50
+        repeat(4) {
+            now += 25 * 60 * 60_000L
+            // the others went recently, so only the broken one is due
+            store.update(home, servers) { record ->
+                record.copy(devices = record.devices.mapValues { (sensor, device) ->
+                    val sent = device.sent!!
+                    if (sensor == PhoneSensor.BATTERY_LEVEL) device
+                    else device.copy(sent = Sent(sent.nvalue, sent.svalue, now))
+                })
+            }
+            server.calls.clear()
+            run()
+            assertEquals(SensorResult.OK, result())
+            assertEquals(listOf("update $bad", "update $healthy"), server.calls.filter { it.startsWith("update ") })
+            assertFalse(record().silent)
+        }
+        assertEquals(4, refusals(PhoneSensor.BATTERY_LEVEL))
+        assertEquals(0, retries)
+    }
+
+    @Test
+    fun withoutANumberNothingUnchangedIsSentAndTheWaitStaysShort() {
+        only(PhoneSensor.CHARGING, PhoneSensor.CONNECTION)
+        run()
+        val bad = server.device(PhoneSensor.CHARGING).idx
+        server.broken += "update $bad"
+        fun charging(on: Boolean) = store.update(home, servers) { record ->
+            val device = record.devices.getValue(PhoneSensor.CHARGING)
+            record.changed(PhoneSensor.CHARGING) {
+                it.copy(sent = if (on) device.sent else Sent(0, "", now))
+            }
+        }
+        val sent = record().devices.getValue(PhoneSensor.CHARGING).sent!!
+        charging(false)
+        repeat(4) {
+            now += 61 * 60_000
+            server.calls.clear()
+            run()
+            assertEquals(listOf("update $bad"), server.calls.filter { it.startsWith("update ") })
+            assertEquals(SensorResult.NO_CONNECTION, result())
+        }
+        assertEquals(SensorBackoff.SILENT_FAILURES, refusals(PhoneSensor.CHARGING))
+        // while it waits, still not told well
+        now += 60_000
+        run()
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        // the value went back to what the server has: nothing is waiting for it any more
+        store.update(home, servers) { record -> record.changed(PhoneSensor.CHARGING) { it.copy(sent = sent) } }
+        server.calls.clear()
+        run()
+        assertEquals(0, server.count("update "))
+        assertEquals(SensorResult.OK, result())
+    }
+
+    @Test
+    fun aServerWhichFailsAfterTakingAValueIsSilent() {
+        choose(5)
+        run()
+        allDue()
+        var taken = 0
+        server.onCall = { if (it.startsWith("update ") && ++taken == 1) server.broken += "update " }
+        now += 60_000
+        run(force = true)
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        assertTrue(record().silent)
+    }
+
     @Test
     fun aRunInWhichNothingGotThroughIsNotAGoodOne() {
         store.setChoice(PhoneSensor.CHARGING, false)
@@ -447,7 +528,8 @@ class SensorRunTest {
         now += 60 * 60_000
         run()
         assertEquals(good.lastOkAt, store.state()!!.lastOkAt)
-        assertEquals(good.heard, store.state()!!.heard)
+        // held back, not missing: no overdue warning
+        assertEquals(now, store.state()!!.heard.wall)
     }
 
     @Test
