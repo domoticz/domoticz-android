@@ -232,6 +232,10 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
                 status = context.getString(intervalName(row.interval)),
                 note = context.getString(R.string.sensors_interval_note), click = click,
             )
+            SensorsSetting.FASTER -> bind(
+                view, R.drawable.sync_24px, context.getString(R.string.sensors_faster),
+                note = context.getString(R.string.sensors_faster_note), checked = row.checked, click = click,
+            )
             SensorsSetting.SEND_NOW -> bind(
                 view, R.drawable.send_24px, context.getString(R.string.sensors_send_now), click = click,
             )

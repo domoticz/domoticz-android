@@ -29,7 +29,7 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE }
 
-enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, SEND_NOW }
+enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW }
 
 sealed class SensorsRow {
     /** [devicesStay] says that turning off left devices in Domoticz. */
@@ -44,7 +44,9 @@ sealed class SensorsRow {
         val signIn: Boolean = false,
     ) : SensorsRow()
 
-    data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0) :
+    data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0,
+        /** For a setting which is a switch. */
+        val checked: Boolean = false) :
         SensorsRow()
 
     /**
@@ -198,6 +200,7 @@ object SensorsModel {
                 known.hardwareName == null,
             )
             rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
+            rows += SensorsRow.Setting(SensorsSetting.FASTER, "", true, checked = state.faster)
             rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
         }
 

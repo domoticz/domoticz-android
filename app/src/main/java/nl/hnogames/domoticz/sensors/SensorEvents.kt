@@ -1,0 +1,158 @@
+package nl.hnogames.domoticz.sensors
+
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.util.Log
+import androidx.core.content.ContextCompat
+import nl.hnogames.domoticz.billing.EntitlementRepository
+
+/**
+ * Changes of the phone which are sent soon after they happen, with the sensors they change. The screen and the lock
+ * change too often for the log of Domoticz.
+ */
+enum class SensorEvent(vararg changed: PhoneSensor) {
+    CHARGER(
+        PhoneSensor.CHARGING, PhoneSensor.CHARGER, PhoneSensor.BATTERY_STATE, PhoneSensor.BATTERY_POWER,
+        PhoneSensor.CHARGE_TIME_LEFT,
+    ),
+    AUDIO_OUTPUT(PhoneSensor.HEADPHONES),
+    RINGER(PhoneSensor.RINGER),
+    DO_NOT_DISTURB(PhoneSensor.DO_NOT_DISTURB),
+    POWER_SAVING(PhoneSensor.POWER_SAVING);
+
+    val sensors: List<PhoneSensor> = changed.toList()
+
+    companion object {
+        /** The events worth listening for: those of which a sensor is sent. */
+        fun wanted(state: SensorState?, paused: Boolean): Set<SensorEvent> {
+            if (state == null || !state.on) return emptySet()
+            return values().filter { event ->
+                event.sensors.any { SensorPolicy.sends(it, state.chosen(it), paused) }
+            }.toSet()
+        }
+    }
+}
+
+/** Events which follow each other closely make one run: the first starts the wait. */
+class EventBatch(private val later: (Long, () -> Unit) -> Unit, private val run: () -> Unit) {
+    private var waiting = false
+
+    fun add() {
+        synchronized(this) {
+            if (waiting) return
+            waiting = true
+        }
+        later(WAIT_MILLIS) {
+            synchronized(this) { waiting = false }
+            run()
+        }
+    }
+
+    companion object {
+        const val WAIT_MILLIS = 10_000L
+    }
+}
+
+/**
+ * Listens while Android keeps the app in memory; nothing here keeps it there. Follows the sensors which are on,
+ * through the changes of what is stored.
+ */
+object SensorEvents {
+    private const val TAG = "SensorEvents"
+    private val handler = Handler(Looper.getMainLooper())
+    private var listening: Set<SensorEvent> = emptySet()
+    private var receiver: BroadcastReceiver? = null
+    private var audio: AudioDeviceCallback? = null
+    private var batch: EventBatch? = null
+
+    // held here, as the preferences keep their listeners weakly
+    private var stored: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    /** Called once, when the process starts. Does its work after the start. */
+    @JvmStatic
+    fun start(context: Context) {
+        val app = context.applicationContext
+        handler.post {
+            if (stored != null) return@post
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> apply(app) }
+            stored = listener
+            batch = EventBatch({ millis, block -> handler.postDelayed(block, millis) }) {
+                SensorScheduler.runNow(app)
+            }
+            app.getSharedPreferences(SensorStore.FILE, Context.MODE_PRIVATE)
+                .registerOnSharedPreferenceChangeListener(listener)
+            apply(app)
+        }
+    }
+
+    private fun apply(context: Context) {
+        try {
+            val wanted = SensorEvent.wanted(SensorStore.of(context).state(), EntitlementRepository.isPaused())
+            if (wanted == listening) return
+            stop(context)
+            listening = wanted
+            listen(context, wanted)
+        } catch (e: Exception) {
+            Log.e(TAG, "Listening failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun listen(context: Context, events: Set<SensorEvent>) {
+        val filter = IntentFilter()
+        if (SensorEvent.CHARGER in events) {
+            filter.addAction(Intent.ACTION_POWER_CONNECTED)
+            filter.addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }
+        if (SensorEvent.RINGER in events) filter.addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+        if (SensorEvent.DO_NOT_DISTURB in events) {
+            filter.addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+        }
+        if (SensorEvent.POWER_SAVING in events) filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        if (filter.countActions() > 0) {
+            val changes = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    // the last state, repeated on registering, is no change
+                    if (!isInitialStickyBroadcast) batch?.add()
+                }
+            }
+            ContextCompat.registerReceiver(context, changes, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            receiver = changes
+        }
+        if (SensorEvent.AUDIO_OUTPUT in events) {
+            val manager = context.getSystemService(AudioManager::class.java) ?: return
+            val devices = object : AudioDeviceCallback() {
+                // registering reports what is already there
+                private var first = true
+
+                override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) {
+                    if (!first) batch?.add()
+                    first = false
+                }
+
+                override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) {
+                    batch?.add()
+                }
+            }
+            manager.registerAudioDeviceCallback(devices, handler)
+            audio = devices
+        }
+    }
+
+    private fun stop(context: Context) {
+        receiver?.let { context.unregisterReceiver(it) }
+        receiver = null
+        audio?.let { context.getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(it) }
+        audio = null
+        listening = emptySet()
+    }
+}

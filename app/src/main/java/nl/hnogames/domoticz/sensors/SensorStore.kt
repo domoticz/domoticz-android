@@ -109,6 +109,8 @@ class SensorState(
     val lastOkAt: Long = 0,
     /** When the app coming to the screen last asked for a run. */
     val foregroundAt: Long = 0,
+    /** Also every few minutes while charging. */
+    val faster: Boolean = false,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -134,6 +136,8 @@ class SensorStore(private val prefs: SensorPrefs) {
     }
 
     fun setInterval(minutes: Int): Boolean = write { it.put(INTERVAL, minutes) }
+
+    fun setFaster(faster: Boolean): Boolean = write { it.put(FASTER, faster) }
 
     fun setChoice(sensor: PhoneSensor, chosen: Boolean): Boolean = write {
         it.put(CHOICES, (it.optJSONObject(CHOICES) ?: JSONObject()).put(sensor.id, chosen))
@@ -275,6 +279,7 @@ class SensorStore(private val prefs: SensorPrefs) {
             options = options(document),
             lastOkAt = document.optLong(OK_AT),
             foregroundAt = document.optLong(FOREGROUND_AT),
+            faster = document.optBoolean(FASTER),
         )
     }
 
@@ -394,6 +399,7 @@ class SensorStore(private val prefs: SensorPrefs) {
         private const val KEY = "state"
         private const val ON = "on"
         private const val INTERVAL = "interval"
+        private const val FASTER = "faster"
         private const val CHOICES = "choices"
         private const val OPTIONS = "options"
         private const val OK_AT = "okAt"

@@ -406,6 +406,11 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 SensorStore.INTERVALS.map { getString(SensorsAdapter.intervalName(it)) },
                 intArrayOf(SensorStore.INTERVALS.indexOf(state.intervalMinutes)), false,
             )
+            SensorsSetting.FASTER -> {
+                store.setFaster(!state.faster)
+                SensorScheduler.apply(this)
+                refresh()
+            }
             SensorsSetting.SEND_NOW -> {
                 change(SensorActions::tryAgain)
                 SensorScheduler.runNow(this, force = true)

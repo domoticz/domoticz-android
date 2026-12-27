@@ -32,6 +32,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         } catch (e: Exception) {
             Log.e(TAG, "Sensor run failed: ${e.javaClass.simpleName}")
         }
+        if (!isStopped && inputData.getBoolean(SensorScheduler.KEY_FASTER, false)) {
+            SensorScheduler.nextFaster(applicationContext)
+        }
         return Result.success()
     }
 

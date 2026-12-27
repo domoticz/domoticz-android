@@ -2245,6 +2245,8 @@
     <string name="sensors_add_server">Add server</string>
     <string name="sensors_settings_summary">Send battery, connection and more to Domoticz</string>
     <string name="sensors_banner_overdue">No successful update for a while. Android may be holding the app back to save battery, or the app was force stopped. To help, set the battery use of this app to unrestricted.</string>
+    <string name="sensors_faster">Faster while charging</string>
+    <string name="sensors_faster_note">About every 5 minutes. This also means more work for your Domoticz server. Changes such as plugging in are also sent soon, but only while Android keeps the app in memory: unplugging can take until the next normal run.</string>
     <string name="sensors_battery_settings">Battery settings</string>
     <string name="sensors_turn_on_all">Turn on all</string>
     <string name="sensors_turn_off_all">Turn off all</string>

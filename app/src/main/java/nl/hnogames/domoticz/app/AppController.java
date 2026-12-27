@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.app;
 
 import android.widget.Toast;
 import nl.hnogames.domoticz.sensors.ForegroundRun;
+import nl.hnogames.domoticz.sensors.SensorEvents;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
@@ -166,6 +167,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         mSharedPrefs = new SharedPrefUtil(this);
         // before any receiver, tile, widget or service of this process can fire
         EntitlementRepository.load(PrefsEntitlementStore.of(this));
+        SensorEvents.start(this);
         RoutineUpgrade.atStart(this);
         ThemeManager.applyNightMode(this);
         SerializableManager.removeUnreadCaches(this);

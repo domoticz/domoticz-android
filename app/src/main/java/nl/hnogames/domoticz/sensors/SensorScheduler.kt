@@ -12,11 +12,17 @@ import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/** The periodic run and the run asked for now. WorkManager keeps both over a restart and an update. */
+/**
+ * The periodic run, the run asked for now and the chain of runs while charging. WorkManager keeps them over a restart
+ * and an update.
+ */
 object SensorScheduler {
     const val PERIODIC_NAME = "phone_sensors"
     const val ONCE_NAME = "phone_sensors_now"
+    const val FASTER_NAME = "phone_sensors_charging"
     const val KEY_FORCE = "force"
+    const val KEY_FASTER = "faster"
+    private const val FASTER_MINUTES = 5L
     private const val TAG = "SensorScheduler"
 
     private fun constraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -29,12 +35,41 @@ object SensorScheduler {
             if (!state.on) {
                 work.cancelUniqueWork(PERIODIC_NAME)
                 work.cancelUniqueWork(ONCE_NAME)
+                work.cancelUniqueWork(FASTER_NAME)
                 return
             }
             val request = PeriodicWorkRequest.Builder(
                 SensorWorker::class.java, state.intervalMinutes.toLong(), TimeUnit.MINUTES,
             ).setConstraints(constraints()).build()
             work.enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+            if (goesFaster(state)) {
+                // no delay for the first one, so that plugging in is noticed soon; a chain which is there is left
+                work.enqueueUniqueWork(FASTER_NAME, ExistingWorkPolicy.KEEP, fasterRequest(0))
+            } else {
+                work.cancelUniqueWork(FASTER_NAME)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    /** Whether the chain of runs while charging should be there. */
+    fun goesFaster(state: SensorState?): Boolean = state != null && state.on && state.faster
+
+    private fun fasterRequest(delayMinutes: Long) = OneTimeWorkRequest.Builder(SensorWorker::class.java)
+        .setConstraints(
+            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresCharging(true).build(),
+        )
+        .setInitialDelay(delayMinutes, TimeUnit.MINUTES)
+        .setInputData(Data.Builder().putBoolean(KEY_FASTER, true).build())
+        .build()
+
+    /** The next run of the chain, appended to the one which is going. */
+    fun nextFaster(context: Context) {
+        try {
+            if (!goesFaster(SensorStore.of(context).state())) return
+            WorkManager.getInstance(context.applicationContext)
+                .enqueueUniqueWork(FASTER_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, fasterRequest(FASTER_MINUTES))
         } catch (e: Exception) {
             Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
         }

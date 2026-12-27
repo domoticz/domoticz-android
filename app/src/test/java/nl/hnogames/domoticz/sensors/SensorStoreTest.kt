@@ -258,6 +258,13 @@ class SensorStoreTest {
     }
 
     @Test
+    fun fasterWhileChargingIsOffUntilChosen() {
+        assertFalse(store.state()!!.faster)
+        store.setFaster(true)
+        assertTrue(store.state()!!.faster)
+    }
+
+    @Test
     fun aResetMakesDamagedDataUsableAgain() {
         prefs.document = "{"
         assertNull(store.state())
