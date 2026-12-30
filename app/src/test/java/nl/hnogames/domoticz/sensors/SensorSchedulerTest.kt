@@ -3,12 +3,16 @@ package nl.hnogames.domoticz.sensors
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkInfo.State
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 class SensorSchedulerTest {
     private fun policy(vararg queued: State, force: Boolean = false) =
@@ -98,6 +102,47 @@ class SensorSchedulerTest {
         assertEquals(2_000L, left())
         now += 3_000_000_000L
         assertEquals(0L, left())
+    }
+
+    @Test(timeout = 10_000)
+    fun aRunWhoseReadFailsIsAppendedAlsoAForcedOne() {
+        val policies = ArrayList<ExistingWorkPolicy>()
+        val failed = CompletableFuture<List<State>>().apply { completeExceptionally(IllegalStateException()) }
+        SensorScheduler.join(
+            failed, { it }, { SensorScheduler.nowPolicy(it, true) }, { policies.add(it); over(Unit) },
+            { 10 }, SensorScheduler.Unread(), true,
+        )
+        assertEquals(listOf(ExistingWorkPolicy.APPEND_OR_REPLACE), policies)
+    }
+
+    @Test(timeout = 10_000)
+    fun anAppendedRunIsWaitedForSoThatTheCallerIsNotStoppedBeforeItIsSaved() {
+        val saving = CompletableFuture<Unit>()
+        val returned = CountDownLatch(1)
+        val caller = thread {
+            SensorScheduler.join(
+                CompletableFuture<List<State>>(), { it }, SensorScheduler::soonPolicy, { saving },
+                { 0 }, SensorScheduler.Unread(), false, { 8_000 },
+            )
+            returned.countDown()
+        }
+        assertFalse(returned.await(200, TimeUnit.MILLISECONDS))
+        saving.complete(Unit)
+        caller.join()
+        assertEquals(0L, returned.count)
+    }
+
+    @Test
+    fun theWaitForATurnCountsAgainstTheDeadlines() {
+        var now = 7_000_000_000L
+        val waiting = ArrayList<Runnable>()
+        var seen: Pair<Long, Long>? = null
+        SensorScheduler.inQueueBounded({ waiting.add(it) }, {}, { now }) { left, appendLeft ->
+            seen = left() to appendLeft()
+        }
+        now += 3_000_000_000L
+        waiting.removeAt(0).run()
+        assertEquals(2_000L to 4_000L, seen)
     }
 
     @Test

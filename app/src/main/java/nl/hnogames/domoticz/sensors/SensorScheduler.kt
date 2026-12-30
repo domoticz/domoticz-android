@@ -11,6 +11,7 @@ import androidx.work.OneTimeWorkRequest
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -35,6 +36,8 @@ object SensorScheduler {
     private const val SOON_SECONDS = 10L
     /** For all which queueing takes, the wait for its turn too: a broadcast may be held 10 seconds. */
     private const val QUEUE_MS = 5_000L
+    /** On top of [QUEUE_MS], for saving a run which is appended without knowing what is queued. */
+    private const val APPEND_MS = 2_000L
     private const val TAG = "SensorScheduler"
 
     private fun constraints() = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -124,6 +127,16 @@ object SensorScheduler {
         return { TimeUnit.NANOSECONDS.toMillis(end - nanos()).coerceAtLeast(0) }
     }
 
+    /** As [inQueue], with both deadlines counted from this call, so that the wait for a turn counts too. */
+    internal fun inQueueBounded(
+        queue: Executor, done: () -> Unit, nanos: () -> Long = System::nanoTime,
+        work: (left: () -> Long, appendLeft: () -> Long) -> Unit,
+    ) {
+        val left = timeLeft(QUEUE_MS, nanos)
+        val appendLeft = timeLeft(QUEUE_MS + APPEND_MS, nanos)
+        inQueue(queue, done) { work(left, appendLeft) }
+    }
+
     /**
      * The runs of one name which were queued without knowing what is queued. While such a one is not kept yet, another
      * like it is left out, so that they do not pile up behind a stuck database. A forced one is not left out for one
@@ -133,10 +146,11 @@ object SensorScheduler {
         private var last: Future<*>? = null
         private var forced = false
 
-        fun enqueue(force: Boolean, enqueue: () -> Future<*>) {
-            if (last?.isDone == false && (forced || !force)) return
-            last = enqueue()
+        /** The run which was queued, or the one it was left to. */
+        fun enqueue(force: Boolean, enqueue: () -> Future<*>): Future<*> {
+            last?.let { if (!it.isDone && (forced || !force)) return it }
             forced = force
+            return enqueue().also { last = it }
         }
     }
 
@@ -145,19 +159,29 @@ object SensorScheduler {
 
     /**
      * Enqueues as [policy] says for the [queued] ones. Each wait is at most what is [left] in milliseconds, so that a
-     * stuck database does not hold the caller: then this throws. When what is queued cannot be read in that time, the
-     * run is appended all the same, through [unread] and without waiting, so that it is not lost.
+     * stuck database does not hold the caller: then this throws. When what is queued cannot be read, in that time or
+     * at all, the run is appended all the same, through [unread], so that it is not lost. It is waited for at most
+     * [appendLeft]: Android may stop the caller's process once it is told that this is over.
      */
     internal fun <T> join(
         queued: Future<out List<T>>, state: (T) -> WorkInfo.State,
         policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, enqueue: (ExistingWorkPolicy) -> Future<*>,
-        left: () -> Long, unread: Unread, force: Boolean,
+        left: () -> Long, unread: Unread, force: Boolean, appendLeft: () -> Long = left,
     ) {
+        fun append() {
+            val kept = unread.enqueue(force) { enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE) }
+            try {
+                kept.get(appendLeft(), TimeUnit.MILLISECONDS)
+            } catch (e: TimeoutException) {
+                // it stays queued and may still be saved
+            }
+        }
         val states = try {
             queued.get(left(), TimeUnit.MILLISECONDS).map(state)
         } catch (e: TimeoutException) {
-            unread.enqueue(force) { enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE) }
-            return
+            return append()
+        } catch (e: ExecutionException) {
+            return append()
         }
         policy(states)?.let { enqueue(it).get(left(), TimeUnit.MILLISECONDS) }
     }
@@ -210,13 +234,12 @@ object SensorScheduler {
         policy: (List<WorkInfo.State>) -> ExistingWorkPolicy?, done: () -> Unit = {}, force: Boolean = false,
     ) {
         val work = WorkManager.getInstance(context.applicationContext)
-        val left = timeLeft(QUEUE_MS)
-        inQueue(queue, done) {
+        inQueueBounded(queue, done) { left, appendLeft ->
             try {
                 join(
                     work.getWorkInfosForUniqueWork(name), { it.state }, policy,
                     { work.enqueueUniqueWork(name, it, request).result },
-                    left, unread.getOrPut(name) { Unread() }, force,
+                    left, unread.getOrPut(name) { Unread() }, force, appendLeft,
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Scheduling failed: ${e.javaClass.simpleName}")
