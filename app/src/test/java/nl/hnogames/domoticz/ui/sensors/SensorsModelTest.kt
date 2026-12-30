@@ -28,7 +28,8 @@ import org.junit.Test
 
 class SensorsModelTest {
     private var stored: String? = null
-    private val store = SensorStore(moment = { Moment(0) }, prefs = object : SensorPrefs {
+    private var moment = Moment(0)
+    private val store = SensorStore(moment = { moment }, prefs = object : SensorPrefs {
         override fun get(key: String) = stored
         override fun put(key: String, value: String): Boolean {
             stored = value
@@ -83,11 +84,12 @@ class SensorsModelTest {
         consented: Boolean = true,
         needs: (PhoneSensor) -> SensorNeeds = { it.needs },
         available: (PhoneSensor) -> Boolean = { true },
+        unrestricted: Boolean = false,
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
         { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now, onWifi = onWifi,
         blocked = blocked, consented = consented, needs = needs,
-        available = available,
+        available = available, unrestricted = unrestricted,
     )
 
     /** The battery level stands for a location sensor. */
@@ -419,6 +421,68 @@ class SensorsModelTest {
         store.setChoice(PhoneSensor.CHARGER, true)
         store.setOn(false)
         assertFalse(rows(paused = true).master().freeOnly)
+    }
+
+    private fun stopped(rows: List<SensorsRow>) = rows.filterIsInstance<SensorsRow.Stopped>().singleOrNull()?.hours
+
+    /** A last good run at [at], and a run which starts at [now]. */
+    private fun silent(now: Moment, at: Moment = Moment(1_000, 1_000, 1)) {
+        store.setOn(true)
+        moment = at
+        store.setResult(SensorResult.OK, at.wall)
+        moment = now
+        store.noteSilence(false)
+    }
+
+    @Test
+    fun updatesWhichStoppedAreToldAfterTheyGoAgainUntilDismissed() {
+        val hour = 3_600_000L
+        silent(Moment(5 * hour + 1_000, 5 * hour + 1_000, 1))
+        store.setResult(SensorResult.OK, moment.wall)
+        assertEquals(5, stopped(rows(now = moment.wall)))
+        assertNull(stopped(rows(now = moment.wall, unrestricted = true)))
+        // a run which was in time keeps it
+        store.noteSilence(false)
+        assertEquals(5, stopped(rows(now = moment.wall)))
+        store.dismissSilence()
+        assertNull(stopped(rows(now = moment.wall)))
+    }
+
+    @Test
+    fun aDismissedSilenceStaysSoWhileItLasts() {
+        val hour = 3_600_000L
+        silent(Moment(5 * hour, 5 * hour, 1))
+        store.dismissSilence()
+        moment = Moment(8 * hour, 8 * hour, 1)
+        store.noteSilence(false)
+        assertEquals(0L, store.state()!!.stopped)
+    }
+
+    @Test
+    fun theSilenceIsCountedOverARestartAndAClockWhichWasSetBack() {
+        val hour = 3_600_000L
+        silent(Moment(10 * hour, 60_000, 2), Moment(hour, hour, 1))
+        assertEquals(9 * hour, store.state()!!.stopped)
+        store.setOn(false)
+        assertEquals(0L, store.state()!!.stopped)
+        silent(Moment(hour, 10_000, 2), Moment(3 * hour, hour, 1))
+        assertEquals(2 * hour, store.state()!!.stopped)
+    }
+
+    @Test
+    fun nothingIsNotedWhileSensorsAreOffOrOnTime() {
+        store.noteSilence(false)
+        assertEquals(0L, store.state()!!.stopped)
+        silent(Moment(60_000, 60_000, 1))
+        assertEquals(0L, store.state()!!.stopped)
+    }
+
+    @Test
+    fun theBatteryUseHasARowAndItsHintIsSaidOnce() {
+        assertFalse(rows().setting(SensorsSetting.BATTERY).checked)
+        assertTrue(rows(unrestricted = true).setting(SensorsSetting.BATTERY).checked)
+        assertTrue(store.takeBatteryHint())
+        assertFalse(store.takeBatteryHint())
     }
 
     @Test

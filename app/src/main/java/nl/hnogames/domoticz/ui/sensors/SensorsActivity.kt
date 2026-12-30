@@ -11,6 +11,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.os.Build
+import android.os.PowerManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.Menu
@@ -257,6 +258,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 serverGone = state?.server != null && target == null,
                 serverCount = servers.count(SensorsModel::isConfigured),
                 paused = EntitlementRepository.isPaused(),
+                unrestricted = unrestricted(),
                 busy = busy,
                 defaultPhoneName = Build.MODEL.orEmpty(),
                 read = readings::seen,
@@ -407,6 +409,26 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         ) {
             manager.request(Feature.LOCAL_NETWORK)
         }
+        if (!unrestricted() && store.takeBatteryHint()) {
+            AppMessages.show(
+                this,
+                AppMessage(
+                    getString(R.string.sensors_battery_hint), MessageKind.INFO, true,
+                    getString(R.string.sensors_battery_settings), ::appSettings,
+                ),
+                findViewById(R.id.sensor_list),
+            )
+        }
+        refresh()
+    }
+
+    private fun unrestricted(): Boolean =
+        getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(packageName) == true
+
+    override fun batterySettings() = appSettings()
+
+    override fun dismissStopped() {
+        store.dismissSilence()
         refresh()
     }
 
@@ -465,6 +487,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 SensorScheduler.apply(this)
                 refresh()
             }
+            SensorsSetting.BATTERY -> appSettings()
             SensorsSetting.RUNS -> SensorRunsDialog.show(supportFragmentManager)
             SensorsSetting.REMOVE -> removal.start(null)
             SensorsSetting.SEND_NOW -> {

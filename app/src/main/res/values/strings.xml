@@ -2141,6 +2141,14 @@
     <string name="sensors_waiting">Waiting for a connection</string>
     <string name="sensors_devices_stay">The devices stay in Domoticz. You can delete them there.</string>
     <string name="sensors_free_only">Only the free sensors are sent</string>
+    <plurals name="sensors_stopped">
+        <item quantity="one">Updates stopped for %d hour.</item>
+        <item quantity="other">Updates stopped for %d hours.</item>
+    </plurals>
+    <string name="sensors_battery_use">Battery use</string>
+    <string name="sensors_battery_optimised">Optimised</string>
+    <string name="sensors_battery_unrestricted">Unrestricted</string>
+    <string name="sensors_battery_hint">To keep the sensors updating, set the battery use of this app to unrestricted.</string>
     <string name="sensors_runs">Last runs</string>
     <string name="sensors_runs_note">When the sensors were sent, and how that went.</string>
     <string name="sensors_runs_none">No runs yet.</string>

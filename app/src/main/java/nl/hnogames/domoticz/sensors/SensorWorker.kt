@@ -63,6 +63,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         val store = SensorStore.of(context)
         val state = store.state() ?: return
         if (!state.on) return
+        store.noteSilence(EntitlementRepository.isPaused())
         Handler(Looper.getMainLooper()).post { AppController.refreshEntitlementIfOld() }
         val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
         val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }

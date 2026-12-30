@@ -46,7 +46,7 @@ enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNR
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
     NOT_LISTENING }
 
-enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, RUNS, REMOVE }
+enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
 
 sealed class SensorsRow {
     /**
@@ -67,6 +67,9 @@ sealed class SensorsRow {
         /** Until when nothing is sent by itself; 0 when sending is not paused. */
         val pausedUntil: Long = 0,
     ) : SensorsRow()
+
+    /** Updates had stopped for this many hours. */
+    data class Stopped(val hours: Int) : SensorsRow()
 
     data class Setting(val setting: SensorsSetting, val value: String, val enabled: Boolean, val interval: Int = 0,
         /** For a setting which is a switch. */
@@ -113,6 +116,7 @@ sealed class SensorsRow {
         get() = when (this) {
             is Master -> "master"
             is Banner -> "banner"
+            is Stopped -> "stopped"
             is Setting -> "setting:$setting"
             is Header -> "header:$id"
             is Sensor -> "sensor:$sensor"
@@ -197,6 +201,8 @@ object SensorsModel {
         needs: (PhoneSensor) -> SensorNeeds = { it.needs },
         /** False for a sensor whose permission this phone cannot give. */
         available: (PhoneSensor) -> Boolean = { true },
+        /** Whether the battery use of the app is unrestricted. */
+        unrestricted: Boolean = false,
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -240,6 +246,11 @@ object SensorsModel {
             )
         }
 
+        // not next to the banner which says that they are stopped now
+        if (!searching && state.on && !unrestricted && state.stopped > 0 && shown != SensorsBanner.OVERDUE) {
+            rows += SensorsRow.Stopped((state.stopped / 3_600_000L).toInt().coerceAtLeast(1))
+        }
+
         if (!searching) {
             rows += SensorsRow.Setting(SensorsSetting.SERVER, server, serverGone || serverCount > 1)
             rows += SensorsRow.Setting(
@@ -251,6 +262,7 @@ object SensorsModel {
             rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
             rows += SensorsRow.Setting(SensorsSetting.FASTER, "", true, checked = state.faster)
             rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
+            rows += SensorsRow.Setting(SensorsSetting.BATTERY, "", true, checked = unrestricted)
             rows += SensorsRow.Setting(SensorsSetting.RUNS, "", true)
         }
 

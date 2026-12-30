@@ -31,6 +31,8 @@ interface SensorsClicks {
     fun bannerOther(banner: SensorsBanner)
     fun createAgain(sensor: PhoneSensor)
     fun resetStorage()
+    fun batterySettings()
+    fun dismissStopped()
     fun group(id: String)
 }
 
@@ -82,6 +84,12 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
                 checked = row.on, click = clicks::master,
             )
             is SensorsRow.Banner -> banner(view, row)
+            is SensorsRow.Stopped -> bind(
+                view, R.drawable.error_outline_24px,
+                context.resources.getQuantityString(R.plurals.sensors_stopped, row.hours, row.hours),
+                first = R.string.sensors_battery_settings to clicks::batterySettings,
+                second = R.string.routine_item_dismiss to clicks::dismissStopped,
+            )
             is SensorsRow.Setting -> setting(view, row)
             is SensorsRow.Sensor -> sensor(view, row)
             SensorsRow.NoMatch ->
@@ -255,6 +263,13 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorsSetting.REMOVE -> bind(
                 view, R.drawable.error_outline_24px, context.getString(R.string.sensors_remove),
                 note = context.getString(R.string.sensors_remove_note), click = click,
+            )
+            SensorsSetting.BATTERY -> bind(
+                view, R.drawable.settings_24px, context.getString(R.string.sensors_battery_use),
+                status = context.getString(
+                    if (row.checked) R.string.sensors_battery_unrestricted else R.string.sensors_battery_optimised,
+                ),
+                click = click,
             )
             SensorsSetting.RUNS -> bind(
                 view, R.drawable.sync_24px, context.getString(R.string.sensors_runs),

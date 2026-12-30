@@ -151,6 +151,8 @@ class SensorState(
     val noAddress: Boolean = false,
     /** The event sensors for which Play services last refused to listen. */
     val notListening: Set<PhoneSensor> = emptySet(),
+    /** How long updates had stopped, in milliseconds, as the user still has to see it; else 0. */
+    val stopped: Long = 0,
 ) {
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
@@ -179,6 +181,7 @@ class SensorStore(
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
         if (on) hear(it) else it.remove(HEARD)
+        if (!on) it.remove(GAP)
     }
 
     fun setInterval(minutes: Int): Boolean = write {
@@ -380,7 +383,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -404,6 +407,26 @@ class SensorStore(
     fun clearResult(): Boolean = write {
         it.remove(RESULT)
         it.remove(RESULT_AT)
+    }
+
+    /**
+     * Called when a run starts, before anything moves [SensorState.heard]: keeps a long silence, so that it can still
+     * be told once updates go again. One which was dismissed stays so while it lasts.
+     */
+    fun noteSilence(paused: Boolean): Boolean = write {
+        val state = state(it)
+        val millis = SensorPolicy.silence(state, paused, moment()) ?: return@write
+        val before = it.optJSONObject(GAP)
+        val dismissed = before != null && before.optLong(SINCE) == state.heard.wall && before.optBoolean(DISMISSED)
+        it.put(GAP, JSONObject().put(SINCE, state.heard.wall).put(MILLIS, millis).put(DISMISSED, dismissed))
+    }
+
+    fun dismissSilence(): Boolean = write { it.optJSONObject(GAP)?.put(DISMISSED, true) }
+
+    /** True only the first time, for what is said once when sensors are turned on. */
+    fun takeBatteryHint(): Boolean = synchronized(LOCK) {
+        if (load()?.optBoolean(BATTERY_TOLD) != false) return false
+        write { it.put(BATTERY_TOLD, true) }
     }
 
     /** A run found nothing to send. */
@@ -559,6 +582,7 @@ class SensorStore(
             noHome = document.optBoolean(NO_HOME),
             noAddress = document.optInt(ADDRESS_FAILS) >= NO_ADDRESS_AT,
             notListening = notListening(document),
+            stopped = document.optJSONObject(GAP)?.takeIf { !it.optBoolean(DISMISSED) }?.optLong(MILLIS) ?: 0L,
         )
     }
 
@@ -692,6 +716,11 @@ class SensorStore(
         private const val OPTIONS = "options"
         private const val OK_AT = "okAt"
         private const val HEARD = "heard"
+        private const val GAP = "gap"
+        private const val SINCE = "since"
+        private const val MILLIS = "millis"
+        private const val DISMISSED = "dismissed"
+        private const val BATTERY_TOLD = "batteryTold"
         private const val CONSENT = "consent"
         private const val HOSTS = "hosts"
         private const val SILENT = "silent"
