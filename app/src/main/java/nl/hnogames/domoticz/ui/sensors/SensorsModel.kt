@@ -28,12 +28,13 @@ import java.util.Locale
 /** What needs the user's attention. In the order of urgency: only the first one shows. */
 enum class SensorsBanner {
     NO_SERVER, SIGN_IN, NO_RIGHTS, NO_SWITCH_RIGHTS, EXISTING_PHONE, HARDWARE_UNKNOWN, SERVER_GONE, LOCAL_NETWORK, NO_CONNECTION, REFUSED, FAILED, REDIRECTED,
+    /** Premium ended and a chosen sensor needs it. Above the ones below, as sending less explains more than they do. */
+    PAUSED,
     /** The location warning was not agreed to for this server. */
     CONFIRM_LOCATION,
     OVERDUE,
     /** Sending waits after a refusal, and nothing above says why. */
     HELD,
-    PAUSED,
 }
 
 /** The run asked for now, as WorkManager has it. */
@@ -48,9 +49,14 @@ enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNR
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
 
 sealed class SensorsRow {
-    /** [devicesStay] says that turning off left devices in Domoticz. */
-    data class Master(val on: Boolean, val status: MasterStatus, val sentAt: Long, val devicesStay: Boolean) :
-        SensorsRow()
+    /**
+     * [devicesStay] says that turning off left devices in Domoticz, [freeOnly] that premium ended and only the free
+     * sensors are sent.
+     */
+    data class Master(
+        val on: Boolean, val status: MasterStatus, val sentAt: Long, val devicesStay: Boolean,
+        val freeOnly: Boolean = false,
+    ) : SensorsRow()
 
     /** [signIn] says that a two-factor code is waited for, so that only signing in helps. */
     data class Banner(
@@ -208,7 +214,10 @@ object SensorsModel {
         val wanted = fold(query.trim())
         val searching = wanted.isNotEmpty()
         if (!searching) {
-            rows += SensorsRow.Master(state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null })
+            rows += SensorsRow.Master(
+                state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null },
+                freeOnly = state.on && premiumPaused(state, paused),
+            )
         }
 
         val late = busy == SensorsBusy.NO && SensorPolicy.overdue(state, paused, Moment(now, up, boot))
@@ -401,11 +410,13 @@ object SensorsModel {
                     SensorsBanner.CONFIRM_LOCATION -> unconfirmed
                     SensorsBanner.OVERDUE -> late
                     SensorsBanner.HELD -> held
-                    SensorsBanner.PAUSED -> false
+                    SensorsBanner.PAUSED -> premiumPaused(state, paused)
                 }
             }
         }
-        val premiumPaused = paused && PhoneSensor.values().any { it.premium && state.chosen(it) }
-        return active ?: if (premiumPaused) SensorsBanner.PAUSED else null
+        return active ?: if (premiumPaused(state, paused)) SensorsBanner.PAUSED else null
     }
+
+    private fun premiumPaused(state: SensorState, paused: Boolean): Boolean =
+        paused && PhoneSensor.values().any { it.premium && state.chosen(it) }
 }

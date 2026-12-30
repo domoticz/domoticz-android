@@ -2140,6 +2140,7 @@
     <string name="sensors_sending">Sending…</string>
     <string name="sensors_waiting">Waiting for a connection</string>
     <string name="sensors_devices_stay">The devices stay in Domoticz. You can delete them there.</string>
+    <string name="sensors_free_only">Only the free sensors are sent</string>
     <string name="sensors_setup">This adds virtual devices for this phone to %1$s. Adding the devices needs an administrator account.</string>
     <string name="sensors_server">Server</string>
     <string name="sensors_not_chosen">Not chosen</string>

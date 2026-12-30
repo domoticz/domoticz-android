@@ -387,6 +387,41 @@ class SensorsModelTest {
     }
 
     @Test
+    fun aPauseShowsAboveALateOrHeldRunAndOnTheMasterLine() {
+        store.setOn(true)
+        store.setServer("h", "Home")
+        store.setResult(SensorResult.OK, 1_000)
+        store.setChoice(PhoneSensor.CHARGER, true)
+        val late = 1_000 + 24 * 60 * 60_000L
+        assertEquals(SensorsBanner.OVERDUE, rows(now = late).banner())
+        assertFalse(rows(now = late).master().freeOnly)
+        assertEquals(SensorsBanner.PAUSED, rows(now = late, paused = true).banner())
+        assertEquals(SensorsBanner.PAUSED, rows(ServerRecord(authFailures = 1, failedAt = late), now = late, paused = true).banner())
+        assertEquals(SensorsBanner.PAUSED, rows(paused = true, consented = false, needs = { SensorAccess.LOCATION }).banner())
+        assertTrue(rows(paused = true).master().freeOnly)
+    }
+
+    @Test
+    fun aLostConnectionStaysTheBannerAndTheMasterLineStillSaysThatOnlyFreeSensorsGo() {
+        store.setOn(true)
+        store.setResult(SensorResult.NO_CONNECTION, 1)
+        store.setChoice(PhoneSensor.CHARGER, true)
+        val rows = rows(paused = true)
+        assertEquals(SensorsBanner.NO_CONNECTION, rows.banner())
+        assertTrue(rows.master().freeOnly)
+    }
+
+    @Test
+    fun nothingIsSaidAboutAPauseWithoutAPremiumSensorOrWhileOff() {
+        store.setOn(true)
+        assertFalse(rows(paused = true).master().freeOnly)
+        assertNull(rows(paused = true).banner())
+        store.setChoice(PhoneSensor.CHARGER, true)
+        store.setOn(false)
+        assertFalse(rows(paused = true).master().freeOnly)
+    }
+
+    @Test
     fun aDeviceProblemShowsOnItsRow() {
         store.setOn(true)
         for ((problem, status) in listOf(

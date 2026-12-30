@@ -74,7 +74,11 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             is SensorsRow.Master -> bind(
                 view, R.drawable.wifi_tethering_24px, context.getString(R.string.sensors_send_data),
                 status = masterStatus(context, row),
-                note = if (row.devicesStay) context.getString(R.string.sensors_devices_stay) else null,
+                note = when {
+                    row.devicesStay -> context.getString(R.string.sensors_devices_stay)
+                    row.freeOnly -> context.getString(R.string.sensors_free_only)
+                    else -> null
+                },
                 checked = row.on, click = clicks::master,
             )
             is SensorsRow.Banner -> banner(view, row)
