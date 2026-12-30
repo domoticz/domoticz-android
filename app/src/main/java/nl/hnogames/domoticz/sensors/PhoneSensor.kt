@@ -145,6 +145,17 @@ enum class PhoneSensor(
     AIR_PRESSURE("air_pressure", true, SensorDeviceType.BAROMETER, "Air pressure", 0.5, SensorCategory.SURROUNDINGS),
     PROXIMITY("proximity", true, SensorDeviceType.custom("cm"), "Proximity", 1.0, SensorCategory.SURROUNDINGS),
     ANDROID_AUTO("android_auto", true, SensorDeviceType.SWITCH, "Android Auto", null, SensorCategory.CAR, icon = 9),
+    // what the car told while our car screen was there, see CarCollector
+    CAR_FUEL_LEVEL("car_fuel_level", true, SensorDeviceType.PERCENTAGE, "Car fuel level", 1.0, SensorCategory.CAR,
+        feature = Feature.SENSOR_CAR_FUEL),
+    CAR_BATTERY_LEVEL("car_battery_level", true, SensorDeviceType.PERCENTAGE, "Car battery level", 1.0,
+        SensorCategory.CAR, feature = Feature.SENSOR_CAR_FUEL),
+    CAR_RANGE("car_range", true, SensorDeviceType.custom("km"), "Car range", 5.0, SensorCategory.CAR,
+        feature = Feature.SENSOR_CAR_FUEL),
+    CAR_LOW_ENERGY("car_low_on_energy", true, SensorDeviceType.SWITCH, "Car low on energy", null, SensorCategory.CAR,
+        icon = 9, feature = Feature.SENSOR_CAR_FUEL),
+    CAR_ODOMETER("car_odometer", true, SensorDeviceType.custom("km"), "Car odometer", 1.0, SensorCategory.CAR,
+        feature = Feature.SENSOR_CAR_MILEAGE),
     FOLD_STATE("fold_state", true, SensorDeviceType.TEXT, "Fold state", null, SensorCategory.SCREEN, minApi = 30),
     COORDINATES("coordinates", true, SensorDeviceType.TEXT, "Coordinates", null, SensorCategory.LOCATION,
         location = true, feature = Feature.SENSOR_LOCATION),
@@ -182,6 +193,12 @@ enum class PhoneSensor(
 
     /** Play services tells its value by itself, the phone is not asked. */
     val fromEvent: Boolean get() = this == ACTIVITY || this == SLEEP_CONFIDENCE || this == SLEEP_DURATION
+
+    /** The car tells its value while our car screen is there; an old one is not sent again as if it were new. */
+    val car: Boolean get() = feature == Feature.SENSOR_CAR_FUEL || feature == Feature.SENSOR_CAR_MILEAGE
+
+    /** Its value was told and kept, the phone is not asked for it. */
+    val kept: Boolean get() = fromEvent || car
 
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium

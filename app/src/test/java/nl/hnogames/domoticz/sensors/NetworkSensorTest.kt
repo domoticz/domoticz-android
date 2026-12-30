@@ -63,7 +63,7 @@ class NetworkSensorTest {
     private fun sent(sensor: PhoneSensor, from: SensorReader = reader) =
         from.read(sensor)?.let { SensorEncoder.encode(sensor, it) }?.let { "${it.nvalue}|${it.svalue}" }
 
-    private val added = PhoneSensor.values().filter { it.ordinal in PhoneSensor.BLUETOOTH.ordinal..PhoneSensor.FOLD_STATE.ordinal }
+    private val added = PhoneSensor.values().filter { it.ordinal in PhoneSensor.BLUETOOTH.ordinal..PhoneSensor.FOLD_STATE.ordinal && !it.car }
 
     @Test
     fun eachSensorSendsItsValue() {

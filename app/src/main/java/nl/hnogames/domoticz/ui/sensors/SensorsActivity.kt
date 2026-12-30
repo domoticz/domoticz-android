@@ -265,6 +265,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 query = query,
                 name = { getString(SensorUi.of(it).name) },
                 supported = ::supported,
+                available = ::available,
                 up = moment.up,
                 boot = moment.boot,
                 onWifi = SensorWorker.onWifi(this),
@@ -307,6 +308,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     private fun supported(sensor: PhoneSensor): Boolean = Build.VERSION.SDK_INT >= sensor.minApi &&
         SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false &&
         (!SensorHardware.needsPlayServices(sensor) || PlayServices.isAvailable(this))
+
+    private fun available(sensor: PhoneSensor): Boolean =
+        sensor.feature?.let { PermissionGate.isAvailable(this, it) } != false
 
     private fun codeAwaited(server: ServerInfo?): Boolean =
         server != null && SessionUtil(this).isSignInAwaited(server.serverName)
@@ -554,8 +558,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     /** Which sensors turning a group changes, and how many are left out as something is to be asked first. */
     private fun groupSensors(group: SensorCategory?, on: Boolean, state: SensorState): Pair<List<PhoneSensor>, Int> {
-        val sensors = SensorsModel.groupChange(group, on, state::chosen, ::supported)
-        if (!on) return sensors to 0
+        val changed = SensorsModel.groupChange(group, on, state::chosen, ::supported)
+        if (!on) return changed to 0
+        val sensors = changed.filter(::available)
         val consented = consented(state, servers())
         val (ready, asking) = SensorsModel.withoutQuestions(sensors, consented) { PermissionGate.isUsable(this, it) }
         return ready to asking.size

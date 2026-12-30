@@ -90,6 +90,19 @@ class SensorUi(
             PhoneSensor.AIR_PRESSURE -> SensorUi(R.string.sensors_name_air_pressure, R.drawable.opacity_24px, R.string.sensors_note_app_open)
             PhoneSensor.PROXIMITY -> SensorUi(R.string.sensors_name_proximity, R.drawable.info_24px, R.string.sensors_note_app_open)
             PhoneSensor.ANDROID_AUTO -> SensorUi(R.string.sensors_name_android_auto, R.drawable.shortcut_dashboard_24px)
+            PhoneSensor.CAR_FUEL_LEVEL -> SensorUi(
+                R.string.sensors_name_car_fuel_level, R.drawable.dashboard_24px, R.string.sensors_note_car,
+            )
+            PhoneSensor.CAR_BATTERY_LEVEL -> SensorUi(
+                R.string.sensors_name_car_battery_level, R.drawable.battery_charging_90_24px, R.string.sensors_note_car,
+            )
+            PhoneSensor.CAR_RANGE ->
+                SensorUi(R.string.sensors_name_car_range, R.drawable.dashboard_24px, R.string.sensors_note_car)
+            PhoneSensor.CAR_LOW_ENERGY -> SensorUi(
+                R.string.sensors_name_car_low_energy, R.drawable.battery_charging_90_24px, R.string.sensors_note_car,
+            )
+            PhoneSensor.CAR_ODOMETER ->
+                SensorUi(R.string.sensors_name_car_odometer, R.drawable.dashboard_24px, R.string.sensors_note_car)
             PhoneSensor.FOLD_STATE -> SensorUi(R.string.sensors_name_fold_state, R.drawable.view_carousel_24px, R.string.sensors_note_app_open)
             PhoneSensor.COORDINATES -> SensorUi(R.string.sensors_name_coordinates, R.drawable.my_location_24px, R.string.sensors_note_location)
             PhoneSensor.ADDRESS -> SensorUi(R.string.sensors_name_address, R.drawable.my_location_24px, R.string.sensors_note_location)

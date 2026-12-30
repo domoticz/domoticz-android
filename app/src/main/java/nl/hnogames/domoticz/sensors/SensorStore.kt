@@ -284,7 +284,7 @@ class SensorStore(
 
     /** An event from before a sensor was turned off must not be sent when it is on again. */
     private fun forgetEvents(document: JSONObject, sensors: List<PhoneSensor>) {
-        val forgotten = sensors.filter { it.fromEvent }
+        val forgotten = sensors.filter { it.kept }
         if (forgotten.isEmpty()) return
         val all = document.optJSONObject(EVENTS) ?: JSONObject()
         val now = moment().wall

@@ -345,7 +345,7 @@ class SensorRun(
             val wrong = on != null && on != (value.nvalue == 1)
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
                 ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
-                ?: SendPlan.Due.HEARTBEAT.takeIf { force && sensor.threshold != null }
+                ?: SendPlan.forced(sensor, force)
                 ?: return@mapNotNull null
             Pending(sensor, ref, value, due, device)
         }

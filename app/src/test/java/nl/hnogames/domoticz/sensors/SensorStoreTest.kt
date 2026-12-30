@@ -143,6 +143,20 @@ class SensorStoreTest {
     )
 
     @Test
+    fun aValueOfTheCarIsForgottenWhenItsSensorGoesOff() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.CAR_ODOMETER, true)
+        val told = mapOf(PhoneSensor.CAR_ODOMETER to PhoneEvent(1234, 1), PhoneSensor.CAR_RANGE to PhoneEvent(300, 1))
+        store.noteEvents(told)
+        assertEquals(1234L, store.event(PhoneSensor.CAR_ODOMETER))
+        // the range is off, so nothing of it is kept
+        assertNull(store.event(PhoneSensor.CAR_RANGE))
+        store.setChoice(PhoneSensor.CAR_ODOMETER, false)
+        store.setChoice(PhoneSensor.CAR_ODOMETER, true)
+        assertNull(store.event(PhoneSensor.CAR_ODOMETER))
+    }
+
+    @Test
     fun nothingStoredGivesTheDefaults() {
         val state = store.state()!!
         assertFalse(state.on)

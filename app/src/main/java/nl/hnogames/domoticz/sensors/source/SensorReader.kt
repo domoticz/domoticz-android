@@ -198,6 +198,9 @@ class SensorReader(
             PhoneSensor.AIR_PRESSURE -> motion.value(Motion.PRESSURE)?.let(NetworkMapping::pressure)
             PhoneSensor.PROXIMITY -> motion.value(Motion.PROXIMITY)?.let(NetworkMapping::proximity)
             PhoneSensor.ANDROID_AUTO -> network.carConnection()?.let(NetworkMapping::car)
+            PhoneSensor.CAR_FUEL_LEVEL, PhoneSensor.CAR_BATTERY_LEVEL, PhoneSensor.CAR_RANGE,
+            PhoneSensor.CAR_LOW_ENERGY, PhoneSensor.CAR_ODOMETER,
+            -> events.event(sensor)?.let { CarMapping.reading(sensor, it) }
             PhoneSensor.FOLD_STATE -> motion.value(Motion.HINGE)?.let(NetworkMapping::fold)
             PhoneSensor.COORDINATES -> location.fix()?.let { SensorReading.Place(LocationRule.text(it), it.accuracy ?: 0f) }
             PhoneSensor.ADDRESS -> address(addressAt)

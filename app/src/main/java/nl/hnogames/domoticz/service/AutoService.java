@@ -45,6 +45,11 @@ public class AutoService extends CarAppService {
     @Override
     public Session onCreateSession() {
         return new Session() {
+            {
+                // the car sensors read the car as long as this session lives
+                getLifecycle().addObserver(new CarCollector(this));
+            }
+
             @NonNull
             @Override
             public Screen onCreateScreen(@NonNull Intent intent) {

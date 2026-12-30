@@ -50,6 +50,22 @@ class SensorsModelTest {
         assertTrue(row.status == SensorStatus.NONE && !row.asked)
     }
 
+    @Test
+    fun aSensorWhichThePhoneCannotGivePermissionForSaysSo() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.CAR_ODOMETER, true)
+        val row = rows(available = { it != PhoneSensor.CAR_ODOMETER }, blocked = { SensorBlock.PERMISSION })
+            .sensor(PhoneSensor.CAR_ODOMETER)
+        assertEquals(SensorStatus.UNAVAILABLE, row.status)
+    }
+
+    @Test
+    fun aCarSensorWithoutAValueIsNotCalledUnreadable() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.CAR_ODOMETER, true)
+        assertEquals(SensorStatus.NONE, rows(read = { Seen(null) }).sensor(PhoneSensor.CAR_ODOMETER).status)
+    }
+
     private fun rows(
         record: ServerRecord = ServerRecord(),
         serverGone: Boolean = false,
@@ -66,10 +82,12 @@ class SensorsModelTest {
         blocked: (PhoneSensor) -> SensorBlock? = { null },
         consented: Boolean = true,
         needs: (PhoneSensor) -> SensorNeeds = { it.needs },
+        available: (PhoneSensor) -> Boolean = { true },
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
         { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now, onWifi = onWifi,
         blocked = blocked, consented = consented, needs = needs,
+        available = available,
     )
 
     /** The battery level stands for a location sensor. */
@@ -430,7 +448,7 @@ class SensorsModelTest {
         assertEquals(3, battery.on)
         assertEquals(11, battery.of)
         assertFalse(battery.open)
-        assertEquals(1, rows.headers().single { it.group == SensorCategory.CAR }.of)
+        assertEquals(6, rows.headers().single { it.group == SensorCategory.CAR }.of)
         // not asked yet is not the same as no reading
         assertEquals(SensorStatus.NONE, rows.sensor(PhoneSensor.CHARGER).status)
     }

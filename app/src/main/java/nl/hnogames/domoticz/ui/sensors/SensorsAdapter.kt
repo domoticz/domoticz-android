@@ -271,6 +271,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.DIFFERENT -> context.getString(R.string.sensors_different)
             SensorStatus.FORBIDDEN -> context.getString(R.string.sensors_forbidden)
             SensorStatus.PAUSED -> context.getString(R.string.sensors_paused)
+            SensorStatus.UNAVAILABLE -> context.getString(R.string.sensors_status_unavailable)
             SensorStatus.UNREADABLE -> context.getString(R.string.sensors_no_reading)
             SensorStatus.UNSEEN -> context.getString(R.string.sensors_unseen)
             SensorStatus.WAITING_WIFI -> context.getString(R.string.sensors_waiting_wifi)

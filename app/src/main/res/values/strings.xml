@@ -2245,6 +2245,13 @@
     <string name="sensors_name_air_pressure">Air pressure</string>
     <string name="sensors_name_proximity">Proximity</string>
     <string name="sensors_name_android_auto">Android Auto</string>
+    <string name="sensors_name_car_fuel_level">Car fuel level</string>
+    <string name="sensors_name_car_battery_level">Car battery level</string>
+    <string name="sensors_name_car_range">Car range</string>
+    <string name="sensors_name_car_low_energy">Car low on energy</string>
+    <string name="sensors_name_car_odometer">Car odometer</string>
+    <string name="sensors_note_car">Only while Domoticz is open on the car screen. Not every car gives this.</string>
+    <string name="sensors_status_unavailable">Not available on this phone</string>
     <string name="sensors_name_fold_state">Fold state</string>
     <string name="sensors_note_app_open">Android only gives this value while the app is open.</string>
     <string name="sensors_note_steps">Counted by the phone since its last restart, and read when the app is open. On some phones it only counts while another app tracks steps.</string>

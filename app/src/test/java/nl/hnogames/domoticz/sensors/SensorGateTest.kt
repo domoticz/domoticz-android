@@ -68,6 +68,9 @@ class SensorGateTest {
                 it == PhoneSensor.BLUETOOTH_DEVICES -> SensorNeeds(feature = Feature.SENSOR_BLUETOOTH)
                 it == PhoneSensor.NETWORK_TYPE -> SensorNeeds(feature = Feature.SENSOR_NETWORK_TYPE)
                 it == PhoneSensor.SIM_2_OPERATOR || it == PhoneSensor.CALL_STATE -> SensorNeeds(feature = Feature.SENSOR_PHONE)
+                it == PhoneSensor.CAR_ODOMETER -> SensorNeeds(feature = Feature.SENSOR_CAR_MILEAGE)
+                it.group == SensorCategory.CAR && it != PhoneSensor.ANDROID_AUTO ->
+                    SensorNeeds(feature = Feature.SENSOR_CAR_FUEL)
                 it.group == SensorCategory.MOVEMENT -> SensorNeeds(feature = Feature.SENSOR_ACTIVITY)
                 else -> SensorNeeds()
             }

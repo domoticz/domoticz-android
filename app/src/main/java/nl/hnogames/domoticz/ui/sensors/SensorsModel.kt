@@ -42,7 +42,7 @@ enum class SensorsBusy { NO, RUNNING, WAITING }
 enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
-    CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
+    UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
     NOT_LISTENING }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
@@ -189,6 +189,8 @@ object SensorsModel {
         /** Whether the location warning was agreed to for the chosen server. */
         consented: Boolean = true,
         needs: (PhoneSensor) -> SensorNeeds = { it.needs },
+        /** False for a sensor whose permission this phone cannot give. */
+        available: (PhoneSensor) -> Boolean = { true },
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -248,6 +250,7 @@ object SensorsModel {
             val device = known.devices[sensor]
             val block = if (chosen) blocked(sensor)?.let(::statusOf) else null
             val sensorStatus = when {
+                !available(sensor) -> SensorStatus.UNAVAILABLE
                 chosen && !SensorPolicy.sends(sensor, chosen, paused) -> SensorStatus.PAUSED
                 block != null -> block
                 state.on && chosen && device?.problem == DeviceProblem.MISSING -> SensorStatus.MISSING
@@ -256,7 +259,7 @@ object SensorsModel {
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 // one which is off may lack its permission only
-                seen != null && seen.value == null && !sensor.location && !sensor.fromEvent && (chosen || needs(sensor).feature == null) ->
+                seen != null && seen.value == null && !sensor.location && !sensor.kept && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && sensor in state.notListening -> SensorStatus.NOT_LISTENING
