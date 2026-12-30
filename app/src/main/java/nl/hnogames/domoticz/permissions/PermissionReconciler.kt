@@ -46,7 +46,7 @@ object PermissionReconciler {
             }.getOrDefault(false)
             Feature.LOCAL_NETWORK -> LocalNetwork.isNeeded(context)
             Feature.SENSOR_LOCATION, Feature.SENSOR_BLUETOOTH, Feature.SENSOR_PHONE, Feature.SENSOR_NETWORK_TYPE,
-            Feature.SENSOR_ACTIVITY ->
+            Feature.SENSOR_ACTIVITY, Feature.SENSOR_CAR_FUEL, Feature.SENSOR_CAR_MILEAGE ->
                 anySensorNeeds(feature, SensorStore.of(context).state())
         }
     }
@@ -56,7 +56,7 @@ object PermissionReconciler {
     fun pausedFeatures(context: Context): List<Feature> =
         Feature.values().filter {
             !restsWithPremium(it, EntitlementRepository.isPaused()) && isEnabled(context, it) &&
-                !PermissionGate.isUsable(context, it)
+                !PermissionGate.isUsable(context, it) && PermissionGate.isAvailable(context, it)
         }
 
     /** What is missing for [feature], for "Paused - needs ...". */
@@ -65,9 +65,13 @@ object PermissionReconciler {
     fun missingLabel(context: Context, feature: Feature): Int {
         val spec = PermissionGate.spec(feature)
         val missing = spec.requiredForeground.filter { !PermissionGate.isGranted(context, it) }
+        return missingLabelOf(missing, PermissionGate.isGranted(context, PermissionRegistry.COARSE))
+    }
+
+    internal fun missingLabelOf(missing: List<String>, coarseGranted: Boolean): Int {
         return when {
             missing.isEmpty() -> R.string.perm_need_background
-            PermissionRegistry.FINE in missing && PermissionGate.isGranted(context, PermissionRegistry.COARSE) -> R.string.perm_need_precise
+            PermissionRegistry.FINE in missing && coarseGranted -> R.string.perm_need_precise
             PermissionRegistry.FINE in missing || PermissionRegistry.COARSE in missing -> R.string.perm_need_location
             PermissionRegistry.BT_SCAN in missing || PermissionRegistry.BT_CONNECT in missing -> R.string.perm_need_nearby
             PermissionRegistry.PHONE_STATE in missing -> R.string.perm_need_phone
@@ -75,6 +79,8 @@ object PermissionReconciler {
             PermissionRegistry.CAMERA in missing -> R.string.perm_need_camera
             PermissionRegistry.AUDIO in missing -> R.string.perm_need_microphone
             PermissionRegistry.NOTIFICATIONS in missing -> R.string.perm_need_notifications
+            PermissionRegistry.CAR_FUEL in missing -> R.string.perm_need_car_fuel
+            PermissionRegistry.CAR_MILEAGE in missing -> R.string.perm_need_car_mileage
             else -> R.string.perm_need_local_network
         }
     }
@@ -96,6 +102,8 @@ object PermissionReconciler {
         Feature.SENSOR_PHONE -> R.string.perm_name_sensor_phone
         Feature.SENSOR_NETWORK_TYPE -> R.string.perm_name_sensor_network_type
         Feature.SENSOR_ACTIVITY -> R.string.perm_name_sensor_activity
+        Feature.SENSOR_CAR_FUEL -> R.string.perm_name_sensor_car_fuel
+        Feature.SENSOR_CAR_MILEAGE -> R.string.perm_name_sensor_car_mileage
     }
 
     /**

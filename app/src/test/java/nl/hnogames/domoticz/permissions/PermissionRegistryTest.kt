@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.permissions
 
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.PermissionRegistry.AUDIO
 import nl.hnogames.domoticz.permissions.PermissionRegistry.BACKGROUND
 import nl.hnogames.domoticz.permissions.PermissionRegistry.BT_CONNECT
@@ -122,6 +123,36 @@ class PermissionRegistryTest {
         assertEquals(PermissionRationaleSheet.MODE_REQUEST, PermissionManager.rationaleMode(false, false, false))
         assertEquals(PermissionRationaleSheet.MODE_PRECISE, PermissionManager.rationaleMode(false, true, true))
         assertEquals(PermissionRationaleSheet.MODE_SETTINGS, PermissionManager.rationaleMode(true, false, true))
+    }
+
+    @Test
+    fun carSensors_askTheCarPermissionOnEveryApi() {
+        for (sdk in listOf(26, 30, 37)) {
+            val fuel = spec(Feature.SENSOR_CAR_FUEL, sdk)
+            val mileage = spec(Feature.SENSOR_CAR_MILEAGE, sdk)
+            assertEquals(listOf("com.google.android.gms.permission.CAR_FUEL"), fuel.foreground)
+            assertEquals(listOf("com.google.android.gms.permission.CAR_MILEAGE"), mileage.foreground)
+            assertNull(fuel.background)
+            assertNull(mileage.background)
+        }
+        assertEquals(
+            R.string.perm_need_car_fuel,
+            PermissionReconciler.missingLabelOf(listOf(PermissionRegistry.CAR_FUEL), false),
+        )
+        assertEquals(
+            R.string.perm_need_car_mileage,
+            PermissionReconciler.missingLabelOf(listOf(PermissionRegistry.CAR_MILEAGE), false),
+        )
+    }
+
+    @Test
+    fun aCarPermissionWhichThePhoneDoesNotKnowMakesTheFeatureUnavailable() {
+        val none = { _: String -> false }
+        assertFalse(PermissionRegistry.available(spec(Feature.SENSOR_CAR_FUEL, 30), none))
+        assertFalse(PermissionRegistry.available(spec(Feature.SENSOR_CAR_MILEAGE, 30), none))
+        assertTrue(PermissionRegistry.available(spec(Feature.SENSOR_CAR_FUEL, 30)) { true })
+        // Android's own permissions are not looked up
+        assertTrue(PermissionRegistry.available(spec(Feature.SENSOR_LOCATION, 30), none))
     }
 
     @Test

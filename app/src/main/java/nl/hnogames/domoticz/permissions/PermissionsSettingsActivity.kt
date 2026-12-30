@@ -94,7 +94,7 @@ class PermissionsSettingsActivity : AppCompatAssistActivity() {
     private fun featureRow(feature: Feature): Row.Item? {
         val spec = PermissionGate.spec(feature)
         val status = PermissionGate.status(this, feature, this)
-        if (status == FeatureStatus.NOT_APPLICABLE) return null
+        if (status == FeatureStatus.NOT_APPLICABLE || !PermissionGate.isAvailable(this, feature)) return null
         val enabled = PermissionReconciler.isEnabled(this, feature)
         if (!hasRow(feature, enabled)) return null
         val name = getString(PermissionReconciler.nameOf(feature))

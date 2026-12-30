@@ -150,7 +150,10 @@ dependencies {
     implementation 'com.google.android.material:material:1.14.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.2'
     implementation 'androidx.annotation:annotation:1.11.0'
-    implementation "androidx.car.app:app:1.8.0"
+    def carAppVersion = "1.8.0"
+    implementation "androidx.car.app:app:$carAppVersion"
+    // the car's hardware on Android Auto: fuel, battery, range and odometer
+    implementation "androidx.car.app:app-projected:$carAppVersion"
     implementation 'org.reactivestreams:reactive-streams:1.0.4'
     implementation 'io.reactivex.rxjava2:rxjava:2.2.21'
     implementation 'com.revenuecat.purchases:purchases:11.9.0'
@@ -181,7 +184,6 @@ dependencies {
     implementation 'com.android.volley:volley:1.2.1'
     implementation 'fr.avianey.com.viewpagerindicator:library:2.4.1.1@aar'
 
-    implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'
 
     implementation 'com.github.hotchemi:android-rate:1.0.1'
     implementation 'com.squareup.picasso:picasso:2.71828'

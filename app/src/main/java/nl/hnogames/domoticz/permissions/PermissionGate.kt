@@ -38,6 +38,18 @@ object PermissionGate {
     @JvmStatic
     fun isUsable(context: Context, feature: Feature): Boolean = status(context, feature).isUsable
 
+    /** False when the phone cannot give the permission at all, see [PermissionRegistry.available]. */
+    @JvmStatic
+    fun isAvailable(context: Context, feature: Feature): Boolean =
+        PermissionRegistry.available(spec(feature)) {
+            try {
+                context.packageManager.getPermissionInfo(it, 0)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
+
     /** True when every required foreground permission of the feature is granted (background is not looked at). */
     @JvmStatic
     fun hasForeground(context: Context, feature: Feature): Boolean =

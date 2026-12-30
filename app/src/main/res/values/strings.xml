@@ -1065,6 +1065,14 @@
     <string name="perm_sensor_activity_why">Your steps, activity or sleep are sent to your Domoticz server, only for the sensors which are on. Android needs the Physical activity permission for this.</string>
     <string name="perm_sensor_activity_denied">Without it steps, activity and sleep are not sent.</string>
     <string name="perm_name_sensor_activity">Physical activity sensors</string>
+    <string name="perm_sensor_car_fuel_title">Car fuel and battery for phone sensors</string>
+    <string name="perm_sensor_car_fuel_why">The fuel level, battery level and range of your car are sent to your Domoticz server, only for the sensors which are on. Android Auto asks for your permission for this.</string>
+    <string name="perm_sensor_car_fuel_denied">Without it fuel, battery and range are not sent.</string>
+    <string name="perm_name_sensor_car_fuel">Car fuel and battery sensors</string>
+    <string name="perm_sensor_car_mileage_title">Car mileage for phone sensors</string>
+    <string name="perm_sensor_car_mileage_why">The odometer of your car is sent to your Domoticz server, only while its sensor is on. Android Auto asks for your permission for this.</string>
+    <string name="perm_sensor_car_mileage_denied">Without it the odometer is not sent.</string>
+    <string name="perm_name_sensor_car_mileage">Car odometer sensor</string>
     <string name="perm_name_geofence">Places</string>
     <string name="perm_name_wifi">Wi-Fi</string>
     <string name="perm_name_local_ssid">Local server detection</string>
@@ -1080,6 +1088,8 @@
     <string name="perm_need_nearby">the Nearby devices permission</string>
     <string name="perm_need_phone">the Phone permission</string>
     <string name="perm_need_activity">the Physical activity permission</string>
+    <string name="perm_need_car_fuel">the car fuel permission</string>
+    <string name="perm_need_car_mileage">the car mileage permission</string>
     <string name="perm_need_camera">camera access</string>
     <string name="perm_need_microphone">microphone access</string>
     <string name="perm_need_notifications">the notifications permission</string>

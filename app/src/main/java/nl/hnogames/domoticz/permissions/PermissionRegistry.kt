@@ -15,6 +15,11 @@ object PermissionRegistry {
     const val AUDIO = "android.permission.RECORD_AUDIO"
     const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
     const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+    const val CAR_FUEL = "com.google.android.gms.permission.CAR_FUEL"
+    const val CAR_MILEAGE = "com.google.android.gms.permission.CAR_MILEAGE"
+
+    /** Defined by Google's car components, not by Android: a phone without them does not know these. */
+    private val MAY_NOT_EXIST = setOf(CAR_FUEL, CAR_MILEAGE)
 
     private const val API_Q = 29
     private const val API_S = 31
@@ -105,8 +110,23 @@ object PermissionRegistry {
                 R.drawable.watch_24px, R.string.perm_sensor_activity_title,
                 R.string.perm_sensor_activity_why, R.string.perm_sensor_activity_denied, 0
             )
+            Feature.SENSOR_CAR_FUEL -> PermissionSpec(
+                feature, listOf(CAR_FUEL), null, false, false, emptyList(),
+                R.drawable.battery_charging_90_24px, R.string.perm_sensor_car_fuel_title,
+                R.string.perm_sensor_car_fuel_why, R.string.perm_sensor_car_fuel_denied, 0
+            )
+            Feature.SENSOR_CAR_MILEAGE -> PermissionSpec(
+                feature, listOf(CAR_MILEAGE), null, false, false, emptyList(),
+                R.drawable.dashboard_24px, R.string.perm_sensor_car_mileage_title,
+                R.string.perm_sensor_car_mileage_why, R.string.perm_sensor_car_mileage_denied, 0
+            )
         }
     }
+
+    /** Whether this phone knows every permission of [spec]; [exists] is only asked about those it may not know. */
+    @JvmStatic
+    fun available(spec: PermissionSpec, exists: (String) -> Boolean): Boolean =
+        spec.foreground.all { it !in MAY_NOT_EXIST || exists(it) }
 
     /**
      * Evaluates a spec. [permanentlyDenied] must only return true for a denied permission that was asked
