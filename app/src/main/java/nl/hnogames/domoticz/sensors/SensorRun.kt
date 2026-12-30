@@ -376,8 +376,8 @@ class SensorRun(
     }
 
     /**
-     * A device to try the server with, the one which was left alone the longest. Only a number: a switch or a text
-     * which did not change is never sent again. With [besides], only one which was never refused and is not among them.
+     * A device to try the server with, the one which was left alone the longest. Only a number of the phone: a
+     * switch or a text which did not change is never sent again, nor an old value of the car. With [besides], only one which was never refused and is not among them.
      */
     private fun probe(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, besides: Set<PhoneSensor>? = null,
@@ -385,7 +385,7 @@ class SensorRun(
         val devices = context.record().devices
         return open.filter { sensor ->
             val device = devices[sensor]
-            sensor.threshold != null && context.sends(sensor) && device != null &&
+            sensor.threshold != null && !sensor.car && context.sends(sensor) && device != null &&
                 device.problem != DeviceProblem.FORBIDDEN &&
                 (besides == null || (sensor !in besides && device.refusals == 0))
         }

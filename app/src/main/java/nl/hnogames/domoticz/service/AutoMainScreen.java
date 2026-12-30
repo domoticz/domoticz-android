@@ -83,7 +83,8 @@ public class AutoMainScreen extends Screen {
                         .setTitle(getCarContext().getString(R.string.app_name_domoticz))
                         .setStartHeaderAction(Action.APP_ICON)
                         .addEndHeaderAction(new Action.Builder()
-                                .setTitle(getCarContext().getString(R.string.refresh))
+                                .setIcon(new CarIcon.Builder(IconCompat.createWithResource(
+                                        getCarContext(), R.drawable.ic_auto_refresh)).build())
                                 .setOnClickListener(this::refresh)
                                 .build())
                         .build())

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.sensors
 import nl.hnogames.domoticz.sensors.source.Fix
 import nl.hnogames.domoticz.sensors.source.AddressLookup
 import nl.hnogames.domoticz.sensors.source.AddressSource
+import nl.hnogames.domoticz.sensors.source.EventSource
 import nl.hnogames.domoticz.sensors.source.HomeAnswer
 import nl.hnogames.domoticz.sensors.source.HomeAnswers
 import nl.hnogames.domoticz.sensors.source.RunHome
@@ -201,7 +202,13 @@ class SensorRunTest {
         addresses = object : AddressSource {
             override fun address(fix: Fix) = address.also { geocoded++ }
         },
+        events = object : EventSource {
+            override fun event(sensor: PhoneSensor) = car[sensor]
+        },
     )
+
+    /** What the car told last. */
+    private val car = HashMap<PhoneSensor, Long>()
 
     private var geocoded = 0
     private var asksHome = false
@@ -500,6 +507,54 @@ class SensorRunTest {
         run(force = true)
         assertEquals(SensorResult.NO_CONNECTION, result())
         assertTrue(record().silent)
+    }
+
+    @Test
+    fun anOldValueOfTheCarIsNeverAProbe() {
+        car[PhoneSensor.CAR_RANGE] = 210
+        only(PhoneSensor.CHARGING, PhoneSensor.CAR_RANGE)
+        run()
+        val range = server.device(PhoneSensor.CAR_RANGE).idx
+        // a silent record and nothing due
+        store.update(home, servers) { it.copy(silent = true) }
+        now += 61 * 60_000
+        server.calls.clear()
+        run()
+        assertEquals(0, server.count("update "))
+        // nor beside a device which the server fails for
+        val charging = server.device(PhoneSensor.CHARGING).idx
+        server.broken += "update $charging"
+        store.update(home, servers) { record ->
+            record.changed(PhoneSensor.CHARGING) { it.copy(sent = Sent(0, "", now)) }
+        }
+        now += 61 * 60_000
+        server.calls.clear()
+        run()
+        assertEquals(listOf("update $charging"), server.calls.filter { it.startsWith("update ") })
+        assertEquals(0, server.count("update $range"))
+    }
+
+    @Test
+    fun aSilentServerWithOnlyTheCarRecoversWithItsNextValue() {
+        car[PhoneSensor.CAR_ODOMETER] = 1000
+        only(PhoneSensor.CAR_ODOMETER)
+        run()
+        val odometer = server.device(PhoneSensor.CAR_ODOMETER).idx
+        server.broken += "update $odometer"
+        car[PhoneSensor.CAR_ODOMETER] = 1010
+        now += 61 * 60_000
+        run()
+        assertTrue(record().silent)
+        assertEquals(SensorResult.NO_CONNECTION, result())
+        server.broken.clear()
+        car[PhoneSensor.CAR_ODOMETER] = 1020
+        now += 61 * 60_000
+        server.calls.clear()
+        run()
+        assertEquals(listOf("update $odometer"), server.calls.filter { it.startsWith("update ") })
+        assertEquals("1020", record().devices.getValue(PhoneSensor.CAR_ODOMETER).sent!!.svalue)
+        assertFalse(record().silent)
+        assertEquals(SensorResult.OK, result())
     }
 
     /** A thousandth of a degree north is about 111 m. */

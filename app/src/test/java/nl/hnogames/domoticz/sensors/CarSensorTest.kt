@@ -86,12 +86,12 @@ class CarSensorTest {
     }
 
     /** A car which answers when the test says so. */
-    private class Feed(sensor: PhoneSensor, val fails: Boolean = false) {
+    private class Feed(vararg sensors: PhoneSensor, val fails: Boolean = false) {
         var added = 0
         var removed = 0
         lateinit var answer: (Map<PhoneSensor, Long>) -> Unit
         val feed = CarFeed(
-            setOf(sensor),
+            sensors.toSet(),
             add = {
                 added++
                 answer = it
@@ -125,6 +125,29 @@ class CarSensorTest {
         assertEquals(2, energy.added)
         assertEquals(2, mileage.added)
         assertEquals(1, mileage.removed)
+    }
+
+    @Test
+    fun aListenerStaysUntilAllWhatIsWantedOfItHasArrived() {
+        val both = Feed(PhoneSensor.CAR_BATTERY_LEVEL, PhoneSensor.CAR_RANGE)
+        wanted = setOf(PhoneSensor.CAR_BATTERY_LEVEL, PhoneSensor.CAR_RANGE)
+        val polling = polling(feeds = listOf(both))
+        polling.ask()
+        both.answer(mapOf(PhoneSensor.CAR_BATTERY_LEVEL to 60L))
+        assertEquals(0, both.removed)
+        both.answer(mapOf(PhoneSensor.CAR_BATTERY_LEVEL to 60L, PhoneSensor.CAR_RANGE to 200L))
+        assertEquals(1, both.removed)
+        assertEquals(
+            listOf(mapOf(PhoneSensor.CAR_BATTERY_LEVEL to 60L), mapOf(PhoneSensor.CAR_RANGE to 200L)), noted,
+        )
+        // what has not arrived by the next time is asked anew, and nothing stays behind at the end
+        polling.ask()
+        both.answer(mapOf(PhoneSensor.CAR_RANGE to 190L))
+        polling.ask()
+        assertEquals(2, both.removed)
+        polling.end()
+        assertEquals(3, both.added)
+        assertEquals(3, both.removed)
     }
 
     @Test

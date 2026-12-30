@@ -11,7 +11,8 @@ class CarFeed(
 )
 
 /**
- * Asks the car for what is wanted and stops listening once it has answered. All on one thread. Nothing of the car may
+ * Asks the car for what is wanted and stops listening to a feed once all of that has arrived, else at the next
+ * [ask] or the [end]. All on one thread. Nothing of the car may
  * stop the car screens, so what it throws ends here; [failed] is only told the kind of it.
  */
 class CarPolling(
@@ -22,7 +23,8 @@ class CarPolling(
     private val note: (Map<PhoneSensor, Long>) -> Unit,
     private val failed: (String) -> Unit = {},
 ) {
-    private val listening = HashSet<CarFeed>()
+    /** What each feed which is listened to has told since it was asked. */
+    private val listening = HashMap<CarFeed, MutableSet<PhoneSensor>>()
     private var ended = false
 
     /** Asks anew. False when this car cannot be asked, or no longer. */
@@ -40,7 +42,7 @@ class CarPolling(
             }
             asked.forEach { feed ->
                 // noted first: a listener can be kept by the library although starting it failed
-                listening.add(feed)
+                listening[feed] = HashSet()
                 safely { feed.add { answered(feed, it) } }
             }
         }
@@ -55,16 +57,19 @@ class CarPolling(
 
     private fun answered(feed: CarFeed, values: Map<PhoneSensor, Long>) {
         // an answer can still be on its way when listening was stopped
-        if (feed !in listening || values.isEmpty()) return
-        stop(feed)
+        val told = listening[feed] ?: return
+        if (values.isEmpty()) return
         safely {
             val now = wanted()
-            val kept = values.filterKeys { it in now }
+            // each value once: the car may tell the same again while another is still missing
+            val kept = values.filterKeys { it in now && it !in told }
+            told.addAll(kept.keys)
+            if (feed.sensors.all { it !in now || it in told }) stop(feed)
             if (kept.isNotEmpty()) note(kept)
         }
     }
 
-    private fun drop() = listening.toList().forEach(::stop)
+    private fun drop() = listening.keys.toList().forEach(::stop)
 
     private fun stop(feed: CarFeed) {
         listening.remove(feed)

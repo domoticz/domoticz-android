@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.ui.sensors
 
+import androidx.annotation.StringRes
 import androidx.work.WorkInfo
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.sensors.ChosenServer
 import nl.hnogames.domoticz.sensors.DeviceProblem
@@ -357,6 +359,27 @@ object SensorsModel {
         SensorBlock.NO_HOME_WIFI -> SensorStatus.NO_HOME_WIFI
         SensorBlock.VPN -> SensorStatus.VPN
         SensorBlock.ADDRESS_UNKNOWN -> null
+    }
+
+    /** What a sensor's own page tells about something which keeps it back, and its button when there is one. */
+    data class BlockedCard(@StringRes val text: Int, @StringRes val action: Int? = null)
+
+    /** Null for a block which is nothing to tell. [available] is false when the phone cannot give the permission. */
+    fun blockedCard(block: SensorBlock, available: Boolean): BlockedCard? = when {
+        statusOf(block) == null -> null
+        !available -> BlockedCard(R.string.sensors_status_unavailable)
+        else -> when (block) {
+            SensorBlock.CONSENT -> BlockedCard(R.string.sensors_status_confirm, R.string.sensors_review)
+            SensorBlock.PERMISSION -> BlockedCard(R.string.sensors_status_permission, R.string.perm_fix)
+            SensorBlock.PRECISE -> BlockedCard(R.string.sensors_status_precise, R.string.perm_fix)
+            SensorBlock.BACKGROUND -> BlockedCard(R.string.sensors_status_background, R.string.perm_fix)
+            SensorBlock.LOCATION_OFF ->
+                BlockedCard(R.string.sensors_status_location_off, R.string.perm_sys_open_settings)
+            SensorBlock.NOT_HOME -> BlockedCard(R.string.sensors_status_not_home)
+            SensorBlock.NO_HOME_WIFI -> BlockedCard(R.string.sensors_status_no_home_wifi)
+            SensorBlock.VPN -> BlockedCard(R.string.sensors_status_vpn)
+            else -> BlockedCard(R.string.sensors_detail_not_secure)
+        }
     }
 
     /** Those of [sensors] which can go on as they are, and those for which something is to be asked first. */

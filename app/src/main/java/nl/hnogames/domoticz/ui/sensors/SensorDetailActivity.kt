@@ -15,6 +15,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppCompatAssistActivity
 import nl.hnogames.domoticz.billing.EntitlementRepository
+import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.sensors.AddressVerdict
 import nl.hnogames.domoticz.sensors.GateFacts
@@ -178,35 +179,14 @@ class SensorDetailActivity : AppCompatAssistActivity() {
     }
 
     private fun showBlock() {
-        val block = block()
-        val status = block?.let(SensorsModel::statusOf)
-        findViewById<View>(R.id.blocked_card).visibility = if (status == null) View.GONE else View.VISIBLE
-        if (status == null) return
-        text(
-            R.id.blocked_text,
-            getString(
-                when (block) {
-                    SensorBlock.CONSENT -> R.string.sensors_status_confirm
-                    SensorBlock.PERMISSION -> R.string.sensors_status_permission
-                    SensorBlock.PRECISE -> R.string.sensors_status_precise
-                    SensorBlock.BACKGROUND -> R.string.sensors_status_background
-                    SensorBlock.LOCATION_OFF -> R.string.sensors_status_location_off
-                    SensorBlock.NOT_HOME -> R.string.sensors_status_not_home
-                    SensorBlock.NO_HOME_WIFI -> R.string.sensors_status_no_home_wifi
-                    SensorBlock.VPN -> R.string.sensors_status_vpn
-                    else -> R.string.sensors_detail_not_secure
-                },
-            ),
-        )
-        val action = when (block) {
-            SensorBlock.CONSENT -> R.string.sensors_review
-            SensorBlock.PERMISSION, SensorBlock.PRECISE, SensorBlock.BACKGROUND -> R.string.perm_fix
-            SensorBlock.LOCATION_OFF -> R.string.perm_sys_open_settings
-            else -> null
-        }
+        val available = sensor.feature?.let { PermissionGate.isAvailable(this, it) } != false
+        val card = block()?.let { SensorsModel.blockedCard(it, available) }
+        findViewById<View>(R.id.blocked_card).visibility = if (card == null) View.GONE else View.VISIBLE
+        if (card == null) return
+        text(R.id.blocked_text, getString(card.text))
         findViewById<MaterialButton>(R.id.blocked_action).apply {
-            visibility = if (action == null) View.GONE else View.VISIBLE
-            action?.let(::setText)
+            visibility = if (card.action == null) View.GONE else View.VISIBLE
+            card.action?.let(::setText)
         }
     }
 

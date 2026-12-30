@@ -18,6 +18,7 @@ import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticz.sensors.StoredDevice
 import androidx.work.WorkInfo
+import nl.hnogames.domoticz.R
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -682,6 +683,19 @@ class SensorsModelTest {
         assertEquals("Office", SensorsModel.serverToUse(store.state()!!.server, servers)?.serverName)
         assertNull(SensorsModel.serverToUse(null, servers))
         assertEquals("Home", SensorsModel.serverToUse(null, servers.take(1))?.serverName)
+    }
+
+    @Test
+    fun aPermissionWhichThePhoneCannotGiveOffersNoFix() {
+        assertEquals(
+            SensorsModel.BlockedCard(R.string.sensors_status_permission, R.string.perm_fix),
+            SensorsModel.blockedCard(SensorBlock.PERMISSION, available = true),
+        )
+        assertEquals(
+            SensorsModel.BlockedCard(R.string.sensors_status_unavailable),
+            SensorsModel.blockedCard(SensorBlock.PERMISSION, available = false),
+        )
+        assertNull(SensorsModel.blockedCard(SensorBlock.ADDRESS_UNKNOWN, available = true))
     }
 
     @Test
