@@ -13,7 +13,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import androidx.car.app.connection.CarConnection
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.Observer
 import nl.hnogames.domoticz.billing.EntitlementRepository
 
 /**
@@ -67,6 +70,20 @@ class EventBatch(private val later: (Long, () -> Unit) -> Unit, private val run:
 }
 
 /**
+ * Android Auto connecting or disconnecting. The first value is how it is when the watching starts, which is no change.
+ * [sends] is asked at each change, as premium can end without anything stored changing.
+ */
+class CarChanges(private val sends: () -> Boolean, private val run: () -> Unit) {
+    private var last: Int? = null
+
+    fun value(type: Int) {
+        val before = last
+        last = type
+        if (before != null && before != type && sends()) run()
+    }
+}
+
+/**
  * Listens while Android keeps the app in memory; nothing here keeps it there. Follows the sensors which are on,
  * through the changes of what is stored.
  */
@@ -77,6 +94,8 @@ object SensorEvents {
     private var receiver: BroadcastReceiver? = null
     private var audio: AudioDeviceCallback? = null
     private var batch: EventBatch? = null
+    private var car: LiveData<Int>? = null
+    private var carObserver: Observer<Int>? = null
 
     /**
      * A Bluetooth device connected or disconnected. The manifest receiver tells this, also to a process which was not
@@ -121,6 +140,7 @@ object SensorEvents {
         // a manifest receiver, so it also follows in a process which listens to nothing else
         CallStateReceiver.sync(context)
         ActivityRegistration.sync(context)
+        watchCar(context)
         try {
             val wanted = SensorEvent.wanted(SensorStore.of(context).state(), EntitlementRepository.isPaused())
             if (wanted == listening) return
@@ -131,6 +151,38 @@ object SensorEvents {
             Log.e(TAG, "Listening failed: ${e.javaClass.simpleName}")
         }
     }
+
+    /** On the main thread, as observing needs. Not one of [SensorEvent]: a change is sent at once. */
+    private fun watchCar(context: Context) {
+        try {
+            val wanted = sendsCar(context)
+            if (wanted == (carObserver != null)) return
+            if (!wanted) {
+                carObserver?.let { car?.removeObserver(it) }
+                car = null
+                carObserver = null
+                return
+            }
+            val changes = CarChanges({ sendsCar(context) }) { SensorScheduler.runNow(context) }
+            val observer = Observer<Int> { type ->
+                try {
+                    changes.value(type)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Car change failed: ${e.javaClass.simpleName}")
+                }
+            }
+            val type = CarConnection(context).type
+            type.observeForever(observer)
+            car = type
+            carObserver = observer
+        } catch (e: Exception) {
+            Log.e(TAG, "Watching the car failed: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun sendsCar(context: Context): Boolean = SensorEvent.sends(
+        SensorStore.of(context).state(), PhoneSensor.ANDROID_AUTO, EntitlementRepository.isPaused(),
+    )
 
     private fun listen(context: Context, events: Set<SensorEvent>) {
         val filter = IntentFilter()

@@ -54,6 +54,25 @@ class SensorEventsTest {
     }
 
     @Test
+    fun eachChangeOfAndroidAutoMakesOneRun() {
+        var sends = true
+        var runs = 0
+        val changes = CarChanges({ sends }) { runs++ }
+        // how it is when the watching starts
+        changes.value(0)
+        assertEquals(0, runs)
+        changes.value(2)
+        changes.value(2)
+        assertEquals(1, runs)
+        changes.value(0)
+        assertEquals(2, runs)
+        // the sensor was switched off, or premium ended
+        sends = false
+        changes.value(2)
+        assertEquals(2, runs)
+    }
+
+    @Test
     fun theChainWhileChargingStopsWithTheFeatureOrTheOption() {
         assertTrue(SensorScheduler.goesFaster(state(faster = true)))
         assertFalse(SensorScheduler.goesFaster(state()))
