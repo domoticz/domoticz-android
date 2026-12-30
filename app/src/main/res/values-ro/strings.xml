@@ -5,8 +5,6 @@
     <string name="premium_title">Obțineți versiunea Premium!</string>
     <string name="restore_title">Reactivează abonamentul</string>
     <string name="premium_feature">Aceasta este o opțiune premium, cumpără te rog varianta premium pentru a susține dezvoltarea!</string>
-    <string name="old_version">Opține ultima versiune!</string>
-    <string name="old_version_description">Migrăm la o singură versiune a aplicației Android Domoticz.\n\nAceastă versiune poate fi folosita cu toate opțiunile premium, însa nu va mai primi update uri.\n\nIți poți exporta și importa setările dine meniul Settings.</string>
     <string name="drawer_open">Deschideți panoul de navigare</string>
     <string name="drawer_close">Închideți sertarul de navigare</string>
     <string name="msg_please_wait">Vă rugăm aşteptaţi…</string>

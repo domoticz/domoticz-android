@@ -134,7 +134,6 @@ public class SharedPrefUtil {
     private static final String PREF_DASHBOARD_CAMERA = "dashboardShowCamera";
     private static final String PREF_SHOW_RANGE_BARS = "showRangeBars";
     private static final String PREF_NAV_SIDEBAR_EXPANDED = "navSidebarExpanded";
-    private static final String PREF_OLD_VERIONS_DIALOG_SHOWN = "oldVersion";
 
     // Firebase Configuration
     private static final String PREF_FCM_PROJECT_ID = "fcm_project_id";
@@ -207,18 +206,6 @@ public class SharedPrefUtil {
 
     public void setAdsCounter(int id) {
         editor.putInt(PREF_ADS_COUNTER, id).apply();
-        editor.commit();
-    }
-
-    public boolean showOldVersionDialog() {
-        if (BuildConfig.NEW_VERSION)
-            return false;
-
-        return prefs.getBoolean(PREF_OLD_VERIONS_DIALOG_SHOWN, true);
-    }
-
-    public void OldVersionDialogShown() {
-        editor.putBoolean(PREF_OLD_VERIONS_DIALOG_SHOWN, false).apply();
         editor.commit();
     }
 

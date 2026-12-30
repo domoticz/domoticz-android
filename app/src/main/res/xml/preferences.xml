@@ -15,15 +15,6 @@
     </PreferenceCategory>
 
     <PreferenceCategory
-        android:icon="@drawable/store_24px"
-        android:key="old_version_category"
-        android:title="@string/app_name_domoticz">
-        <Preference
-            android:key="old_version"
-            android:title="@string/old_version" />
-    </PreferenceCategory>
-
-    <PreferenceCategory
         android:icon="@drawable/view_carousel_24px"
         android:key="generic_category"
         android:title="@string/category_generic">

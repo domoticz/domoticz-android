@@ -554,13 +554,6 @@ public class UsefulBits {
         );
     }
 
-    public static void ShowOldVersionDialog(Context context) {
-        DialogFactory.confirm(context, R.string.old_version, R.string.old_version_description,
-                R.string.ok, R.string.cancel,
-                () -> context.startActivity(
-                        new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=nl.hnogames.domoticz"))));
-    }
-
     public static void RestoreSubscriptions(Context context, SubscriptionsListener listener) {
         if (!Purchases.isConfigured()) {
             AppMessages.show(context, R.string.premium_store_unavailable, MessageKind.ERROR, true);

@@ -197,7 +197,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         PreferenceScreen preferenceScreen = findPreference("settingsscreen");
 
         // Categories
-        PreferenceCategory old_version_category = findPreference("old_version_category");
         PreferenceCategory premiumCategory = findPreference("premium_category");
         PreferenceCategory dashboard_category = findPreference("dashboard_category");
         PreferenceCategory generic_category = findPreference("generic_category");
@@ -259,7 +258,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Premium settings
         Preference premiumPreference = findPreference("premium_settings");
         Preference restorePreference = findPreference("premium_restore");
-        Preference oldVersionPreference = findPreference("old_version");
 
         // About settings
         Preference ReportErrorSettings = findPreference("report");
@@ -488,18 +486,6 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
                     if (Purchases.isConfigured())
                         showSnackbar(mContext.getString(R.string.premium_restoring), MessageKind.INFO);
                     UsefulBits.RestoreSubscriptions(mContext, this);
-                    return true;
-                });
-        }
-
-        if (BuildConfig.NEW_VERSION) {
-            if (preferenceScreen != null && old_version_category != null) {
-                preferenceScreen.removePreference(old_version_category);
-            }
-        } else {
-            if (oldVersionPreference != null)
-                oldVersionPreference.setOnPreferenceClickListener(preference -> {
-                    UsefulBits.ShowOldVersionDialog(mContext);
                     return true;
                 });
         }

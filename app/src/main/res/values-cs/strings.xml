@@ -5,8 +5,6 @@
     <string name="premium_title">Získejte verzi premium!</string>
     <string name="restore_title">Obnovit předplatné</string>
     <string name="premium_feature">Toto je prémiová funkce, kupte si placenou verzi aplikace a podpořte tak vývojáře!</string>
-    <string name="old_version">Získat nejnovější verzi</string>
-    <string name="old_version_description">Migrujeme pouze na jednu aplikaci Domoticz Android.\n\nTato verze může být stále používána se všemi prémiovými funkcemi, ale v budoucnu již neobdrží žádné aktualizace.\n\nVaše nastavení můžete exportovat a importovat v menu nastavení.</string>
     <string name="drawer_open">Otevřít navigační panel</string>
     <string name="drawer_close">Zavřít navigační panel</string>
     <string name="msg_please_wait">Čekejte prosím…</string>

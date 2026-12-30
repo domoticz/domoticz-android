@@ -5,8 +5,6 @@
     <string name="premium_title">Preuzmi Premijum verziju!</string>
     <string name="restore_title">Obnovi pretplate</string>
     <string name="premium_feature">Ovo je značajka premijum verzije, molim vas kupite je i pomozite razvoj!</string>
-    <string name="old_version">Preuzmite najnoviju verziju!</string>
-    <string name="old_version_description">Migriramo na samo jednu Domoticz Android aplikaciju.\n\nOva se verzija i dalje može koristiti sa svim premium značajkama, ali ubuduće više neće primati nikakva ažuriranja.\n\nMožete izvesti i uvesti svoje postavke putem izbornika postavki .</string>
     <string name="drawer_open">Otvori navigacionu ladicu</string>
     <string name="drawer_close">Zatvori navigacionu ladicu</string>
     <string name="msg_please_wait">Molimo sačekajte...</string>

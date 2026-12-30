@@ -33,8 +33,6 @@
     <string name="premium_restore_nothing">No subscription was found to restore.</string>
     <string name="premium_restore_failed">Restoring did not work. Try again later.</string>
     <string name="premium_store_unavailable">The store is not available right now. Try again later.</string>
-    <string name="old_version">Get the latest version!</string>
-    <string name="old_version_description">We are migrating to only one Domoticz Android app.\n\nThis version can still be used with all the premium features, but wil not receive any updates anymore in the future.\n\nYou can export and import your settings via the settings menu.</string>
     <!-- Default Play Store description strings required by resource merge -->
     <string name="short_description">Domoticz home automation control and monitoring</string>
     <string name="long_description">Control and monitor devices at home (lights, switches, sensors, energy data and more) using the Domoticz home automation system. Automate devices and access them remotely from your Android device.</string>

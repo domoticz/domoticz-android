@@ -23,7 +23,7 @@ object SettingsSearch {
 }
 
 /** Rows that are no setting: only listed while not searching. */
-private val UNSEARCHABLE = setOf("premium_settings", "premium_restore", "old_version")
+private val UNSEARCHABLE = setOf("premium_settings", "premium_restore")
 
 private fun PreferenceGroup.rows(): List<Preference> = (0 until preferenceCount).map { getPreference(it) }
 

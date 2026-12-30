@@ -247,11 +247,6 @@ public class MainActivity extends AppCompatAssistActivity {
                 new GeoUtils(this, this).AddGeofences();
                 resetWorkerThreads();
                 initScreen();
-
-                if (mSharedPrefs.showOldVersionDialog()) {
-                    UsefulBits.ShowOldVersionDialog(this);
-                    mSharedPrefs.OldVersionDialogShown();
-                }
             }
         }
 
