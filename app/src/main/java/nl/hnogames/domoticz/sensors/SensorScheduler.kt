@@ -31,6 +31,7 @@ object SensorScheduler {
     const val KEY_RETRY = "retry"
     const val KEY_FORCE = "force"
     const val KEY_FASTER = "faster"
+    const val KEY_SOON = "soon"
     private const val FASTER_MINUTES = 5L
     private const val RETRY_MINUTES = 5L
     private const val SOON_SECONDS = 10L
@@ -221,6 +222,7 @@ object SensorScheduler {
             val request = OneTimeWorkRequest.Builder(SensorWorker::class.java)
                 .setConstraints(constraints())
                 .setInitialDelay(SOON_SECONDS, TimeUnit.SECONDS)
+                .setInputData(Data.Builder().putBoolean(KEY_SOON, true).build())
                 .build()
             enqueue(context, SOON_NAME, request, ::soonPolicy, done)
         } catch (e: Exception) {

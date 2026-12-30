@@ -465,6 +465,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 SensorScheduler.apply(this)
                 refresh()
             }
+            SensorsSetting.RUNS -> SensorRunsDialog.show(supportFragmentManager)
             SensorsSetting.REMOVE -> removal.start(null)
             SensorsSetting.SEND_NOW -> {
                 change(SensorActions::tryAgain)

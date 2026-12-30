@@ -87,6 +87,16 @@ class SensorRun(
 ) {
     private var reader = reader
 
+    /** How the run ended, for the journal: a [SensorResult] name or a constant of [RunEnd]. */
+    var outcome: String = RunEnd.ERROR
+        private set
+
+    /** The values which were to be sent, and those which the server took. */
+    var due = 0
+        private set
+    var sent = 0
+        private set
+
     /** Whether the gate let any sensor through in this run. */
     private var passed = false
 
@@ -116,10 +126,14 @@ class SensorRun(
      */
     fun run(force: Boolean = false) {
         val state = store.state() ?: return
-        if (!state.on) return
-        val chosen = state.server ?: return
+        if (!state.on || state.server == null) {
+            outcome = RunEnd.NO_SENSORS
+            return
+        }
+        val chosen = state.server
         val target = ServerMatch.find(servers, chosen.id, chosen.name)
         if (target == null) {
+            outcome = SensorResult.SERVER_GONE.name
             store.setResult(SensorResult.SERVER_GONE, clock())
             return
         }
@@ -131,12 +145,16 @@ class SensorRun(
         val without = paused()
         if (PhoneSensor.values().none { SensorPolicy.sends(it, state.chosen(it), without) }) {
             // nothing to send is not a run which is missing
+            outcome = RunEnd.NO_SENSORS
             store.heard(clock())
             return
         }
         if (!force && (SensorBackoff.waiting(record.authFailures, record.failedAt, clock()) ||
                 SensorBackoff.waitingAfterFailed(record.failedRuns, record.failedRunAt, clock()))
-        ) return
+        ) {
+            outcome = RunEnd.WAITING
+            return
+        }
         val start = elapsed()
         val context = RunContext(store, connect(target), chosen, target, servers, paused, stopped) {
             elapsed() - start >= limits.millis
@@ -151,6 +169,7 @@ class SensorRun(
         } catch (e: DeviceException) {
             failed(context, e.failure)
         }
+        outcome = result?.name ?: RunEnd.NOTHING_NEW
         if (positions.isNotEmpty()) store.positions(positions)
         reader.addressOutcome()?.let { store.addressLookup(it) }
         val now = store.state() ?: return
@@ -416,6 +435,7 @@ class SensorRun(
                 compareBy<Pending> { it.device.problem == DeviceProblem.FORBIDDEN }.thenBy { it.device.refusals },
             )
         var left = if (force) order.size else limits.updates
+        due = order.size
         var errorsInRow = 0
         // the devices which the server answered with an error in this run
         val failed = HashSet<PhoneSensor>()
@@ -433,6 +453,7 @@ class SensorRun(
                     probe(context, verified, failed + queue.map { it.sensor })?.let {
                         queue.addFirst(it)
                         left++
+                        due++
                     }
                 }
                 val next = queue.removeFirstOrNull() ?: break
@@ -501,6 +522,7 @@ class SensorRun(
                 }
                 errorsInRow = 0
                 accepted = true
+                sent++
                 // a device which the server answered with an error gets through again: the others need not wait either
                 val recovered = next.device.refusals > 0 && context.record().silent
                 context.save { record ->

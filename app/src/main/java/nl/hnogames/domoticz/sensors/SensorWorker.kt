@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 import android.Manifest
+import android.app.usage.UsageStatsManager
+import android.os.PowerManager
 import android.content.pm.PackageManager
 import android.location.LocationManager
 import androidx.core.content.ContextCompat
@@ -65,12 +67,14 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
         val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }
         if (target != null && localNetworkMissing(context, target)) {
-            store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis())
+            noted(context, { store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis()) }) {
+                RunEnd(SensorResult.LOCAL_NETWORK.name)
+            }
             return
         }
         // the server of the run itself, which can be another one when it was switched just now
         var server = target
-        SensorRun(
+        val run = SensorRun(
             store = store,
             servers = servers,
             connect = { DomoticzVirtualDevices(context, it) },
@@ -98,7 +102,53 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             retryLater = {
                 if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
             },
-        ).run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
+        )
+        noted(context, { run.run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false)) }) {
+            RunEnd(run.outcome, run.due, run.sent)
+        }
+    }
+
+    /** Runs [work] with a note in the journal before and after it. The note never keeps [work] from running. */
+    private fun noted(context: Context, work: () -> Unit, end: () -> RunEnd) {
+        val started = SystemClock.elapsedRealtime()
+        var journal: RunJournal? = null
+        var id = 0L
+        try {
+            val keys = inputData.keyValueMap
+            val trigger = RunTrigger.of(
+                inputData.getBoolean(SensorScheduler.KEY_FASTER, false),
+                inputData.getBoolean(SensorScheduler.KEY_RETRY, false),
+                inputData.getBoolean(SensorScheduler.KEY_SOON, false),
+                keys[SensorScheduler.KEY_FORCE] as? Boolean,
+            )
+            journal = RunJournal.of(context)
+            id = journal.start(System.currentTimeMillis(), trigger, EntitlementRepository.isPaused(), runPhone(context))
+        } catch (e: Exception) {
+            Log.e(TAG, "Journal failed: ${e.javaClass.simpleName}")
+        }
+        try {
+            work()
+        } finally {
+            try {
+                val stop = if (!isStopped) null else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stopReason else -1
+                journal?.end(id, end().copy(millis = SystemClock.elapsedRealtime() - started, stop = stop))
+            } catch (e: Exception) {
+                Log.e(TAG, "Journal failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    private fun runPhone(context: Context): RunPhone {
+        val power = context.getSystemService(PowerManager::class.java)
+        val bucket = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            context.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket
+        } else {
+            null
+        }
+        return RunPhone(
+            bucket, power?.isDeviceIdleMode == true,
+            power?.isIgnoringBatteryOptimizations(context.packageName) == true,
+        )
     }
 
     private fun home(context: Context, server: ServerInfo, ask: () -> Position?) = RunHome(

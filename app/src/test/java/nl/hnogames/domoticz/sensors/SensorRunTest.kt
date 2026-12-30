@@ -247,7 +247,24 @@ class SensorRunTest {
             lookups++
             verdict
         },
-    ).run(force)
+    ).also { ran = it }.run(force)
+
+    private lateinit var ran: SensorRun
+
+    @Test
+    fun aRunTellsWhatItSentAndHowItEnded() {
+        run()
+        assertEquals(SensorResult.OK.name, ran.outcome)
+        assertEquals(3, ran.due)
+        assertEquals(3, ran.sent)
+        now += 60_000
+        run()
+        assertEquals(0, ran.due)
+        assertEquals(0, ran.sent)
+        store.setOn(false)
+        run()
+        assertEquals(RunEnd.NO_SENSORS, ran.outcome)
+    }
 
     /** Makes FREE_STORAGE stand for a location sensor, of which there is none yet. */
     private fun locationSensor() {

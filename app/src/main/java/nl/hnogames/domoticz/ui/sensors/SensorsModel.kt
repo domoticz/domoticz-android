@@ -46,7 +46,7 @@ enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNR
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
     NOT_LISTENING }
 
-enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, REMOVE }
+enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, RUNS, REMOVE }
 
 sealed class SensorsRow {
     /**
@@ -251,6 +251,7 @@ object SensorsModel {
             rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
             rows += SensorsRow.Setting(SensorsSetting.FASTER, "", true, checked = state.faster)
             rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
+            rows += SensorsRow.Setting(SensorsSetting.RUNS, "", true)
         }
 
         fun row(sensor: PhoneSensor): SensorsRow.Sensor {
