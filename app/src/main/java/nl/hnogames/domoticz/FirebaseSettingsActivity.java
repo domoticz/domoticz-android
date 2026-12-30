@@ -156,7 +156,7 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
 
             @Override
             public void onError(String error) {
-                // the reason from Firebase is for the log only
+                // the reason from Firebase is not shown; the helper logs what kind of failure it was
                 showError(getString(R.string.firebase_test_failed) + "\n" + getString(R.string.firebase_test_hint));
             }
         });

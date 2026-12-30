@@ -1583,6 +1583,8 @@
     <string name="speech_save_as_unusable_toast">Nothing was saved. Those words cannot be used.</string>
     <string name="speech_save_as_no_routines">Nothing was saved. The routines could not be checked.</string>
     <string name="speech_save_as_failed">Nothing was saved. Try again.</string>
+    <string name="speech_saved_hidden">Saved.</string>
+    <string name="speech_not_saved_hidden">Nothing was saved.</string>
     <string name="speech_undone">Undone</string>
     <string name="speech_undo_failed">Could not undo</string>
     <string name="speech_undo_changed">The device changed since; nothing was undone</string>

@@ -171,6 +171,7 @@ class AddStarterFlowFragment : DialogFragment() {
     override fun onStop() {
         stopScan()
         super.onStop()
+        AppMessages.sheetStopped(this)
     }
 
     override fun onDestroyView() {
@@ -187,6 +188,8 @@ class AddStarterFlowFragment : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
+        // messages show in this dialog, not under it
+        AppMessages.sheetShown(this)
         dialog?.window?.apply {
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setBackgroundDrawable(ColorDrawable(MaterialColors.getColor(requireView(), com.google.android.material.R.attr.colorSurface, Color.WHITE)))

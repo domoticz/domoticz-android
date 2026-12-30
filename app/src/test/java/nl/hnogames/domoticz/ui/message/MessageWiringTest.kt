@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.message
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,6 +17,27 @@ class MessageWiringTest {
         assertTrue(lock.contains("passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null)"))
         assertTrue(lock.contains("FallbackSecurity(true)"))
         assertFalse(lock.contains("showSnackbar") || lock.contains("AppMessages"))
+    }
+
+    @Test
+    fun theWidgetUpsellWaitsForTheAppLock() {
+        val main = source("MainActivity.java")
+        val branch = main.substringAfter("intent.removeExtra(EXTRA_WIDGET_UPSELL);").substringBefore("return;")
+        assertTrue(Regex("""widgetUpsellPending = true;\s+maybeShowWidgetUpsell\(\);""").containsMatchIn(branch))
+        val gate = "RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), mainState.getAuthPending())"
+        assertTrue(main.contains(gate))
+        // both ways of unlocking
+        assertEquals(2, Regex("""maybeOpenRoutines\(\);\s+maybeShowWidgetUpsell\(\);""").findAll(main).count())
+        assertTrue(main.contains("outState.putBoolean(STATE_UPSELL_PENDING, widgetUpsellPending)"))
+        assertTrue(main.contains("savedInstanceState.getBoolean(STATE_UPSELL_PENDING, false)"))
+    }
+
+    @Test
+    fun noOfferShowsOverTheAppLockAndTheTextRuleIsUsed() {
+        val messages = source("ui/message/AppMessages.kt")
+        val offer = messages.substringAfter("fun offer(").substringBefore("fun show(")
+        assertTrue(offer.contains("if (text.isBlank() || isLocked()) return"))
+        assertTrue(messages.contains("text = MessageRules.text(locked, message.fixed, text, message.generic)"))
     }
 
     @Test

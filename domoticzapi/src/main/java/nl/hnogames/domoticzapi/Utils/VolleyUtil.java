@@ -20,7 +20,7 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.security.cert.CertificateException;
 
-import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 import nl.hnogames.domoticzapi.R;
 
@@ -80,7 +80,9 @@ public class VolleyUtil {
     /** The string for a known reason somewhere in the causes, else 0. */
     private static int causeOf(Throwable error) {
         for (Throwable t = error; t != null; t = t.getCause()) {
-            if (t instanceof SSLException || t instanceof CertificateException) return R.string.error_certificate;
+            // other TLS failures, such as a broken connection, say nothing about the certificate
+            if (t instanceof SSLPeerUnverifiedException || t instanceof CertificateException)
+                return R.string.error_certificate;
             if (t instanceof PlainHttpRefusedException) return R.string.error_plain_http;
             if (t instanceof UnknownHostException) return R.string.error_unknown_host;
             if (t instanceof ConnectException) return R.string.error_connect;

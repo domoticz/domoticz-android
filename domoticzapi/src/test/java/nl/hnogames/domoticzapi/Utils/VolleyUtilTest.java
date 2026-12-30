@@ -9,10 +9,13 @@ import org.json.JSONException;
 import org.junit.Test;
 
 import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.security.cert.CertificateException;
 
+import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLPeerUnverifiedException;
 
 import nl.hnogames.domoticzapi.R;
 
@@ -57,6 +60,15 @@ public class VolleyUtilTest {
         String wrongPassword = text(R.string.error_authentication) + "\r\n\r\n"
                 + text(R.string.error_authentication_basicauth);
         assertEquals(wrongPassword, describe(new AuthFailureError()));
+    }
+
+    @Test
+    public void onlyACertificateOrPeerFailurePointsAtTheCertificate() {
+        assertEquals(withCause(R.string.error_certificate), noConnection(new SSLPeerUnverifiedException("x")));
+        assertEquals(text(R.string.error_timeout), noConnection(new SSLHandshakeException("closed")));
+        SSLException reset = new SSLException("reset");
+        reset.initCause(new SocketTimeoutException());
+        assertEquals(withCause(R.string.error_no_answer), noConnection(reset));
     }
 
     @Test

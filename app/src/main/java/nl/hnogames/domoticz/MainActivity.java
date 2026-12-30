@@ -256,6 +256,7 @@ public class MainActivity extends AppCompatAssistActivity {
         listenRequestedAt = savedInstanceState != null ? savedInstanceState.getLong(STATE_LISTEN_AT, 0L) : 0L;
         routinesPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_PENDING, false);
         routinesFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_FROM_NOTICE, false);
+        widgetUpsellPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_UPSELL_PENDING, false);
         // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
         // app lock gate in maybeStartListen() depends on it.
         if (savedInstanceState == null)
@@ -557,6 +558,17 @@ public class MainActivity extends AppCompatAssistActivity {
     /** Set by the widget upsell: show the premium Snackbar. */
     public static final String EXTRA_WIDGET_UPSELL = "EXTRA_WIDGET_UPSELL";
 
+    private static final String STATE_UPSELL_PENDING = "widgetUpsellPending";
+    private boolean widgetUpsellPending;
+
+    /** Never while the app lock is pending: no message shows over it. */
+    private void maybeShowWidgetUpsell() {
+        if (!RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+            return;
+        widgetUpsellPending = false;
+        showWidgetUpsell();
+    }
+
     private void showWidgetUpsell() {
         if (frameLayout == null) return;
         if (EntitlementRepository.isPremium()) {
@@ -598,7 +610,8 @@ public class MainActivity extends AppCompatAssistActivity {
         if (intent != null && intent.getBooleanExtra(EXTRA_WIDGET_UPSELL, false)) {
             // one-shot: not again on recreate
             intent.removeExtra(EXTRA_WIDGET_UPSELL);
-            showWidgetUpsell();
+            widgetUpsellPending = true;
+            maybeShowWidgetUpsell();
             return;
         }
         // Handle notification with device IDX - navigate to correct fragment
@@ -766,6 +779,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 runOnUiThread(() -> {
                     maybeStartListen();
                     maybeOpenRoutines();
+                    maybeShowWidgetUpsell();
                     nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                 });
             }
@@ -803,6 +817,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     mainState.setAuthPending(false);
                     maybeStartListen();
                     maybeOpenRoutines();
+                    maybeShowWidgetUpsell();
                     nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                     return;
                 }
@@ -902,6 +917,7 @@ public class MainActivity extends AppCompatAssistActivity {
         outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
         outState.putBoolean(STATE_ROUTINES_PENDING, routinesPending);
         outState.putBoolean(STATE_ROUTINES_FROM_NOTICE, routinesFromNotice);
+        outState.putBoolean(STATE_UPSELL_PENDING, widgetUpsellPending);
         outState.putLong(STATE_LISTEN_AT, listenRequestedAt);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
         outState.putBoolean(STATE_LOCAL_NETWORK_PENDING, localNetworkStartPending && LocalNetwork.askedThisSession);

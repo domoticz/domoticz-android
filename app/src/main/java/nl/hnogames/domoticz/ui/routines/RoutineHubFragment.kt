@@ -524,12 +524,14 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
 
     private fun showRoutineUndo(pending: RoutineHubViewModel.PendingRoutine) {
         val view = view ?: return
+        var restoredOff = false
         val undo = Runnable {
             val written = effects.around { routines.restore(pending.removed, repo.speechNormalize) }
             when (written) {
                 RoutineWrite.OK -> (pending.removed.entry as? RoutineEntry.Ready)?.routine
                     ?.takeIf { it.enabled }?.let { askMasters(it.id) }
-                RoutineWrite.RESTORED_OFF -> message(getString(R.string.routine_restored_off), null, null, MessageKind.INFO)
+                // told when the Undo bar is gone: beside a bar with a button it would only be a toast
+                RoutineWrite.RESTORED_OFF -> restoredOff = true
                 else -> message(getString(R.string.routine_not_saved), null, null)
             }
             if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
@@ -540,6 +542,9 @@ class RoutineHubFragment : Fragment(R.layout.fragment_routine_hub), RoutineHubAc
                 // a rotation drops the view without one of these events; then the undo is offered again
                 if (event == DISMISS_EVENT_TIMEOUT || event == DISMISS_EVENT_SWIPE || event == DISMISS_EVENT_CONSECUTIVE) {
                     if (model.pendingRoutineUndo === pending) model.pendingRoutineUndo = null
+                }
+                if (event == DISMISS_EVENT_ACTION && restoredOff) {
+                    message(getString(R.string.routine_restored_off), null, null, MessageKind.INFO)
                 }
             }
         }

@@ -37,6 +37,10 @@ object MessageRules {
         else -> Place.SCREEN
     }
 
+    /** Behind the app lock only a text without names is told: a [fixed] one, else the [generic] one. */
+    fun text(locked: Boolean, fixed: Boolean, text: String, generic: String?): String =
+        if (locked && !fixed) generic ?: text else text
+
     /**
      * [current] is the message of this kind of bar which still shows. [offer] says that some bar on the screen has a
      * button, such as Undo: news without one does not take its place, and is told beside it.

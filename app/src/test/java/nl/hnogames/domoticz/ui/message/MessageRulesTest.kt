@@ -33,6 +33,13 @@ class MessageRulesTest {
     }
 
     @Test
+    fun behindTheAppLockOnlyATextWithoutNamesIsTold() {
+        assertEquals("nameless", MessageRules.text(true, false, "Kitchen", "nameless"))
+        assertEquals("fixed", MessageRules.text(true, true, "fixed", "nameless"))
+        assertEquals("Kitchen", MessageRules.text(false, false, "Kitchen", "nameless"))
+    }
+
+    @Test
     fun theBarGoesToWhatIsOnTop() {
         assertEquals(Place.SCREEN, place())
         assertEquals(Place.TOAST, place(resumed = false, hasAction = true))

@@ -236,7 +236,7 @@ class SpeechViewModel(private val app: Application, private val handle: SavedSta
         if (!cleared && g == gen && (current is SpeechUiState.Sent || current == SpeechUiState.Idle))
             post(SpeechEvent.Saved(offer, note, saved))
         else AppMessages.show(app, AppMessage(toast, if (saved) MessageKind.SUCCESS else MessageKind.ERROR, true,
-            generic = app.getString(R.string.message_hidden)))
+            generic = localized().getString(if (saved) R.string.speech_saved_hidden else R.string.speech_not_saved_hidden)))
     }
 
     /** The phrases routines use; null when that cannot be told. */

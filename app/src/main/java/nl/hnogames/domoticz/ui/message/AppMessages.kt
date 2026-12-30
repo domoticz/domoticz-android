@@ -93,7 +93,8 @@ object AppMessages {
     fun offer(view: View, message: AppMessage, callback: Snackbar.Callback? = null) {
         val app = view.context.applicationContext
         val text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
-        if (text.isBlank()) return
+        // nothing shows over the app lock; the callback hears nothing, so the offer is not taken as turned down
+        if (text.isBlank() || isLocked()) return
         val duration = MessageRules.duration(message)
         try {
             val bar = Snackbar.make(view, text, duration)
@@ -171,9 +172,8 @@ object AppMessages {
     ) {
         var text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
         if (text.isBlank()) return
-        val resumed = screen.get()
-        val activity = resumed?.takeUnless { it.isFinishing || it.isDestroyed }
-        val locked = (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
+        val activity = screen.get()?.takeUnless { it.isFinishing || it.isDestroyed }
+        val locked = isLocked()
         val sheet = activity?.let { openSheet(it) }
         val anchored = near != null && activity != null && near.isShown && near.rootView === activity.window.decorView
         val place = MessageRules.place(
@@ -181,8 +181,7 @@ object AppMessages {
             activity?.hasWindowFocus() == true, message.fixed || message.generic != null,
         )
         if (place == MessageRules.Place.NOWHERE) return
-        // behind the lock only a text without names is told
-        if (locked && !message.fixed) text = message.generic ?: text
+        text = MessageRules.text(locked, message.fixed, text, message.generic)
         if (asToast || place == MessageRules.Place.TOAST || activity == null) return toast(app, text, duration)
 
         val window = activity.window.decorView
@@ -218,6 +217,12 @@ object AppMessages {
         if (sheetRoot == null) anchor(window)?.let { bar.anchorView = it }
         bar.show()
         shown = Shown(bar, message, owner, duration, SystemClock.elapsedRealtime(), text, callback != null)
+    }
+
+    /** The app lock of the screen in front, or of the main screen while there is none. */
+    private fun isLocked(): Boolean {
+        val resumed = screen.get()
+        return (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
     }
 
     private fun toast(app: Context, text: String, duration: Int) {
