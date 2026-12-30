@@ -136,6 +136,12 @@ object SensorEvents {
         }
     }
 
+    /** After a change of premium, which nothing stored tells about. Nothing before [start] has run. */
+    fun refresh(context: Context) {
+        val app = context.applicationContext
+        handler.post { if (stored != null) apply(app) }
+    }
+
     private fun apply(context: Context) {
         // a manifest receiver, so it also follows in a process which listens to nothing else
         CallStateReceiver.sync(context)

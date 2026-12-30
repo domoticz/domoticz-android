@@ -256,6 +256,7 @@ public class MainActivity extends AppCompatAssistActivity {
         listenRequestedAt = savedInstanceState != null ? savedInstanceState.getLong(STATE_LISTEN_AT, 0L) : 0L;
         routinesPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_PENDING, false);
         routinesFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_FROM_NOTICE, false);
+        sensorsPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SENSORS_PENDING, false);
         widgetUpsellPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_UPSELL_PENDING, false);
         // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
         // app lock gate in maybeStartListen() depends on it.
@@ -542,6 +543,19 @@ public class MainActivity extends AppCompatAssistActivity {
     private static final String STATE_ROUTINES_FROM_NOTICE = "triggersFromNotice";
     private boolean routinesFromNotice;
 
+    /** Set by the notification about paused sensors: open the sensors page once unlocked. */
+    public static final String EXTRA_OPEN_SENSORS = "EXTRA_OPEN_SENSORS";
+    private static final String STATE_SENSORS_PENDING = "sensorsPending";
+    private boolean sensorsPending;
+
+    /** Never while the app lock is pending. */
+    private void maybeOpenSensors() {
+        if (!RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+            return;
+        sensorsPending = false;
+        startActivity(new Intent(this, nl.hnogames.domoticz.ui.sensors.SensorsActivity.class));
+    }
+
     public boolean isAppLocked() {
         return mainState != null && mainState.getAuthPending();
     }
@@ -604,6 +618,15 @@ public class MainActivity extends AppCompatAssistActivity {
                 routinesPending = true;
                 routinesFromNotice = intent.getBooleanExtra(RoutinesActivity.EXTRA_FROM_NOTICE, false);
                 maybeOpenRoutines();
+                return;
+            }
+        }
+        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_SENSORS, false)) {
+            // one-shot: not again on recreate, nor when started again from the recents
+            intent.removeExtra(EXTRA_OPEN_SENSORS);
+            if (RoutinesOpenGate.fromIntent(true, intent.getFlags())) {
+                sensorsPending = true;
+                maybeOpenSensors();
                 return;
             }
         }
@@ -780,6 +803,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
+                    maybeOpenSensors();
                     nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                 });
             }
@@ -818,6 +842,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
+                    maybeOpenSensors();
                     nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
                     return;
                 }
@@ -917,6 +942,7 @@ public class MainActivity extends AppCompatAssistActivity {
         outState.putBoolean(STATE_LISTEN_PENDING, listenPending);
         outState.putBoolean(STATE_ROUTINES_PENDING, routinesPending);
         outState.putBoolean(STATE_ROUTINES_FROM_NOTICE, routinesFromNotice);
+        outState.putBoolean(STATE_SENSORS_PENDING, sensorsPending);
         outState.putBoolean(STATE_UPSELL_PENDING, widgetUpsellPending);
         outState.putLong(STATE_LISTEN_AT, listenRequestedAt);
         // askedThisSession means the request was actually made, so a sheet (and its result) is on its way
@@ -1888,6 +1914,7 @@ public class MainActivity extends AppCompatAssistActivity {
         VoiceWork.INSTANCE.getExecutor().execute(() -> SpeechShortcut.sync(appContext, false));
         maybeStartListen();
         maybeOpenRoutines();
+        maybeOpenSensors();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.

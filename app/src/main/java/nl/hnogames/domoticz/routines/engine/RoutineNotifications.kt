@@ -26,6 +26,8 @@ object RoutineNotifications {
     private const val UNKNOWN_ID = 7302
     private const val UPGRADE_ID = 7303
     private const val LAPSED_ID = 7304
+    private const val SENSORS_PAUSED_ID = 7305
+    private const val SENSORS_CHANNEL = "phone_sensors"
 
     /** A success is only told for the kinds that have a notification setting, and then follows it. */
     fun show(context: Context, notice: RoutineNotice) {
@@ -72,6 +74,13 @@ object RoutineNotifications {
     fun lapsed(context: Context, title: String, text: String): Boolean = post(
         context, LAPSED_ID, title, text,
         conversionScreen(context), LAPSED_ID,
+    )
+
+    /** Premium sensors rest; it opens the sensors page, behind the app lock. False when it could not be shown. */
+    fun sensorsPaused(context: Context, title: String, text: String): Boolean = post(
+        context, SENSORS_PAUSED_ID, title, text,
+        Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN_SENSORS, true), SENSORS_PAUSED_ID,
+        SENSORS_CHANNEL, R.string.sensors_title,
     )
 
     /** [routinesScreen], which then tells how the conversion went to who may not see more. */
@@ -131,15 +140,16 @@ object RoutineNotifications {
     @SuppressLint("MissingPermission")
     private fun post(
         context: Context, id: Int, title: String, text: String, target: Intent? = null, request: Int = UNKNOWN_ID,
+        channel: String = CHANNEL, channelName: Int = R.string.routine_channel,
     ): Boolean {
         try {
             val prefs = SharedPrefUtil(context)
             if (!wanted(prefs.isNotificationsEnabled, prefs.suppressedNotifications, text)) return false
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return false
-            channel(context, CHANNEL, R.string.routine_channel, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-            if (!visible(manager.getNotificationChannelCompat(CHANNEL)?.importance)) return false
-            manager.notify(id, build(context, CHANNEL, title, text, target, request))
+            channel(context, channel, channelName, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+            if (!visible(manager.getNotificationChannelCompat(channel)?.importance)) return false
+            manager.notify(id, build(context, channel, title, text, target, request))
             return true
         } catch (e: Exception) {
             Log.w(TAG, "Could not notify: ${e.javaClass.simpleName}")

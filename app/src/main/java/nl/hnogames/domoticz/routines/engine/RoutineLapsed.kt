@@ -25,29 +25,40 @@ object RoutineLapsed {
         else -> null
     }
 
-    /** At the start of the app and after every change of the premium state. */
-    @JvmStatic
-    fun check(context: Context) {
+    /**
+     * At the start of the app and after every change of the premium state. [also] is added to a notice which is shown
+     * now; true when that happened.
+     */
+    fun check(context: Context, also: String? = null): Boolean {
         val app = context.applicationContext
         val log = RoutineRunLog.of(app)
         // the next end is told again
-        if (EntitlementRepository.isPremium()) return log.resetPausedNotice()
+        if (EntitlementRepository.isPremium()) {
+            log.resetPausedNotice()
+            return false
+        }
+        var carried = false
+        fun show(title: Int, text: String): Boolean {
+            val shown = RoutineNotifications.lapsed(
+                app, app.getString(title), listOfNotNull(text, also).joinToString("\n"),
+            )
+            if (shown && also != null) carried = true
+            return shown
+        }
         val store = RoutineStore.of(app)
         val waiting = count(store.ready(), store.repairs())
         when (due(EntitlementRepository.isPaused(), store.ready().count { it.enabled }, waiting)) {
             LapsedNotice.PAUSED -> log.takePausedNotice {
-                RoutineNotifications.lapsed(
-                    app, app.getString(R.string.routines_paused_notice_title),
-                    app.getString(R.string.routines_paused_notice),
-                )
+                show(R.string.routines_paused_notice_title, app.getString(R.string.routines_paused_notice))
             }
             LapsedNotice.WAITING -> log.takeLapsedNotice {
-                RoutineNotifications.lapsed(
-                    app, app.getString(R.string.routine_upgrade_notice_title),
+                show(
+                    R.string.routine_upgrade_notice_title,
                     app.resources.getQuantityString(R.plurals.routine_lapsed, waiting, waiting),
                 )
             }
             null -> Unit
         }
+        return carried
     }
 }
