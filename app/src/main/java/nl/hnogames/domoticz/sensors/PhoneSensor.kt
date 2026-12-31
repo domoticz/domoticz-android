@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, HEALTH_SLEEP, HEALTH_BODY, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, HEALTH_SLEEP, HEALTH_BODY, HEALTH_MEDICAL, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -244,6 +244,12 @@ enum class PhoneSensor(
         SensorCategory.HEALTH_BODY, minApi = 28),
     LAST_BODY_TEMPERATURE("last_body_temperature", true, SensorDeviceType.TEMPERATURE, "Last body temperature", 0.1,
         SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_SYSTOLIC_PRESSURE("last_systolic_pressure", true, SensorDeviceType.custom("mmHg"), "Last systolic pressure",
+        1.0, SensorCategory.HEALTH_MEDICAL, minApi = 28),
+    LAST_DIASTOLIC_PRESSURE("last_diastolic_pressure", true, SensorDeviceType.custom("mmHg"), "Last diastolic pressure",
+        1.0, SensorCategory.HEALTH_MEDICAL, minApi = 28),
+    LAST_BLOOD_GLUCOSE("last_blood_glucose", true, SensorDeviceType.custom("mmol/l"), "Last blood glucose", 0.1,
+        SensorCategory.HEALTH_MEDICAL, minApi = 28),
     // the watch is asked when the phone sends, see WatchSource
     WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
         SensorCategory.WATCH),

@@ -231,6 +231,8 @@ class SensorReader(
             PhoneSensor.LAST_HEART_RATE, PhoneSensor.LAST_RESTING_HEART_RATE,
             PhoneSensor.LAST_HEART_RATE_VARIABILITY, PhoneSensor.LAST_BREATHING_RATE,
             PhoneSensor.LAST_OXYGEN_SATURATION, PhoneSensor.LAST_BODY_TEMPERATURE,
+            PhoneSensor.LAST_SYSTOLIC_PRESSURE, PhoneSensor.LAST_DIASTOLIC_PRESSURE,
+            PhoneSensor.LAST_BLOOD_GLUCOSE,
             -> sensor.health?.let(health::reading)
             PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }

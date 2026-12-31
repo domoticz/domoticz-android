@@ -132,7 +132,8 @@ fun totalReading(kind: HealthKind, total: Double): SensorReading? = when {
 fun lastReading(kind: HealthKind, value: Double): SensorReading? = when {
     value.isNaN() || value.isInfinite() -> null
     kind == HealthKind.BASAL_METABOLIC_RATE || kind == HealthKind.HEART_RATE ||
-        kind == HealthKind.RESTING_HEART_RATE || kind == HealthKind.HEART_RATE_VARIABILITY ->
+        kind == HealthKind.RESTING_HEART_RATE || kind == HealthKind.HEART_RATE_VARIABILITY ||
+        kind == HealthKind.SYSTOLIC_PRESSURE || kind == HealthKind.DIASTOLIC_PRESSURE ->
         SensorReading.Whole(value.roundToLong())
     else -> SensorReading.Decimal(value)
 }
@@ -178,6 +179,7 @@ class LinkHealth(
     private val values = HashMap<HealthKind, SensorReading?>()
     private var spent = 0L
     private var night: HealthAnswer<SleepSums>? = null
+    private var pressure: HealthAnswer<HealthRecord>? = null
 
     override fun prepare(sensors: Collection<PhoneSensor>) {
         val link = link ?: return
@@ -186,8 +188,9 @@ class LinkHealth(
         val problems = LinkedHashMap<HealthKind, HealthProblem?>()
         var waits: HealthKind? = null
         for (kind in from(first(), kinds)) {
-            // the other sensors of the night share the first one's read
-            val short = BUDGET_MS - spent < CALL_MS && !(kind.group == HealthGroup.SLEEP && night != null)
+            // the other sensors of the night, or of a blood pressure, share the first one's read
+            val shared = kind.group == HealthGroup.SLEEP && night != null || kind.pressure && pressure != null
+            val short = BUDGET_MS - spent < CALL_MS && !shared
             val answer = read(link, kind)
             if (waits == null && short && answer === HealthAnswer.Failed) waits = kind
             values[kind] = (answer as? HealthAnswer.Value)?.value
@@ -211,17 +214,30 @@ class LinkHealth(
 
     private fun read(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
         if (kind.group == HealthGroup.SLEEP) return night(link).then { sleepReading(kind, it, zone()) }
-        if (kind.lastReading) return newest(link, kind)
+        if (kind.pressure) {
+            return pressure(link).then { record ->
+                val value = if (kind == HealthKind.SYSTOLIC_PRESSURE) record.value else record.diastolic
+                value?.let { lastReading(kind, it) }
+            }
+        }
+        if (kind.lastReading) return newest(link, kind).then { lastReading(kind, it.value) }
         val at = now()
         val total = timed { link.total(kind, HealthRules.dayStart(at, zone()), at, it) }
         return total.then { totalReading(kind, it) }
     }
 
-    private fun newest(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
+    private fun newest(link: HealthLink, kind: HealthKind): HealthAnswer<HealthRecord> {
         val at = now()
         return timed { link.records(kind, at.minus(HealthRules.RECORD_READ_BACK), at.plus(HealthRules.SLACK), it) }
-            .then { records -> HealthRules.newest(records, at)?.let { lastReading(kind, it.value) } }
+            .then { records -> HealthRules.newest(records, at) }
     }
+
+    /** One read for both numbers, so that they are always of the same measurement. */
+    private fun pressure(link: HealthLink): HealthAnswer<HealthRecord> =
+        pressure ?: newest(link, HealthKind.SYSTOLIC_PRESSURE).also { pressure = it }
+
+    private val HealthKind.pressure: Boolean
+        get() = this == HealthKind.SYSTOLIC_PRESSURE || this == HealthKind.DIASTOLIC_PRESSURE
 
     /** One read for all sensors of the night. */
     private fun night(link: HealthLink): HealthAnswer<SleepSums> = night ?: run {

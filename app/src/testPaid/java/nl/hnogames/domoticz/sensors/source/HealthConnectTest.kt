@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors.source
 
 import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BloodGlucoseRecord
+import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -9,11 +11,13 @@ import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.units.BloodGlucose
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Power
+import androidx.health.connect.client.units.Pressure
 import androidx.health.connect.client.units.Temperature
 import androidx.health.connect.client.units.Volume
 import nl.hnogames.domoticz.sensors.HealthKind
@@ -54,6 +58,18 @@ class HealthConnectTest {
         )
         val newest = HealthConnect.record(series)!!
         assertEquals(time.plusSeconds(300) to 70.0, newest.at to newest.value)
+    }
+
+    @Test
+    fun aMeasurementOfBloodHasItsUnits() {
+        val time = Instant.parse("2026-06-09T22:00:00Z")
+        val data = Metadata.manualEntry()
+        val pressure = HealthConnect.record(
+            BloodPressureRecord(time, null, data, Pressure.millimetersOfMercury(121.0), Pressure.millimetersOfMercury(79.0)),
+        )!!
+        assertEquals(121.0 to 79.0, pressure.value to pressure.diastolic)
+        val glucose = BloodGlucoseRecord(time, null, data, BloodGlucose.millimolesPerLiter(5.4))
+        assertEquals(5.4, HealthConnect.record(glucose)!!.value, 1e-9)
     }
 
     @Test

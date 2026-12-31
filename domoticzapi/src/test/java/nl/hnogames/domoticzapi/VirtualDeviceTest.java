@@ -201,6 +201,12 @@ public class VirtualDeviceTest {
     }
 
     @Test
+    public void aUnitWithASlashArrivesAsItIs() throws Exception {
+        domoticz.createVirtualDevice(4, NAME, 0xF31F, "1;mmol/l", answer);
+        assertEquals("1;mmol/l", sent(queue.next()).get("sensoroptions"));
+    }
+
+    @Test
     public void aDeviceIsCreatedWithItsTypeAndOptions() throws Exception {
         domoticz.createVirtualDevice(4, NAME, 0xF31F, "1;GB", answer);
         Request<?> request = queue.next();

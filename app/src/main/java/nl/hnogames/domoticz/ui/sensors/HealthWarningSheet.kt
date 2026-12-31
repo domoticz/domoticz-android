@@ -51,6 +51,7 @@ class HealthWarningSheet : AppBottomSheet() {
     private fun data(): Int = when (requireArguments().getString(ARG_GROUP)) {
         HealthGroup.SLEEP.id -> R.string.sensors_health_data_sleep
         HealthGroup.BODY.id -> R.string.sensors_health_data_body
+        HealthGroup.MEDICAL.id -> R.string.sensors_health_data_medical
         else -> R.string.sensors_health_data_activity
     }
 

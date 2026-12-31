@@ -58,5 +58,8 @@ val PhoneSensor.health: HealthKind?
         PhoneSensor.LAST_BREATHING_RATE -> HealthKind.BREATHING_RATE
         PhoneSensor.LAST_OXYGEN_SATURATION -> HealthKind.OXYGEN_SATURATION
         PhoneSensor.LAST_BODY_TEMPERATURE -> HealthKind.BODY_TEMPERATURE
+        PhoneSensor.LAST_SYSTOLIC_PRESSURE -> HealthKind.SYSTOLIC_PRESSURE
+        PhoneSensor.LAST_DIASTOLIC_PRESSURE -> HealthKind.DIASTOLIC_PRESSURE
+        PhoneSensor.LAST_BLOOD_GLUCOSE -> HealthKind.BLOOD_GLUCOSE
         else -> null
     }

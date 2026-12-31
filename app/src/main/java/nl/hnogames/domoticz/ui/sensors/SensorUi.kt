@@ -208,6 +208,15 @@ class SensorUi(
             PhoneSensor.LAST_BODY_TEMPERATURE -> SensorUi(
                 R.string.sensors_name_last_body_temperature, R.drawable.watch_24px, R.string.sensors_note_last_reading,
             )
+            PhoneSensor.LAST_SYSTOLIC_PRESSURE -> SensorUi(
+                R.string.sensors_name_last_systolic_pressure, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_DIASTOLIC_PRESSURE -> SensorUi(
+                R.string.sensors_name_last_diastolic_pressure, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BLOOD_GLUCOSE -> SensorUi(
+                R.string.sensors_name_last_blood_glucose, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
             PhoneSensor.SLEEP_CONFIDENCE -> SensorUi(
                 R.string.sensors_name_sleep_confidence, R.drawable.wb_sunny_24px, R.string.sensors_note_sleep_confidence,
             )

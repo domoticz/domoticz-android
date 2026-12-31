@@ -177,6 +177,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         SensorCategory.HEALTH -> R.string.sensors_group_health
         SensorCategory.HEALTH_SLEEP -> R.string.sensors_group_health_sleep
         SensorCategory.HEALTH_BODY -> R.string.sensors_group_health_body
+        SensorCategory.HEALTH_MEDICAL -> R.string.sensors_group_health_medical
         SensorCategory.LOCATION -> R.string.sensors_group_location
     }
 

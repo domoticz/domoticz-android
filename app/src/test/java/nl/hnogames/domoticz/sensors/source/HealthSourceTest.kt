@@ -168,6 +168,33 @@ class HealthSourceTest {
     }
 
     @Test
+    fun bothPressuresAreOfTheSameMeasurement() {
+        val link = Link()
+        val moment = Instant.parse("2026-03-29T08:00:00Z")
+        link.records = { kind ->
+            // a new measurement between two reads would give numbers which do not belong together
+            val later = link.recordsAsked.count { it.first == kind } - 1
+            HealthAnswer.Value(
+                if (kind == HealthKind.BLOOD_GLUCOSE) listOf(HealthRecord(moment, 5.46))
+                else listOf(HealthRecord(moment.plusSeconds(later.toLong()), 121.6 + later, 79.4 + later)),
+            )
+        }
+        val sensors = PhoneSensor.values().filter { it.health?.group == HealthGroup.MEDICAL }
+        val source = source(link)
+        sensors.forEach { source.prepare(listOf(it)) }
+        assertEquals(listOf("122", "79", "5.5"), sensors.map { sent(it, source) })
+        assertEquals(
+            listOf(HealthKind.SYSTOLIC_PRESSURE, HealthKind.BLOOD_GLUCOSE), link.recordsAsked.map { it.first },
+        )
+        // the diastolic one alone, and no record at all
+        link.records = { HealthAnswer.Value(emptyList()) }
+        val none = source(link)
+        none.prepare(listOf(PhoneSensor.LAST_DIASTOLIC_PRESSURE))
+        assertNull(sent(PhoneSensor.LAST_DIASTOLIC_PRESSURE, none))
+        assertEquals(HealthProblem.NO_DATA, problems.last()[HealthKind.DIASTOLIC_PRESSURE])
+    }
+
+    @Test
     fun anOldReadingIsNoneAndAChangeOfATenthIsSent() {
         val link = Link()
         link.records = { HealthAnswer.Value(listOf(HealthRecord(Instant.parse("2026-01-01T00:00:00Z"), 80.0))) }

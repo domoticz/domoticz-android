@@ -2391,6 +2391,7 @@
     <string name="sensors_group_health">Health Connect: activity</string>
     <string name="sensors_group_health_sleep">Health Connect: sleep</string>
     <string name="sensors_group_health_body">Health Connect: body and heart</string>
+    <string name="sensors_group_health_medical">Health Connect: blood pressure and glucose</string>
     <string name="sensors_name_steps_today">Steps today</string>
     <string name="sensors_name_distance_today">Distance today</string>
     <string name="sensors_name_floors_today">Floors today</string>
@@ -2421,12 +2422,16 @@
     <string name="sensors_name_last_breathing_rate">Last breathing rate</string>
     <string name="sensors_name_last_oxygen_saturation">Last oxygen saturation</string>
     <string name="sensors_name_last_body_temperature">Last body temperature</string>
+    <string name="sensors_name_last_systolic_pressure">Last systolic pressure</string>
+    <string name="sensors_name_last_diastolic_pressure">Last diastolic pressure</string>
+    <string name="sensors_name_last_blood_glucose">Last blood glucose</string>
     <string name="sensors_note_last_reading">The newest reading in Health Connect, at most 30 days old.</string>
     <string name="sensors_health_warning_title">Send health data?</string>
     <string name="sensors_health_warning_text">Domoticz Premium reads %2$s from Health Connect and sends it to %1$s, also while the app is closed or not in use. The values are stored with their history on that server, and everyone with access there can see them. Turning a sensor off does not delete that history; removing the device from Domoticz does. Servers or services between your phone and Domoticz may also record the values. You can turn this off at any time.</string>
     <string name="sensors_health_data_activity">your activity data (steps, distance, floors climbed, elevation gained, calories burned and water intake)</string>
     <string name="sensors_health_data_sleep">your sleep data (when you fell asleep and woke up, and the time you were asleep, awake and in each sleep stage)</string>
     <string name="sensors_health_data_body">your body and heart data (weight, lean body mass, bone mass, body water, height, basal metabolic rate, VO2 max, body fat, heart rate, resting heart rate, heart rate variability, breathing rate, oxygen saturation and body temperature)</string>
+    <string name="sensors_health_data_medical">your medical data (blood pressure and blood glucose)</string>
     <string name="sensors_health_confirm">Confirm sending health data</string>
     <string name="sensors_health_app">Health Connect is not installed or out of date</string>
     <string name="sensors_health_get">Get Health Connect</string>

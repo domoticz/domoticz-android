@@ -8,6 +8,8 @@ import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.BloodGlucoseRecord
+import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
@@ -99,6 +101,9 @@ object HealthConnect {
         HealthKind.BREATHING_RATE to RespiratoryRateRecord::class,
         HealthKind.OXYGEN_SATURATION to OxygenSaturationRecord::class,
         HealthKind.BODY_TEMPERATURE to BodyTemperatureRecord::class,
+        HealthKind.SYSTOLIC_PRESSURE to BloodPressureRecord::class,
+        HealthKind.DIASTOLIC_PRESSURE to BloodPressureRecord::class,
+        HealthKind.BLOOD_GLUCOSE to BloodGlucoseRecord::class,
     )
 
     /** The newest of each kind are enough; more than one, as a record of a wrong clock is skipped. */
@@ -121,6 +126,10 @@ object HealthConnect {
         is RespiratoryRateRecord -> HealthRecord(record.time, record.rate)
         is OxygenSaturationRecord -> HealthRecord(record.time, record.percentage.value)
         is BodyTemperatureRecord -> HealthRecord(record.time, record.temperature.inCelsius)
+        is BloodPressureRecord -> HealthRecord(
+            record.time, record.systolic.inMillimetersOfMercury, record.diastolic.inMillimetersOfMercury,
+        )
+        is BloodGlucoseRecord -> HealthRecord(record.time, record.level.inMillimolesPerLiter)
         else -> null
     }
 

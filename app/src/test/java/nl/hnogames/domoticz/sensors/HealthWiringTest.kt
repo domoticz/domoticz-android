@@ -56,6 +56,7 @@ class HealthWiringTest {
                 "READ_VO2_MAX", "READ_BODY_FAT", "READ_HEART_RATE",
                 "READ_RESTING_HEART_RATE", "READ_HEART_RATE_VARIABILITY", "READ_RESPIRATORY_RATE",
                 "READ_OXYGEN_SATURATION", "READ_BODY_TEMPERATURE",
+                "READ_BLOOD_PRESSURE", "READ_BLOOD_GLUCOSE",
                 "READ_HEALTH_DATA_IN_BACKGROUND",
             ).map { "android.permission.health.$it" },
             declared,

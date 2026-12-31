@@ -4,8 +4,8 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-/** One reading. */
-class HealthRecord(val at: Instant, val value: Double) {
+/** One reading; of a blood pressure [value] is the systolic one and [diastolic] is there too. */
+class HealthRecord(val at: Instant, val value: Double, val diastolic: Double? = null) {
     override fun toString() = "HealthRecord"
 }
 
