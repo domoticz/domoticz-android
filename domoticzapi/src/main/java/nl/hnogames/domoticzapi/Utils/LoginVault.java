@@ -22,6 +22,8 @@ public final class LoginVault {
     private static final String REMOTE = "remote";
     private static final String LOCAL = "local";
     private static final String TOKEN = "token";
+    /** Far more keys than a phone ever makes: a higher number is damage. */
+    private static final int MAX_KEY = 1000;
 
     /** The keys and what they do; {@link KeystoreCipher} on a phone. */
     public interface Cipher {
@@ -164,8 +166,9 @@ public final class LoginVault {
             String[] parts = text.split(":", -1);
             if (parts.length != 4 || !VERSION.equals(parts[0])) return unreadable;
             int number = Integer.parseInt(parts[1]);
-            if (number <= 0) return unreadable;
-            highestSeen = Math.max(highestSeen, number);
+            if (number <= 0 || number > MAX_KEY) return unreadable;
+            // not the last one itself: the next key has to be a number which is read
+            if (number < MAX_KEY) highestSeen = Math.max(highestSeen, number);
             if (!cipher.hasKey(number)) return new Opened(Status.KEY_GONE, null);
             byte[] plain = cipher.decrypt(number, new Box(bytes(parts[2]), bytes(parts[3])), boundTo(number, serverId));
             JSONObject json = new JSONObject(new String(plain, StandardCharsets.UTF_8));

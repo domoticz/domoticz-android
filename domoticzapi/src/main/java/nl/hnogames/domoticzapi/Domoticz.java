@@ -802,7 +802,8 @@ public class Domoticz {
                 receiver.onChecked(TwoFactor.judgeError(error) == TwoFactor.CodeResult.WRONG
                         ? PasswordCheckReceiver.Result.WRONG : PasswordCheckReceiver.Result.UNREACHABLE);
             }
-        }, url, params, mSessionUtil, LoginHeaders.password(username, password).keepingNoSession(), queue, true,
+        // no second try with Basic: it would send a wrong password again, readable over http
+        }, url, params, mSessionUtil, LoginHeaders.password(username, password).keepingNoSession(), queue, false,
                 () -> {
                 });
     }

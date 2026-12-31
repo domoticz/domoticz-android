@@ -15,6 +15,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +23,7 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
+import nl.hnogames.domoticzapi.Interfaces.PasswordCheckReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
@@ -186,6 +188,26 @@ public class ProxyLoginTest {
     /** A new process: what was learned about the address is gone, the session is kept. */
     private void restart() {
         BasicOrigins.clear();
+    }
+
+    /** After a restart only a read has told that the address asks for Basic: the check of a password uses that. */
+    @Test
+    public void aPasswordIsCheckedBehindAProxyWhichAsksForBasic() {
+        for (Proxy asking : new Proxy[]{Proxy.PASSES, Proxy.STRIPS}) {
+            proxy = asking;
+            domoticzLogin = true;
+            basicAllowed = asking == Proxy.PASSES;
+            startCheck();
+            restart();
+            assertReads();
+            List<PasswordCheckReceiver.Result> heard = new ArrayList<>();
+            List<Request<?>> sent = requestsOf(() -> {
+                domoticz.checkPassword("other", "secret", heard::add);
+                serve();
+            });
+            assertEquals(asking.name(), Collections.singletonList(PasswordCheckReceiver.Result.CORRECT), heard);
+            assertEquals(1, sent.size());
+        }
     }
 
     private void readsBeforeAndAfterARestartAndAnExpiredSession() {

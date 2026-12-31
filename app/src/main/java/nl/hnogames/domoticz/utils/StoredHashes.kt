@@ -17,6 +17,12 @@ object StoredHashes {
     /** The preferences which hold servers with their config. */
     private val SERVER_PREFS = setOf("remote_servers", "active_server")
 
+    /** The files older versions cached in: the config with the hashes, and lists. Nothing reads them. */
+    private val OLD_CACHES = listOf(
+        "ConfigInfo", "Cameras", "Dashboard", "Events", "Logs", "Plans", "Scenes", "Switches", "Temperatures",
+        "UserVariables", "Utilities", "Weathers",
+    ).map { "$it.txt" }
+
     /** [json] without the passwords of the users in it; [json] itself when it holds none or cannot be read. */
     @JvmStatic
     fun strip(json: String): String {
@@ -51,6 +57,12 @@ object StoredHashes {
             val clean = strip(stored)
             if (clean != stored) prefs.edit().putString(key, clean).apply()
         }
+    }
+
+    /** Deletes what older versions left in [filesDir]; at every start, as a restored backup can bring it back. */
+    @JvmStatic
+    fun deleteOldCaches(filesDir: File) {
+        for (name in OLD_CACHES) File(filesDir, name).delete()
     }
 
     /**

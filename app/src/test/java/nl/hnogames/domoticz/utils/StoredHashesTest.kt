@@ -63,6 +63,31 @@ class StoredHashesTest {
     }
 
     @Test
+    fun theFilesOfOldCachesGoAndNothingElse() {
+        val files = folder.newFolder("old")
+        val old = listOf(
+            "ConfigInfo", "Cameras", "Dashboard", "Events", "Logs", "Plans", "Scenes", "Switches", "Temperatures",
+            "UserVariables", "Utilities", "Weathers",
+        ).map { File(files, "$it.txt").apply { writeText(hash) } }
+        val kept = listOf("settings.txt", "other.txt", "ConfigInfo", "configInfo_1.ser").onEach {
+            File(files, it).writeText(hash)
+        }
+
+        StoredHashes.deleteOldCaches(files)
+
+        old.forEach { assertFalse(it.name, it.exists()) }
+        assertEquals(kept.toSet(), files.list()!!.toSet())
+    }
+
+    /** Not behind a marker: test phones have the one of the config files already. */
+    @Test
+    fun theOldCachesGoAtEveryStart() {
+        val app = File("src/main/java/nl/hnogames/domoticz/app/AppController.java").readText()
+        val start = app.substringAfter("public void onCreate() {").substringBefore("public void HandleSubscriptions")
+        assertTrue("StoredHashes.deleteOldCaches(getFilesDir());" in start)
+    }
+
+    @Test
     fun anImportedOrOldUserRowHasNoHash() {
         val user = UserInfo(JSONObject().put("Username", "tester").put("Password", hash))
         assertFalse(hash in com.google.gson.Gson().toJson(user))

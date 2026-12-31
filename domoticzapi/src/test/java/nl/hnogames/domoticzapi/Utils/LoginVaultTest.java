@@ -127,6 +127,16 @@ public class LoginVaultTest {
     }
 
     @Test
+    public void aDamagedKeyNumberDoesNotStopSealing() {
+        for (String number : new String[]{"2147483647", "1001", "1000"}) {
+            LoginVault damaged = new LoginVault(new Keys());
+            damaged.open("id", "v1:" + number + ":00:00");
+            String text = damaged.seal("id", logins);
+            assertTrue(number, text != null && text.startsWith("v1:1:"));
+        }
+    }
+
+    @Test
     public void aKeyWhichIsGoneGivesItsNumberToNoOther() {
         String text = vault.seal("id", logins);
         keys.keys.clear();

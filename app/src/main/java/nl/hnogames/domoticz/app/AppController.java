@@ -195,6 +195,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // before anything reads or saves the servers: older versions kept password hashes with their config
         StoredHashes.cleanPreferences(PreferenceManager.getDefaultSharedPreferences(this));
         StoredHashes.cleanConfigFiles(getFilesDir(), new File(getNoBackupFilesDir(), "config_file_hashes_removed"));
+        StoredHashes.deleteOldCaches(getFilesDir());
         SerializableManager.removeUnreadCaches(this);
         SerializableManager.removeCachedUserHashes(this);
         initializeUserFirebase();

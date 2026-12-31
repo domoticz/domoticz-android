@@ -91,10 +91,11 @@ public class PasswordCheckTest {
     }
 
     @Test
-    public void aRefusedPasswordIsWrong() {
-        Answers.refuse(check(), 401);
-        // the one further try with basic authentication
-        Answers.refuse(queue.last(), 401);
+    public void aRefusedPasswordIsWrongAndIsNotSentAgain() {
+        Request<?> request = check();
+        assertFalse(Answers.headers(request).containsKey("Authorization"));
+        Answers.refuse(request, 401);
+        assertEquals(1, queue.all.size());
         heard(PasswordCheckReceiver.Result.WRONG);
     }
 
