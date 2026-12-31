@@ -411,10 +411,12 @@ class SensorStore(
 
     /**
      * Called when a run starts, before anything moves [SensorState.heard]: keeps a long silence, so that it can still
-     * be told once updates go again. One which was dismissed stays so while it lasts.
+     * be told once updates go again. One which was dismissed stays so while it lasts. Before a first good run there
+     * are no updates which could stop.
      */
     fun noteSilence(paused: Boolean): Boolean = write {
         val state = state(it)
+        if (state.lastOkAt <= 0) return@write
         val millis = SensorPolicy.silence(state, paused, moment()) ?: return@write
         val before = it.optJSONObject(GAP)
         val dismissed = before != null && before.optLong(SINCE) == state.heard.wall && before.optBoolean(DISMISSED)

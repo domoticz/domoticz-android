@@ -39,6 +39,10 @@ data class RunEnd(
         const val NOTHING_NEW = "NOTHING_NEW"
         const val NO_SENSORS = "NO_SENSORS"
         const val WAITING = "WAITING"
+        /** The gate let none of the chosen sensors through. */
+        const val HELD_BACK = "HELD_BACK"
+        /** Ended on the way: stopped, turned off or another server. */
+        const val INTERRUPTED = "INTERRUPTED"
         const val ERROR = "ERROR"
     }
 }

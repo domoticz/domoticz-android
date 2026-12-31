@@ -112,6 +112,7 @@ object PremiumChange {
             SensorLapsed(
                 told = { prefs.getBoolean(SENSORS_TOLD, false) },
                 keep = { prefs.edit().putBoolean(SENSORS_TOLD, it).apply() },
+                withdraw = { RoutineNotifications.sensorsResumed(app) },
             ).tell(
                 premium = EntitlementRepository.isPremium(),
                 paused = EntitlementRepository.isPaused(),

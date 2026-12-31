@@ -69,6 +69,8 @@ class SensorRunsDialog : AppCompatDialogFragment() {
         RunEnd.NOTHING_NEW -> R.string.sensors_run_nothing_new
         RunEnd.NO_SENSORS -> R.string.sensors_run_no_sensors
         RunEnd.WAITING -> R.string.sensors_run_waiting
+        RunEnd.HELD_BACK -> R.string.sensors_run_held
+        RunEnd.INTERRUPTED -> R.string.sensors_run_interrupted
         RunEnd.ERROR -> R.string.sensors_run_error
         else -> when (SensorResult.values().firstOrNull { it.name == result }) {
             SensorResult.OK -> R.string.sensors_run_ok

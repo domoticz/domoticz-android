@@ -342,6 +342,20 @@ class SensorStoreTest {
     }
 
     @Test
+    fun aFirstSetUpWhichWaitsForAnAnswerIsNoStopOfUpdates() {
+        var now = Moment(1_000, 1_000, 1)
+        val store = SensorStore(prefs) { now }
+        store.setOn(true)
+        store.setServer("h", "Home")
+        for (waiting in listOf(SensorResult.SIGN_IN, SensorResult.EXISTING_PHONE, SensorResult.NO_RIGHTS)) {
+            store.setResult(waiting, now.wall)
+            now = Moment(now.wall + 7_200_000, now.up + 7_200_000, 1)
+            store.noteSilence(false)
+            assertEquals(0L, store.state()!!.stopped)
+        }
+    }
+
+    @Test
     fun theLastGoodRunIsKeptThroughFailures() {
         store.setOn(true)
         store.setServer("h", "Home")

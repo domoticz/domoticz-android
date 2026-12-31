@@ -100,6 +100,10 @@ class SensorRun(
     /** Whether the gate let any sensor through in this run. */
     private var passed = false
 
+    /** How a run which has nothing to tell ended, when that is not for lack of anything new. */
+    private var heldBack = false
+    private var interrupted = false
+
     /** For each location sensor which this run read, whether it got a position. */
     private val positions = HashMap<PhoneSensor, Boolean>()
 
@@ -165,11 +169,16 @@ class SensorRun(
         val result = try {
             work(context, force)
         } catch (e: StopRun) {
+            interrupted = e.result == null
             e.result
         } catch (e: DeviceException) {
             failed(context, e.failure)
         }
-        outcome = result?.name ?: RunEnd.NOTHING_NEW
+        outcome = result?.name ?: when {
+            interrupted -> RunEnd.INTERRUPTED
+            heldBack -> RunEnd.HELD_BACK
+            else -> RunEnd.NOTHING_NEW
+        }
         if (positions.isNotEmpty()) store.positions(positions)
         reader.addressOutcome()?.let { store.addressLookup(it) }
         val now = store.state() ?: return
@@ -214,6 +223,7 @@ class SensorRun(
         val stuck = send(context, verified + setup.made, listed, force)
         // when the gate keeps every chosen sensor back, nothing was sent, and the run does not count as one which went
         val blocked = allBlocked(context)
+        heldBack = blocked
         // without a request nothing is known which was not known before: what was told stays, and so do the counts
         if (!context.asked && told == null) {
             // a run which the gate held back is not one which is missing either
@@ -566,6 +576,7 @@ class SensorRun(
                 try {
                     context.save { it.copy(failedRuns = it.failedRuns + 1, failedRunAt = clock()) }
                 } catch (e: StopRun) {
+                    interrupted = true
                     return null
                 }
                 return SensorResult.FAILED
@@ -579,6 +590,7 @@ class SensorRun(
             context.save { it.copy(authFailures = it.authFailures + 1, failedAt = clock()) }
             result
         } catch (e: StopRun) {
+            interrupted = true
             null
         }
     }

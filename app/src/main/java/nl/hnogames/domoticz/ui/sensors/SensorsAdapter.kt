@@ -79,6 +79,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
                 note = when {
                     row.devicesStay -> context.getString(R.string.sensors_devices_stay)
                     row.freeOnly -> context.getString(R.string.sensors_free_only)
+                    row.premiumOnly -> context.getString(R.string.sensors_premium_only)
                     else -> null
                 },
                 checked = row.on, click = clicks::master,

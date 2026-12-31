@@ -764,6 +764,25 @@ class SensorRunTest {
     }
 
     @Test
+    fun aRunWhichTheGateHoldsBackIsNotToldAsNothingNew() {
+        locationSensor()
+        free.filter { it != PhoneSensor.FREE_STORAGE }.forEach { store.setChoice(it, false) }
+        consent()
+        verdict = AddressVerdict.NOT_HOME
+        now += 60_000
+        run()
+        assertEquals(RunEnd.HELD_BACK, ran.outcome)
+    }
+
+    @Test
+    fun aRunWhichEndsOnTheWayIsToldAsInterrupted() {
+        server.onCall = { if (it.startsWith("update ")) store.setOn(false) }
+        run()
+        assertEquals(1, server.updates.size)
+        assertEquals(RunEnd.INTERRUPTED, ran.outcome)
+    }
+
+    @Test
     fun devicesWhichAreThereAreSentToWhenNoOtherCanBeMade() {
         run()
         choose(8)

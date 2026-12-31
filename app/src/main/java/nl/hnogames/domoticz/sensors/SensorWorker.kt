@@ -65,48 +65,50 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         if (!state.on) return
         store.noteSilence(EntitlementRepository.isPaused())
         Handler(Looper.getMainLooper()).post { AppController.refreshEntitlementIfOld() }
-        val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
-        val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }
-        if (target != null && localNetworkMissing(context, target)) {
-            noted(context, { store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis()) }) {
-                RunEnd(SensorResult.LOCAL_NETWORK.name)
+        // noted from here on, so that a run which fails or is killed while it gets ready shows too
+        var end = { RunEnd(RunEnd.ERROR) }
+        noted(context, noted@{
+            val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
+            val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }
+            if (target != null && localNetworkMissing(context, target)) {
+                end = { RunEnd(SensorResult.LOCAL_NETWORK.name) }
+                store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis())
+                return@noted
             }
-            return
-        }
-        // the server of the run itself, which can be another one when it was switched just now
-        var server = target
-        val run = SensorRun(
-            store = store,
-            servers = servers,
-            connect = { DomoticzVirtualDevices(context, it) },
-            reader = SensorReader.of(
-                context,
-                RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
-                addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
-            ),
-            home = { of, ask ->
-                server = of
-                home(context, of, ask)
-            },
-            defaultPhoneName = Build.MODEL.orEmpty(),
-            paused = { EntitlementRepository.isPaused() },
-            stopped = { isStopped },
-            followUp = { SensorScheduler.runNow(context) },
-            address = { origin ->
-                SafeAddress.check(origin, home = { ip ->
-                    server?.let { HomeConnection.of(context, it, ip).verdict } ?: HomeVerdict.NOT_SET
-                })
-            },
-            onWifi = { onWifi(context) },
-            phoneFacts = { phoneFacts(context, it) },
-            // the follow-up asks for no other one, so that there is no chain
-            retryLater = {
-                if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
-            },
-        )
-        noted(context, { run.run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false)) }) {
-            RunEnd(run.outcome, run.due, run.sent)
-        }
+            // the server of the run itself, which can be another one when it was switched just now
+            var server = target
+            val run = SensorRun(
+                store = store,
+                servers = servers,
+                connect = { DomoticzVirtualDevices(context, it) },
+                reader = SensorReader.of(
+                    context,
+                    RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
+                    addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
+                ),
+                home = { of, ask ->
+                    server = of
+                    home(context, of, ask)
+                },
+                defaultPhoneName = Build.MODEL.orEmpty(),
+                paused = { EntitlementRepository.isPaused() },
+                stopped = { isStopped },
+                followUp = { SensorScheduler.runNow(context) },
+                address = { origin ->
+                    SafeAddress.check(origin, home = { ip ->
+                        server?.let { HomeConnection.of(context, it, ip).verdict } ?: HomeVerdict.NOT_SET
+                    })
+                },
+                onWifi = { onWifi(context) },
+                phoneFacts = { phoneFacts(context, it) },
+                // the follow-up asks for no other one, so that there is no chain
+                retryLater = {
+                    if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
+                },
+            )
+            end = { RunEnd(run.outcome, run.due, run.sent) }
+            run.run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
+        }) { end() }
     }
 
     /** Runs [work] with a note in the journal before and after it. The note never keeps [work] from running. */

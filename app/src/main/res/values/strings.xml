@@ -2141,6 +2141,7 @@
     <string name="sensors_waiting">Waiting for a connection</string>
     <string name="sensors_devices_stay">The devices stay in Domoticz. You can delete them there.</string>
     <string name="sensors_free_only">Only the free sensors are sent</string>
+    <string name="sensors_premium_only">The chosen sensors need premium, so nothing is sent</string>
     <plurals name="sensors_stopped">
         <item quantity="one">Updates stopped for %d hour.</item>
         <item quantity="other">Updates stopped for %d hours.</item>
@@ -2167,6 +2168,8 @@
     <string name="sensors_run_nothing_new">Nothing new to send</string>
     <string name="sensors_run_no_sensors">No sensors to send</string>
     <string name="sensors_run_waiting">Waiting after a failure</string>
+    <string name="sensors_run_held">Held back, not allowed to send now</string>
+    <string name="sensors_run_interrupted">Interrupted before it finished</string>
     <string name="sensors_run_error">Failed</string>
     <string name="sensors_run_ok">Sent</string>
     <string name="sensors_run_missing">Some devices are missing</string>

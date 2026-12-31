@@ -83,6 +83,9 @@ object RoutineNotifications {
         SENSORS_CHANNEL, R.string.sensors_title,
     )
 
+    /** Takes [sensorsPaused] away, once premium is back. */
+    fun sensorsResumed(context: Context) = NotificationManagerCompat.from(context).cancel(SENSORS_PAUSED_ID)
+
     /** [routinesScreen], which then tells how the conversion went to who may not see more. */
     private fun conversionScreen(context: Context) =
         routinesScreen(context).putExtra(RoutinesActivity.EXTRA_FROM_NOTICE, true)

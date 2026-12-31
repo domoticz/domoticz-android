@@ -8,7 +8,8 @@ import org.junit.Test
 class SensorLapsedTest {
     private var told = false
     private val shown = ArrayList<String>()
-    private val lapsed = SensorLapsed({ told }, { told = it })
+    private var withdrawn = 0
+    private val lapsed = SensorLapsed({ told }, { told = it }) { withdrawn++ }
 
     private fun state(on: Boolean = true, vararg chosen: PhoneSensor) =
         SensorState(on, 15, chosen.associateWith { true }, null, null, null, null, 0)
@@ -75,5 +76,15 @@ class SensorLapsedTest {
         assertFalse(SensorLapsed.resumed(applied = false, paused = false, state = premium))
         assertFalse(SensorLapsed.resumed(applied = true, paused = true, state = premium))
         assertFalse(SensorLapsed.resumed(applied = true, paused = false, state = state()))
+    }
+
+    @Test
+    fun theNotificationGoesWhenPremiumReturns() {
+        tell()
+        tell(premium = false, paused = false)
+        assertEquals(0, withdrawn)
+        tell(premium = true, paused = false)
+        tell(premium = true, paused = false)
+        assertEquals(1, withdrawn)
     }
 }

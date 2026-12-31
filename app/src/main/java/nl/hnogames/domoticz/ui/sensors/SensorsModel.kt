@@ -53,11 +53,12 @@ enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, BATT
 sealed class SensorsRow {
     /**
      * [devicesStay] says that turning off left devices in Domoticz, [freeOnly] that premium ended and only the free
-     * sensors are sent.
+     * sensors are sent, [premiumOnly] that it ended and no free sensor is chosen.
      */
     data class Master(
         val on: Boolean, val status: MasterStatus, val sentAt: Long, val devicesStay: Boolean,
         val freeOnly: Boolean = false,
+        val premiumOnly: Boolean = false,
     ) : SensorsRow()
 
     /** [signIn] says that a two-factor code is waited for, so that only signing in helps. */
@@ -222,9 +223,11 @@ object SensorsModel {
         val wanted = fold(query.trim())
         val searching = wanted.isNotEmpty()
         if (!searching) {
+            val freeChosen = PhoneSensor.values().any { !it.premium && supported(it) && state.chosen(it) }
             rows += SensorsRow.Master(
                 state.on, status, sentAt, !state.on && known.devices.values.any { it.ref != null },
-                freeOnly = state.on && premiumPaused(state, paused),
+                freeOnly = state.on && premiumPaused(state, paused) && freeChosen,
+                premiumOnly = state.on && premiumPaused(state, paused) && !freeChosen,
             )
         }
 
@@ -248,8 +251,8 @@ object SensorsModel {
             )
         }
 
-        // not next to the banner which says that they are stopped now
-        if (!searching && state.on && !unrestricted && state.stopped > 0 && shown != SensorsBanner.OVERDUE) {
+        // not next to the banner which says that they are stopped now, or which names another reason
+        if (!searching && state.on && !unrestricted && state.stopped > 0 && shown !in HIDES_STOPPED) {
             rows += SensorsRow.Stopped((state.stopped / 3_600_000L).toInt().coerceAtLeast(1))
         }
 
@@ -452,6 +455,9 @@ object SensorsModel {
         }
         return active ?: if (premiumPaused(state, paused)) SensorsBanner.PAUSED else null
     }
+
+    private val HIDES_STOPPED =
+        setOf(SensorsBanner.OVERDUE, SensorsBanner.NO_CONNECTION, SensorsBanner.SIGN_IN)
 
     private fun premiumPaused(state: SensorState, paused: Boolean): Boolean =
         paused && PhoneSensor.values().any { it.premium && state.chosen(it) }

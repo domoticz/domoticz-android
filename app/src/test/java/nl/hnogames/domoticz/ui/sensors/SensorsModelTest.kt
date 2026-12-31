@@ -415,6 +415,28 @@ class SensorsModelTest {
     }
 
     @Test
+    fun withOnlyPremiumSensorsChosenNoFreeOnesAreSaidToBeSent() {
+        store.setOn(true)
+        PhoneSensor.values().forEach { store.setChoice(it, it == PhoneSensor.CHARGER) }
+        val master = rows(paused = true).master()
+        assertFalse(master.freeOnly)
+        assertTrue(master.premiumOnly)
+        assertFalse(rows().master().premiumOnly)
+    }
+
+    @Test
+    fun noBatteryAdviceNextToAnotherReason() {
+        val hour = 3_600_000L
+        silent(Moment(5 * hour, 5 * hour, 1))
+        for (result in listOf(SensorResult.NO_CONNECTION, SensorResult.SIGN_IN)) {
+            store.setResult(result, moment.wall)
+            assertNull(stopped(rows(now = moment.wall)))
+        }
+        store.setResult(SensorResult.OK, moment.wall)
+        assertEquals(4, stopped(rows(now = moment.wall)))
+    }
+
+    @Test
     fun nothingIsSaidAboutAPauseWithoutAPremiumSensorOrWhileOff() {
         store.setOn(true)
         assertFalse(rows(paused = true).master().freeOnly)
@@ -462,12 +484,19 @@ class SensorsModelTest {
     @Test
     fun theSilenceIsCountedOverARestartAndAClockWhichWasSetBack() {
         val hour = 3_600_000L
-        silent(Moment(10 * hour, 60_000, 2), Moment(hour, hour, 1))
+        silent(Moment(10 * hour, 12 * hour, 2), Moment(hour, hour, 1))
         assertEquals(9 * hour, store.state()!!.stopped)
         store.setOn(false)
         assertEquals(0L, store.state()!!.stopped)
-        silent(Moment(hour, 10_000, 2), Moment(3 * hour, hour, 1))
+        silent(Moment(hour, 3 * hour, 2), Moment(3 * hour, hour, 1))
         assertEquals(2 * hour, store.state()!!.stopped)
+        // the time the phone was off is not counted
+        store.setOn(false)
+        silent(Moment(12 * hour, 2 * hour, 2), Moment(hour, hour, 1))
+        assertEquals(2 * hour, store.state()!!.stopped)
+        store.setOn(false)
+        silent(Moment(12 * hour, 60_000, 2), Moment(hour, hour, 1))
+        assertEquals(0L, store.state()!!.stopped)
     }
 
     @Test

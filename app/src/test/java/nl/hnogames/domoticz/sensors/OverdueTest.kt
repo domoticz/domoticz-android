@@ -63,10 +63,14 @@ class OverdueTest {
             Triple("the clock was set back", true) { pass(2 * hour, jump = -day) },
             Triple("after a restart the clock counts", true) {
                 pass(2 * hour)
+                moment = moment.copy(up = 2 * hour, boot = 4)
+            },
+            Triple("a phone which was off over night missed nothing yet", false) {
+                pass(10 * hour)
                 moment = moment.copy(up = minute, boot = 4)
             },
             Triple("after a restart with the clock far back", true) {
-                moment = Moment(start - day, minute, 4)
+                moment = Moment(start - day, 2 * hour, 4)
             },
             Triple("shortly after a restart", false) { moment = Moment(start + 5 * minute, minute, 4) },
         )
