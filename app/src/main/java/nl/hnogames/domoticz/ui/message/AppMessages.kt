@@ -268,7 +268,7 @@ object AppMessages {
     }
 
     /** The app lock of the screen in front, or of the main screen while there is none. */
-    private fun isLocked(): Boolean {
+    internal fun isLocked(): Boolean {
         val resumed = screen.get()
         return (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
     }

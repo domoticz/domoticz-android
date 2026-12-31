@@ -763,6 +763,14 @@
     <string name="error_brightness">Could not change the brightness</string>
     <string name="error_brightness_reason">Could not change the brightness: %1$s</string>
     <string name="color_applied">Color set</string>
+    <!-- Told to a screen reader when the server took a command -->
+    <string name="announce_on">On</string>
+    <string name="announce_off">Off</string>
+    <string name="announce_blind_up">Blind going up</string>
+    <string name="announce_blind_down">Blind going down</string>
+    <string name="announce_blind_stopped">Blind stopped</string>
+    <string name="announce_set_to">Set to %1$s</string>
+    <string name="announce_done">Done</string>
     <string name="color_done">Done</string>
     <string name="color_apply">Set</string>
     <string name="color_sending">Sending the color…</string>

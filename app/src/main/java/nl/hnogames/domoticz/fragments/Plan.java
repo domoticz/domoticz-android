@@ -459,7 +459,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
                 @Override
                 protected void taken(String result) {
-                    Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off));
+                    Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off), mContext.getString(checked ? R.string.announce_on : R.string.announce_off));
                     successHandling(result, false);
                     DeviceStateUpdater.applySwitch(clickedSwitch, checked);
                     refreshCard(clickedSwitch);
@@ -522,7 +522,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
-                Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off));
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off), mContext.getString(checked ? R.string.announce_on : R.string.announce_off));
                 successHandling(result, false);
                 if (isScene)
                         DeviceStateUpdater.applySwitch(clickedSwitch, checked);
@@ -712,7 +712,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 new CommandAnswer() {
             @Override
             protected void taken(String result) {
-                Haptics.taken(getActivity(), frameLayout, mContext.getString(R.string.state_set));
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(R.string.state_set), mContext.getString(R.string.announce_done));
                 processDashboard();
             }
 
@@ -771,13 +771,15 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         final DeviceStateUpdater.Snapshot previous = DeviceStateUpdater.applyBlind(clickedSwitch, jsonAction);
         final int messageRes = BlindActions.isUp(jsonAction) ? R.string.blind_up
                 : BlindActions.isDown(jsonAction) ? R.string.blind_down : R.string.blind_stop;
+        final int announceRes = BlindActions.isUp(jsonAction) ? R.string.announce_blind_up
+                : BlindActions.isDown(jsonAction) ? R.string.announce_blind_down : R.string.announce_blind_stopped;
         refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
         StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
-                Haptics.taken(getActivity(), frameLayout, mContext.getString(messageRes));
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(messageRes), mContext.getString(announceRes));
                 successHandling(result, false);
                 refreshCard(clickedSwitch);
             }

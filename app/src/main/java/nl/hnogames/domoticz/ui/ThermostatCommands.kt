@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
 import nl.hnogames.domoticzapi.DomoticzValues
+import java.text.NumberFormat
 
 /**
  * The thermostat commands of a device page (a setpoint, an evohome zone back on its schedule, a thermostat mode), shared
@@ -88,13 +89,16 @@ class ThermostatCommands(
             device.idx, DomoticzValues.Json.Url.Set.TEMP, action, value, password,
             object : CommandAnswer() {
                 override fun taken(result: String) {
-                    Haptics.confirm(anchor())
+                    Haptics.done(anchor(), setTo(value))
                     onSent(result)
                 }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
     }
+
+    private fun setTo(value: Double) =
+        context.getString(R.string.announce_set_to, NumberFormat.getInstance().format(value))
 
     /** A permanent override, or back on the schedule when [auto]. Evohome takes no password. */
     private fun sendEvohomeSetpoint(device: DevicesInfo, value: Double, auto: Boolean) {
@@ -103,7 +107,8 @@ class ThermostatCommands(
             device.idx, device.name, device.description, params,
             object : CommandAnswer() {
                 override fun taken(result: String) {
-                    Haptics.confirm(anchor())
+                    // back on the schedule, the setpoint is the server's to say
+                    Haptics.done(anchor(), if (auto) context.getString(R.string.announce_done) else setTo(value))
                     onSent(result)
                 }
 
@@ -116,7 +121,7 @@ class ThermostatCommands(
             device.idx, DomoticzValues.Json.Url.Set.THERMOSTAT, DomoticzValues.Device.Thermostat.Action.TMODE, mode, password,
             object : CommandAnswer() {
                 override fun taken(result: String) {
-                    Haptics.confirm(anchor())
+                    Haptics.done(anchor(), context.getString(R.string.announce_done))
                     onSent(result)
                 }
 

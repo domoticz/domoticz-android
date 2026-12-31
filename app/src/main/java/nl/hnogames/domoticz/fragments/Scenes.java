@@ -379,7 +379,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         StaticHelper.getDomoticz(mContext).setAction(clickedScene.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
-                Haptics.taken(getActivity(), frameLayout, mContext.getString(action ? R.string.switch_on : R.string.switch_off));
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(action ? R.string.switch_on : R.string.switch_off), mContext.getString(action ? R.string.announce_on : R.string.announce_off));
                 processScenes();
             }
 

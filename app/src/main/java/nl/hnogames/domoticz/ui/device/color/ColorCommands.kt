@@ -94,7 +94,9 @@ class ColorCommands(
             object : CommandAnswer() {
                 override fun taken(result: String) {
                     sync()?.refreshDevice(device.idx)
-                    if (outcome == null || !outcome.onResult(true, "")) Haptics.confirm(anchor())
+                    if (outcome == null || !outcome.onResult(true, "")) {
+                        Haptics.done(anchor(), context.getString(R.string.announce_done))
+                    }
                 }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome, true)
@@ -122,7 +124,9 @@ class ColorCommands(
             object : CommandAnswer() {
                 override fun taken(result: String) {
                     sync()?.refreshDevice(device.idx)
-                    if (outcome == null || !outcome.onResult(true, "")) Haptics.confirm(anchor())
+                    if (outcome == null || !outcome.onResult(true, "")) {
+                        Haptics.done(anchor(), context.getString(R.string.announce_done))
+                    }
                 }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome)
@@ -188,7 +192,10 @@ class ColorCommands(
                 if (step == ColorRecord.Step.RECORD) runCatching { RecentColorStore.of(context, server).add(value) }
                 sync()?.refreshDevice(device.idx)
                 if (outcome == null || !outcome.onResult(true, "")) {
-                    Haptics.taken(activity(), anchor(), context.getString(R.string.color_set))
+                    Haptics.taken(
+                        activity(), anchor(), context.getString(R.string.color_set),
+                        context.getString(R.string.color_applied),
+                    )
                 }
             }
 
