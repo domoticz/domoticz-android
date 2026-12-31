@@ -134,8 +134,22 @@ class OfflineStartTest {
         start.began()
         assertTrue(start.restored())
         assertFalse(start.running)
+        val restore = main.substringAfter("private void restoreScreen(").substringBefore("public void initScreen()")
+        assertTrue(Regex("if \\(mainState\\.getStartUp\\(\\)\\.restored\\(\\)\\)\\s+finishOfflineStart\\(\\);").containsMatchIn(restore))
         // the restore never skips the lock
         assertTrue(main.contains("!localNetworkStartPending && !mainState.getAuthPending()"))
+    }
+
+    @Test
+    fun aSwitchOfUserDropsWhatTheUserBeforeSaw() {
+        val switch = main.substringAfter("private void askPasswordAndSwitchUser(").substringBefore("public void retryConnection()")
+            .substringAfter("setUserCredentials(").substringBefore("initScreen();")
+        assertTrue(switch.contains("SerializableManager.removeListCaches(MainActivity.this, server.getServerUniqueId());"))
+        assertTrue(switch.contains("VoiceCatalogLoader.forget();"))
+        val saved = File("src/main/java/nl/hnogames/domoticz/ui/servers/ServerEditorViewModel.kt").readText()
+            .substringAfter("private fun forgetOld(")
+        assertTrue(saved.contains("SerializableManager.removeListCaches(app, after.serverUniqueId)"))
+        assertTrue(saved.contains("VoiceCatalogLoader.forget()"))
     }
 
     @Test
@@ -143,6 +157,8 @@ class OfflineStartTest {
         assertEquals(3, Regex("startFailed\\(error, \\(\\) -> addFragment\\(true\\)\\);").findAll(main).count())
         val cache = File("src/main/java/nl/hnogames/domoticz/utils/SerializableManager.java").readText()
         assertTrue(cache.contains("callback.onObjectLoaded(null)"))
+        assertTrue(cache.substringAfter("void readSerializedWithAge(").substringBefore("interface AgedCallback")
+            .substringAfter("catch (Exception e)").contains("callback.onObjectLoaded(null, 0)"))
         assertTrue(cache.substringAfter("void readSerializedObject(").substringBefore("void unreadable(")
             .split("unreadable(context, fileName, callback);").size == 5)
     }

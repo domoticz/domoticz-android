@@ -48,6 +48,30 @@ class VoiceLoadStateTest {
         assertNull(s.kept("b"))
     }
 
+    @Test fun anotherUsersFetchDiskReadAndRoomsAreDropped() {
+        val s = VoiceLoadState()
+        assertTrue(s.own("admin"))
+        assertFalse(s.own("admin"))
+        s.keep(cat("a", 1))
+        val ticket = s.diskTicket()
+        val gen = s.beginFetch("a", 0)
+        assertTrue(s.own("viewer"))
+        assertFalse(s.diskValid(ticket))
+        assertFalse(s.finishFetch(gen))
+        assertNull(s.kept("a"))
+        assertTrue(s.needsFetch("a", 0))
+    }
+
+    @Test fun forgetVoidsAFetchAlsoWhenTheKeyIsTheSame() {
+        val s = VoiceLoadState()
+        s.own("admin")
+        s.keep(cat("a", 1))
+        val gen = s.beginFetch("a", 0)
+        s.forget()
+        assertFalse(s.finishFetch(gen))
+        assertNull(s.kept("a"))
+    }
+
     @Test fun newerFetchVoidsOlderOne() {
         val s = VoiceLoadState()
         val g1 = s.beginFetch("a", 0)

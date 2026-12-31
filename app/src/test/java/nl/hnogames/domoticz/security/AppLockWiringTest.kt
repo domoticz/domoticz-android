@@ -37,9 +37,15 @@ class AppLockWiringTest {
         assertTrue("tries.attempt(password) { serverPasswords().accepts(it) }" in lock)
         // OK and Done are off during a wait, and a second tap on OK is not a second try
         assertTrue("dialog.show(passwordMessage(wrong, tries.waitMs())) { tries.waitMs() <= 0 }" in lock)
-        assertTrue("if (taken) return" in lock)
+        assertTrue(Regex("if \\(taken\\) return\\s+taken = true\\s").containsMatchIn(lock))
         assertTrue("ready," in source("ui/PasswordDialog.java"))
         assertTrue("tries.reset()" in lock.substringAfter("private fun unlock() {").substringBefore("}"))
+    }
+
+    @Test
+    fun aDamagedServerListIsToldToTheLock() {
+        val lock = source("security/LockActivity.kt").substringAfter("private fun serverPasswords(): LockPasswords {")
+        assertTrue("damaged = { servers.isServerListDamaged }," in lock.substringBefore("private fun render("))
     }
 
     @Test

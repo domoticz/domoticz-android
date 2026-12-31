@@ -10,7 +10,7 @@ import nl.hnogames.domoticzapi.Utils.UsefulBits
  * server or user is ever shown.
  */
 object ListCache {
-    private val LIST = Regex("(Devices|Switches|Scenes|Plans|Plan\\d+|TemperatureDevices|WeatherDevices|UtilityDevices|ConfigInfo)(#[0-9a-f]+)?@.*")
+    private val LIST = Regex("(Devices|Switches|Scenes|Plans|Plan\\d+|TemperatureDevices|WeatherDevices|UtilityDevices|ConfigInfo|VoiceCatalog)(#[0-9a-f]+)?@.*")
 
     /** A clock which is set right moves a little; what was saved further in the future has no known age. */
     private const val CLOCK_SLACK_MS = 60_000L
@@ -22,9 +22,10 @@ object ListCache {
     /**
      * Whether nothing reads [key] any more: a room which was not kept per server, or a list of a server which is not in
      * [servers], the keys of which are [of] an empty base. With no server known, no server's list goes. A list which
-     * was not kept per user is not read either.
+     * was not kept per user is not read either, and neither is a voice catalog of before.
      */
     fun isObsolete(key: String, servers: Set<String>): Boolean = when {
+        key.startsWith("VoiceCatalog:") -> true
         '@' !in key -> key.startsWith("Plan")
         !LIST.matches(key) -> false
         '#' !in key.substringBefore('@') -> true

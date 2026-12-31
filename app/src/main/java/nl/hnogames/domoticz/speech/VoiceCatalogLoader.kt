@@ -6,6 +6,7 @@ import nl.hnogames.domoticz.ui.device.DeviceCategory
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.device.DeviceUiMapper
 import nl.hnogames.domoticz.ui.device.MapperConfig
+import nl.hnogames.domoticz.utils.ListCache
 import nl.hnogames.domoticz.utils.SerializableManager
 import nl.hnogames.domoticz.widgets.WidgetDomoticz
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -61,6 +62,9 @@ object VoiceCatalogLoader {
             onReady(null)
             return wait
         }
+        // another user of the same server, after a switch or on the other address
+        val owner = ownerKey(app)
+        if (state.own(owner)) memory = null
         val now = System.currentTimeMillis()
         if (VoiceCatalogDisk.freshness(memory, id, now) == VoiceFreshness.FRESH) {
             onReady(memory)
@@ -74,8 +78,8 @@ object VoiceCatalogLoader {
         VoiceWork.main.postDelayed(timeout, maxWaitMs)
 
         val f = VoiceCatalogDisk.freshness(memory, id, now)
-        if (f == VoiceFreshness.NONE || f == VoiceFreshness.WRONG_SERVER) readDisk(app, id)
-        if (state.needsFetch(id, now)) fetch(app, id, now)
+        if (f == VoiceFreshness.NONE || f == VoiceFreshness.WRONG_SERVER) readDisk(app, id, owner)
+        if (state.needsFetch(id, now)) fetch(app, id, owner, now)
         return wait
     }
 
@@ -87,6 +91,15 @@ object VoiceCatalogLoader {
         state.invalidate()
         memory = null
     }
+
+    /** After a switch of user or a new login: a running read or fetch can no longer be shown or saved. */
+    @JvmStatic
+    fun forget() {
+        state.forget()
+        memory = null
+    }
+
+    private fun ownerKey(app: Context): String = ListCache.key(app, VoiceCatalogDisk.CACHE)
 
     private fun staleFor(id: String): VoiceCatalog? = memory?.takeIf { it.serverId == id }
 
@@ -108,11 +121,11 @@ object VoiceCatalogLoader {
     private fun activeId(app: Context): String? = ServerUtil(app).activeServer?.serverUniqueId
 
     /** Best effort: the read may never call back, and the stored form may not parse. */
-    private fun readDisk(app: Context, id: String) {
+    private fun readDisk(app: Context, id: String, owner: String) {
         val ticket = state.diskTicket()
         try {
             SerializableManager.readSerializedObject(
-                app, VoiceCatalogDisk.key(id), VoiceCatalogDisk.Disk::class.java,
+                app, owner, VoiceCatalogDisk.Disk::class.java,
                 SerializableManager.JsonCacheCallback<VoiceCatalogDisk.Disk> { disk ->
                     if (!state.diskValid(ticket)) return@JsonCacheCallback
                     val c = try {
@@ -130,7 +143,7 @@ object VoiceCatalogLoader {
         }
     }
 
-    private fun fetch(app: Context, id: String, now: Long) {
+    private fun fetch(app: Context, id: String, owner: String, now: Long) {
         val server = ServerUtil(app).activeServer ?: return
         val gen = state.beginFetch(id, now)
         val domoticz = try {
@@ -171,7 +184,7 @@ object VoiceCatalogLoader {
                     if (built == null) {
                         failed(gen, id)
                     } else {
-                        finished(app, gen, id, built, scs != null, roomsKnown)
+                        finished(app, gen, id, owner, built, scs != null, roomsKnown)
                     }
                 }
             }
@@ -253,13 +266,13 @@ object VoiceCatalogLoader {
         deliverAll(id, staleFor(id))
     }
 
-    private fun finished(app: Context, gen: Int, id: String, catalog: VoiceCatalog, scenesOk: Boolean, roomsKnown: Boolean) {
+    private fun finished(app: Context, gen: Int, id: String, owner: String, catalog: VoiceCatalog, scenesOk: Boolean, roomsKnown: Boolean) {
         if (!state.finishFetch(gen)) return
-        if (activeId(app) != id) return
+        if (activeId(app) != id || ownerKey(app) != owner) return
         memory = catalog
         if (roomsKnown) state.keep(catalog)
         // a catalog with rooms nobody could tell does not replace the disk copy, which may have them
-        if (scenesOk && roomsKnown) SerializableManager.saveSerializable(app, VoiceCatalogDisk.toDisk(catalog), VoiceCatalogDisk.key(id))
+        if (scenesOk && roomsKnown) SerializableManager.saveSerializable(app, VoiceCatalogDisk.toDisk(catalog), owner)
         deliverAll(id, catalog)
     }
 }

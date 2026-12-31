@@ -1680,6 +1680,7 @@ public class MainActivity extends AppCompatAssistActivity {
                         ServerInfo server = StaticHelper.getServerUtil(MainActivity.this).getActiveServer();
                         if (server != null)
                             SerializableManager.removeListCaches(MainActivity.this, server.getServerUniqueId());
+                        nl.hnogames.domoticz.speech.VoiceCatalogLoader.forget();
                         initScreen();
                     } else {
                         UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);

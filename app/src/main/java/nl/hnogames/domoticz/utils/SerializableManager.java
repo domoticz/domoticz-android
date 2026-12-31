@@ -130,6 +130,8 @@ public class SerializableManager {
                 long savedAt = aged == null ? 0 : ListCache.savedAt(aged.savedAt, System.currentTimeMillis());
                 new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result, savedAt));
             } catch (Exception e) {
+                // the page must hear that there is nothing, or it never asks the server
+                new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(null, 0));
                 removeSerializable(context, fileName);
             }
         });

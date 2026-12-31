@@ -12,10 +12,22 @@ class WearLoggingTest {
     /** A message and a parsed device hold names and values. */
     @Test
     fun theLogsHoldNoMessagesOrDevices() {
-        val logs = listOf("WearActivity.java", "app/DomoticzActivity.java")
-            .flatMap { source(it).lines() }.filter { "Log." in it || "printStackTrace" in it }
-        listOf("printStackTrace", "getMessage()", "+ text", "+ messageEvent)", "switches.toString", "getDisplayName").forEach {
-            assertFalse(it, logs.any { line -> it in line })
+        val files = File("src/main").walk().filter { it.isFile && (it.extension == "java" || it.extension == "kt") }.toList()
+        assertTrue(files.size > 10)
+        // a value by itself; its size, its length or its path says nothing
+        val value = Regex(
+            "\\b(text|data|rawData|sendData|message|messageEvent|json|switches|device|devices|e|ex|error)\\b" +
+                "(?!\\.(getClass\\(\\)|getPath\\(\\)|size\\(\\)|length\\b))",
+        )
+        val told = Regex("getMessage\\(\\)|getData\\(\\)|getDisplayName")
+        files.forEach { file ->
+            val code = file.readText()
+            assertFalse(file.name, "printStackTrace" in code)
+            Regex("(\\bLog\\.[a-z]+|\\bprintln)\\(.*?\\)[ \t]*;?[ \t]*\r?$", setOf(RegexOption.MULTILINE, RegexOption.DOT_MATCHES_ALL))
+                .findAll(code).forEach { call ->
+                    val values = call.value.substringAfter('(').replace(Regex("\"(\\\\.|[^\"\\\\])*\""), "\"\"")
+                    assertFalse("${file.name}: ${call.value}", value.containsMatchIn(values) || told.containsMatchIn(values))
+                }
         }
     }
 

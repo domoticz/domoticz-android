@@ -77,8 +77,7 @@ class VoiceCatalogDiskTest {
         assertEquals(emptyList<VoiceCandidate>(), roundTrip("""{"v":4,"serverId":"srv","loadedAt":5}""")!!.candidates)
     }
 
-    @Test fun keyAndFreshness() {
-        assertEquals("VoiceCatalog:srv", VoiceCatalogDisk.key("srv"))
+    @Test fun freshnessByAgeAndServer() {
         assertEquals(VoiceFreshness.FRESH, VoiceCatalogDisk.freshness(catalog, "srv", 1000L + 599_999))
         assertEquals(VoiceFreshness.STALE, VoiceCatalogDisk.freshness(catalog, "srv", 1000L + 600_000))
         assertEquals(VoiceFreshness.WRONG_SERVER, VoiceCatalogDisk.freshness(catalog, "other", 1000L))

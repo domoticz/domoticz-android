@@ -81,4 +81,17 @@ class KeptListTest {
         assertTrue(ListCache.isObsolete(ListCache.of("Switches", "home", "1"), servers))
         assertFalse(ListCache.isObsolete(admin, servers))
     }
+
+    @Test
+    fun theVoiceCatalogIsPerUserAndGoesWithTheLists() {
+        val admin = ListCache.ofUser("VoiceCatalog", "admin", "home", "1")
+        assertNotEquals(admin, ListCache.ofUser("VoiceCatalog", "viewer", "home", "1"))
+        assertTrue(ListCache.isOfServer(admin, "1"))
+        assertFalse(ListCache.isObsolete(admin, setOf(ListCache.of("", "home", "1"))))
+        // the one of before held the names for every user
+        assertTrue(ListCache.isObsolete("VoiceCatalog:1", emptySet()))
+        val loader = java.io.File("src/main/java/nl/hnogames/domoticz/speech/VoiceCatalogLoader.kt").readText()
+        assertTrue("ListCache.key(app, VoiceCatalogDisk.CACHE)" in loader)
+        assertTrue("if (activeId(app) != id || ownerKey(app) != owner) return" in loader)
+    }
 }

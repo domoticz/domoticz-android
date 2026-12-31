@@ -338,7 +338,7 @@ public class ExtendedStatusInfo {
     }
 
     private void exceptionHandling(Exception error) {
-        Log.e(TAG, "Exception occurred");
-        error.printStackTrace();
+        // the message holds the text which was read
+        Log.e(TAG, "Exception occurred: " + error.getClass().getSimpleName());
     }
 }

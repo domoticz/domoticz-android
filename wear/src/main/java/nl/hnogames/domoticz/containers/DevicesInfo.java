@@ -394,7 +394,8 @@ public class DevicesInfo implements Comparable {
         try {
             return format.parse(LastUpdate);
         } catch (Exception e) {
-            e.printStackTrace();
+            // the message holds the text which was read
+            android.util.Log.v("WEAR", "Parsing error: " + e.getClass().getSimpleName());
         }
         return null;
     }

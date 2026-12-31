@@ -60,6 +60,23 @@ internal class VoiceLoadState {
         inFlight = null
     }
 
+    private var owner: String? = null
+
+    /** Nothing of before may be used, saved or shown: another user's names are in it. */
+    fun forget() {
+        invalidate()
+        kept.clear()
+        owner = null
+    }
+
+    /** True when everything was dropped because [key], the catalog's key per user and server, is not that of before. */
+    fun own(key: String): Boolean {
+        if (key == owner) return false
+        forget()
+        owner = key
+        return true
+    }
+
     companion object {
         const val FETCH_TIMEOUT_MS = 30_000L
 

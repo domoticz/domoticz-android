@@ -26,8 +26,8 @@ object VoiceCatalogDisk {
         val rooms: List<Room?>? = null, val sensors: List<Item?>? = null,
     )
 
-    @JvmStatic
-    fun key(serverId: String): String = "VoiceCatalog:$serverId"
+    /** The base of the [nl.hnogames.domoticz.utils.ListCache] key: each user of each server has its own catalog. */
+    const val CACHE = "VoiceCatalog"
 
     @JvmStatic
     fun toDisk(catalog: VoiceCatalog): Disk = Disk(
