@@ -6,6 +6,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 
 import androidx.core.util.Consumer;
@@ -14,7 +15,6 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.snackbar.Snackbar;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 
 import nl.hnogames.domoticz.R;
@@ -36,6 +36,7 @@ import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
 import nl.hnogames.domoticz.utils.RightsBeforeLoad;
 import nl.hnogames.domoticz.utils.UsefulBits;
+import nl.hnogames.domoticz.utils.VariableInput;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
 import nl.hnogames.domoticzapi.Interfaces.UserVariablesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
@@ -179,35 +180,13 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
             return;
         DialogFactory.input(mContext, mContext.getString(R.string.title_vars),
                 clickedVar.getName() + " -> " + clickedVar.getTypeValue(),
-                null, clickedVar.getValue(), getString(R.string.ok), null, input -> {
-                    if (validateInput(input, clickedVar.getType())) {
-                        updateUserVariable(input, clickedVar);
-                    } else {
-                        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input), Snackbar.LENGTH_SHORT);
-                    }
-                });
-    }
-
-    private boolean validateInput(String input, String type) {
-        try {
-            switch (type) {
-                case "0":
-                    Integer.parseInt(input);
-                    break;
-                case "1":
-                    Float.parseFloat(input);
-                    break;
-                case "3":
-                    new SimpleDateFormat("dd/MM/yyyy").parse(input);
-                    break;
-                case "4":
-                    new SimpleDateFormat("HH:mm").parse(input);
-                    break;
-            }
-        } catch (Exception e) {
-            return false;
-        }
-        return true;
+                null, clickedVar.getValue(), getString(R.string.ok), null,
+                input -> updateUserVariable(input, clickedVar),
+                input -> VariableInput.isValid(input.toString(), clickedVar.getType()),
+                InputType.TYPE_CLASS_TEXT, null,
+                // at the field, while typing
+                (context, input) -> VariableInput.isValid(input.toString(), clickedVar.getType())
+                        ? null : context.getString(R.string.var_input));
     }
 
     private void updateUserVariable(String input, UserVariableInfo clickedVar) {

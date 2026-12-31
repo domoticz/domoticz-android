@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
+import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
@@ -17,6 +18,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.detail.SheetShow
 import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
@@ -61,12 +63,16 @@ class SecurityPanelSheet : AppBottomSheet() {
         model.onSent = Runnable { resultManager.setFragmentResult(RESULT_KEY, Bundle()) }
 
         val pin = view.findViewById<TextInputEditText>(R.id.securitypin)
+        val pinLayout = view.findViewById<TextInputLayout>(R.id.input_securitypin)
         val buttons = listOf(R.id.armhome, R.id.armaway, R.id.disarm).map { view.findViewById<MaterialButton>(it) }
         val countdown = view.findViewById<TextView>(R.id.countdown)
         countdown.setTextColor(MaterialColors.getColor(countdown, androidx.appcompat.R.attr.colorError))
 
         fun press(status: Int) {
             dialog?.window?.let { WindowInsetsControllerCompat(it, view).hide(WindowInsetsCompat.Type.ime()) }
+            // gone first, so that the same code refused again is told again
+            model.wrongPin = false
+            pinLayout.error = null
             model.submit(status, pin.text?.toString().orEmpty())
         }
         buttons[0].setOnClickListener { press(DomoticzValues.Security.Status.ARMHOME) }
@@ -85,7 +91,10 @@ class SecurityPanelSheet : AppBottomSheet() {
             if (outcome == null) return@observe
             model.consumeOutcome()
             when (outcome) {
-                SecurityOutcome.WRONG_PIN -> toast(R.string.security_wrong_code)
+                SecurityOutcome.WRONG_PIN -> {
+                    model.wrongPin = true
+                    pinLayout.error = getString(R.string.security_wrong_code)
+                }
                 SecurityOutcome.FAILED -> toast(R.string.security_generic_error)
                 SecurityOutcome.DONE -> {
                     dismissAllowingStateLoss()
@@ -100,6 +109,17 @@ class SecurityPanelSheet : AppBottomSheet() {
             }
         }
         model.load()
+    }
+
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        // only now: restoring the typed code is no change of it
+        val layout = view?.findViewById<TextInputLayout>(R.id.input_securitypin) ?: return
+        if (model.wrongPin) layout.error = getString(R.string.security_wrong_code)
+        layout.editText?.doAfterTextChanged {
+            model.wrongPin = false
+            layout.error = null
+        }
     }
 
     override fun onDestroyView() {

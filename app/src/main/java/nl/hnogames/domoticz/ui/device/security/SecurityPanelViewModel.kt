@@ -49,6 +49,9 @@ class SecurityPanelViewModel(app: Application) : AndroidViewModel(app) {
         },
     )
 
+    /** The code of the last press was wrong and has not been changed since: told at its field, also after a rotation. */
+    var wrongPin = false
+
     /** The device name, kept for the title when the page cannot give the device again (after a rotation). */
     var title: String? = null
 

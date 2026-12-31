@@ -435,8 +435,9 @@ object DialogFactory {
         validator: Predicate<CharSequence>? = null,
         inputType: Int = InputType.TYPE_CLASS_TEXT,
         onCancel: Runnable? = null,
+        errorFor: ((Context, CharSequence) -> String?)? = null,
     ): AlertDialog {
-        val built = buildText(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, onCancel)
+        val built = buildText(context, title, message, hint, prefill, positive, negative, onResult, validator, inputType, onCancel, errorFor)
         return safeShow(built.dialog, context, built.onShow)
     }
 
