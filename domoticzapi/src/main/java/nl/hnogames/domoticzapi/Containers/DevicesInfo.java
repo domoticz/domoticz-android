@@ -451,6 +451,17 @@ public class DevicesInfo implements Comparable, Serializable {
         this.status = status;
     }
 
+    /** Whether the app wrote a status ahead of the server which the server words differently. */
+    private transient boolean statusImitated;
+
+    public boolean isStatusImitated() {
+        return statusImitated;
+    }
+
+    public void setStatusImitated(boolean statusImitated) {
+        this.statusImitated = statusImitated;
+    }
+
     public double getStep() {
         return Step;
     }

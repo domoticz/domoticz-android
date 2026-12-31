@@ -112,7 +112,12 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
 
     private fun finish(failure: SaveError?) {
         busy = false
-        if (failure == null) saved = true else error = failure
+        if (failure == null) {
+            saved = true
+            undo.drop()
+        } else {
+            error = failure
+        }
         changed()
     }
 
@@ -122,7 +127,6 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
         val stops = (validation() as RangeValidation.Valid).stops
         val key = (format as? RangeFormat.Keyed)?.key
         busy = true
-        undo.drop()
         error = null
         changed()
         fetch.fetch(idx) { fetched ->

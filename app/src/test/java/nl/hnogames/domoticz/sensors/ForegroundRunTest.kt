@@ -44,6 +44,23 @@ class ForegroundRunTest {
     }
 
     @Test
+    fun alsoAfterARunWhichCouldNotReachTheServerOrFailed() {
+        val minute = 60_000L
+        fun state(result: SensorResult?, asked: Long = 0) = SensorState(
+            true, 60, mapOf(PhoneSensor.BATTERY_LEVEL to true), null, null, null, result, hour,
+            foregroundAt = asked, heard = Moment(hour),
+        )
+        for (result in listOf(SensorResult.NO_CONNECTION, SensorResult.FAILED)) {
+            assertTrue(result.name, ForegroundRun.due(state(result), false, hour + 15 * minute))
+            // not right after the failure, and not at every opening while it stays so
+            assertFalse(result.name, ForegroundRun.due(state(result), false, hour + 14 * minute))
+            assertFalse(result.name, ForegroundRun.due(state(result, asked = 2 * hour), false, 2 * hour + minute))
+        }
+        assertFalse(ForegroundRun.due(state(SensorResult.OK), false, hour + 15 * minute))
+        assertFalse(ForegroundRun.due(state(SensorResult.SIGN_IN), false, hour + 15 * minute))
+    }
+
+    @Test
     fun notWhilePremiumIsPaused() {
         for (sensor in listOf(PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE,
             PhoneSensor.STEPS)) {

@@ -188,6 +188,10 @@ public class NotificationHistory extends Fragment {
             notifications = null;
             CreateList(null);
             if (!cleared.isEmpty()) {
+                // a second clear must not drop what Undo of the first one still offers
+                Object pending = undoSlot().peek();
+                if (pending instanceof SharedPrefUtil.ClearedNotifications)
+                    cleared = cleared.with((SharedPrefUtil.ClearedNotifications) pending);
                 undoSlot().put(cleared);
                 offerUndo();
             }

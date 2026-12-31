@@ -217,6 +217,22 @@ class RangeEditorViewModelTest {
     }
 
     @Test
+    fun onlyASaveWhichWorkedEndsUndo() {
+        val f = Fakes()
+        val m = model(f)
+        m.add()
+        m.update(1, RangeRow("20", "30", green))
+        m.remove(0)
+        f.written = WriteOutcome.Failed(null)
+        m.save()
+        assertTrue(m.undo.peek() is RangeEditorViewModel.Removed)
+        f.written = WriteOutcome.Ok
+        m.save()
+        assertTrue(m.saved)
+        assertEquals(null, m.undo.peek())
+    }
+
+    @Test
     fun removingAllLeavesNoRowToPutBack() {
         val m = edited(Fakes())
         m.remove(0)

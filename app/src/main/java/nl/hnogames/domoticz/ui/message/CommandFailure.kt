@@ -53,7 +53,10 @@ data class CommandFailure(val kind: Kind, val reason: String = "") {
                 } -> Kind.NO_RIGHTS
                 causes.any { it is TimeoutError || it is SocketTimeoutException || isTimedOut(it) } -> Kind.NO_ANSWER
                 causes.any { it is PlainHttpRefusedException } -> Kind.UNENCRYPTED
-                // a failed handshake or certificate check ends the connection before the request goes out
+                // a failed handshake or certificate check ends the connection before the request goes out.
+                // Accepted limit: HttpURLConnection may itself resend a body-less GET on a kept-alive connection which
+                // had died, so "not sent" is not absolute. That is why "Try again" is limited to absolute states and
+                // reads the device first.
                 causes.any {
                     it is UnknownHostException || it is ConnectException || it is NoRouteToHostException ||
                         it is SSLHandshakeException || it is SSLPeerUnverifiedException || it is CertificateException

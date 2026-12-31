@@ -67,13 +67,13 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         Handler(Looper.getMainLooper()).post { AppController.refreshEntitlementIfOld() }
         // noted from here on, so that a run which fails or is killed while it gets ready shows too
         var end = { RunEnd(RunEnd.ERROR) }
-        noted(context, noted@{
+        noted(context, noted@{ store.keepingBreak(System::currentTimeMillis, { isStopped }) {
             val servers: List<ServerInfo> = ServerUtil(context).serverList.orEmpty()
             val target = state.server?.let { ServerMatch.find(servers, it.id, it.name) }
             if (target != null && localNetworkMissing(context, target)) {
                 end = { RunEnd(SensorResult.LOCAL_NETWORK.name) }
                 store.setResult(SensorResult.LOCAL_NETWORK, System.currentTimeMillis())
-                return@noted
+                return@keepingBreak
             }
             // the server of the run itself, which can be another one when it was switched just now
             var server = target
@@ -108,7 +108,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             )
             end = { RunEnd(run.outcome, run.due, run.sent, partHeld = run.partHeld) }
             run.run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
-        }) { end() }
+        } }) { end() }
     }
 
     /** Runs [work] with a note in the journal before and after it. The note never keeps [work] from running. */

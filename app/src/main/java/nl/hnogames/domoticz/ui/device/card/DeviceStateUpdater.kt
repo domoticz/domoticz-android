@@ -14,17 +14,20 @@ object DeviceStateUpdater {
         private val device: DevicesInfo,
         private val status: String?,
         private val data: String?,
-        private val level: Int
+        private val level: Int,
+        private val imitated: Boolean
     ) {
         fun restore() {
             device.status = status
             device.data = data
             device.level = level
+            device.isStatusImitated = imitated
         }
     }
 
     @JvmStatic
-    fun snapshot(device: DevicesInfo): Snapshot = Snapshot(device, device.status, device.data, device.level)
+    fun snapshot(device: DevicesInfo): Snapshot = 
+        Snapshot(device, device.status, device.data, device.level, device.isStatusImitated)
 
     /**
      * Switches [device] on or off. A dimmer that goes on with a known level shows that level ("Set Level: 60 %", as
@@ -39,6 +42,8 @@ object DeviceStateUpdater {
             device.setSwitchedOn(on)
             // setSwitchedOn leaves Data of scenes and groups alone, but a group card shows Data first
             if (device.type == DomoticzValues.Scene.Type.GROUP) device.data = if (on) "On" else "Off"
+            // the server words a selector's status as its level
+            if (device.switchTypeVal == DomoticzValues.Device.Type.Value.SELECTOR) device.isStatusImitated = true
         }
         return before
     }
@@ -80,6 +85,8 @@ object DeviceStateUpdater {
         val percent = device.switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
             device.switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
         if (percent) {
+            // the server may word a position as its level
+            device.isStatusImitated = true
             when {
                 BlindActions.isUp(action) -> device.level = 0
                 BlindActions.isDown(action) -> device.level = levelMax(device)
@@ -98,6 +105,7 @@ object DeviceStateUpdater {
         val before = snapshot(device)
         device.level = level
         device.setSwitchedOn(level > 0)
+        device.isStatusImitated = true
         val label = labels.levelNames(device)?.getOrNull(level / DeviceCardActions.SELECTOR_OFFSET)
         if (label != null) device.data = label
         return before

@@ -1,7 +1,10 @@
 package nl.hnogames.domoticz.ui.message
 
+import androidx.core.util.Consumer
 import nl.hnogames.domoticz.containers.NotificationInfo
 import nl.hnogames.domoticz.utils.NotificationHistoryRules
+import nl.hnogames.domoticzapi.Containers.UserVariableInfo
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,9 +26,15 @@ class UndoTest {
     }
 
     @Test
-    fun nothingIsDoubleAndTheNewestAreKept() {
-        val merged = NotificationHistoryRules.merge(listOf(note(1), note(2), note(3)), listOf(note(3), note(4)), 3)
+    fun theNewestAreKept() {
+        val merged = NotificationHistoryRules.merge(listOf(note(1), note(2), note(3)), listOf(note(4)), 3)
         assertEquals(listOf("t2", "t3", "t4"), texts(merged))
+    }
+
+    @Test
+    fun twoAlikePushesOfOneSecondBothComeBack() {
+        val merged = NotificationHistoryRules.merge(listOf(note(1), note(1)), listOf(note(1)), 100)
+        assertEquals(listOf("t1", "t1", "t1"), texts(merged))
     }
 
     @Test
@@ -47,6 +56,80 @@ class UndoTest {
         assertNull(slot.peek())
         // the bar which is still up
         assertTrue(slot.take(second))
+    }
+
+    /** One Undo of a variable which holds [value] on the server. */
+    private inner class Page(var value: String?, val written: Boolean? = true) : VariableUndo.Page {
+        val change = VariableChange("s", 1, "v", "2", "old", "new")
+        val slot = UndoSlot()
+        var there = true
+        var reads = true
+        val did = ArrayList<String>()
+
+        override fun alive() = there
+        override fun server() = "s"
+        override fun read(idx: Int, found: Consumer<UserVariableInfo?>) = found.accept(
+            if (!reads) null else UserVariableInfo(
+                JSONObject().put("idx", "1").put("Name", "v").put("Type", "2").put("Value", value)
+                    .put("LastUpdate", "")
+            ),
+        )
+
+        override fun write(value: String, variable: UserVariableInfo, done: Consumer<Boolean>) {
+            did += "write $value"
+            written?.let { done.accept(it) }
+        }
+
+        override fun done() {
+            did += "done"
+        }
+
+        override fun refused() {
+            did += "refused"
+        }
+
+        fun undo() = apply { VariableUndo.run(change, slot, this) }
+        fun offeredAgain() = slot.peek() == change.copy(failed = true)
+    }
+
+    @Test
+    fun aFailedUndoIsOfferedAgain() {
+        val unread = Page("new").apply { reads = false }.undo()
+        assertTrue(unread.offeredAgain())
+        assertTrue(unread.did.isEmpty())
+
+        val unwritten = Page("new", written = false).undo()
+        assertEquals(listOf("write old"), unwritten.did)
+        assertTrue(unwritten.offeredAgain())
+
+        val left = Page("new").apply { there = false }.undo()
+        assertTrue(left.did.isEmpty())
+        assertTrue(left.offeredAgain())
+
+        val good = Page("new").undo()
+        assertNull(good.slot.peek())
+    }
+
+    @Test
+    fun aValueWhichIsBackAlreadyNeedsNoWriteAndAnotherOneIsRefused() {
+        // the write of the first try got no answer and did arrive
+        assertEquals(listOf("done"), Page("old").undo().did)
+        assertEquals(listOf("refused"), Page("other").undo().did)
+    }
+
+    @Test
+    fun aFailureDoesNotReplaceANewerOffer() {
+        val slot = UndoSlot()
+        var told = 0
+        slot.onRestored = Runnable { told++ }
+        slot.put("newer")
+        slot.restore("failed")
+        assertEquals("newer", slot.peek())
+        assertEquals(0, told)
+        slot.drop()
+        slot.restore("failed")
+        assertEquals("failed", slot.peek())
+        assertEquals(1, told)
     }
 
     @Test

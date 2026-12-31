@@ -31,6 +31,7 @@ import nl.hnogames.domoticz.ui.message.UndoBar;
 import nl.hnogames.domoticz.ui.message.UndoSlot;
 import nl.hnogames.domoticz.ui.message.UndoViewModel;
 import nl.hnogames.domoticz.ui.message.VariableChange;
+import nl.hnogames.domoticz.ui.message.VariableUndo;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
@@ -44,6 +45,7 @@ import kotlin.Unit;
 
 public class UserVariables extends DomoticzRecyclerFragment implements DomoticzFragmentListener, UserVariablesClickListener {
     private ArrayList<UserVariableInfo> mUserVariableInfos;
+    private Runnable undoRestored;
     private UserVariablesAdapter adapter;
     private Context mContext;
     private String filter = "";
@@ -65,6 +67,17 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
             frameLayout = root;
         // after a rotation the offer to undo a change is made again
         root.post(this::showUndo);
+        // and one which comes back after a failed Undo is shown here
+        undoRestored = this::showUndo;
+        undoSlot().setOnRestored(undoRestored);
+    }
+
+    @Override
+    public void onDestroyView() {
+        UndoSlot slot = undoSlot();
+        if (slot.getOnRestored() == undoRestored)
+            slot.setOnRestored(null);
+        super.onDestroyView();
     }
 
     @Override
@@ -197,31 +210,30 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
                 showUpdateFailed();
                 return;
             }
-            writeVariable(input, clickedVar, () -> {
-                if (now != null && now.getValue() != null && !now.getValue().equals(input))
+            // name and type as read now: a rename made elsewhere is not to be reverted
+            writeVariable(input, now != null ? now : clickedVar, written -> {
+                if (!written)
+                    showUpdateFailed();
+                else if (now != null && now.getValue() != null && !now.getValue().equals(input))
                     offerUndo(new VariableChange(server, now.getIdx(), now.getName(), now.getType(),
-                            now.getValue(), input));
+                            now.getValue(), input, false));
             });
         });
     }
 
-    private void writeVariable(String value, UserVariableInfo var, Runnable written) {
+    private void writeVariable(String value, UserVariableInfo var, Consumer<Boolean> done) {
         StaticHelper.getDomoticz(mContext).setUserVariableValue(value, var, new setCommandReceiver() {
             @Override
             public void onReceiveResult(String result) {
-                if (!isAdded())
-                    return;
-                if (AdminAccess.commandFailed(result)) {
-                    onError(null);
-                } else {
+                boolean written = !AdminAccess.commandFailed(result);
+                if (written && isAdded())
                     processUserVariables();
-                    written.run();
-                }
+                done.accept(written);
             }
 
             @Override
             public void onError(Exception error) {
-                showUpdateFailed();
+                done.accept(false);
             }
         });
     }
@@ -272,23 +284,44 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
         VariableChange change = (VariableChange) offered;
         if (!change.getServer().equals(UndoBar.server(mContext)))
             return;
-        UndoBar.show(frameLayout, mContext.getString(R.string.var_changed, change.getName()), undoSlot(),
-                () -> undo(change));
+        String text = change.getFailed() ? mContext.getString(R.string.var_input_error)
+                : mContext.getString(R.string.var_changed, change.getName());
+        UndoBar.show(frameLayout, text, undoSlot(), () -> undo(change));
     }
 
     private void undo(VariableChange change) {
         if (!isAdded() || !change.getServer().equals(UndoBar.server(mContext)))
             return;
-        readVariable(change.getIdx(), now -> {
-            if (!isAdded())
-                return;
-            if (now == null) {
-                showUpdateFailed();
-            } else if (!change.restorable(UndoBar.server(mContext), now.getName(), now.getType(), now.getValue())) {
+        VariableUndo.run(change, undoSlot(), new VariableUndo.Page() {
+            @Override
+            public boolean alive() {
+                return isAdded();
+            }
+
+            @Override
+            public String server() {
+                return UndoBar.server(mContext);
+            }
+
+            @Override
+            public void read(int idx, Consumer<UserVariableInfo> found) {
+                readVariable(idx, found);
+            }
+
+            @Override
+            public void write(String value, UserVariableInfo variable, Consumer<Boolean> done) {
+                writeVariable(value, variable, done);
+            }
+
+            @Override
+            public void done() {
+                processUserVariables();
+            }
+
+            @Override
+            public void refused() {
                 AppMessages.show(mContext, new AppMessage(mContext.getString(R.string.var_undo_changed),
                         MessageKind.ERROR, true), frameLayout);
-            } else {
-                writeVariable(change.getBefore(), now, () -> { });
             }
         });
     }

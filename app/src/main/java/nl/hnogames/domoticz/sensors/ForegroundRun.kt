@@ -7,7 +7,8 @@ import kotlin.concurrent.thread
 
 /**
  * Android gives some sensors only to an app which is on screen, and a periodic run rarely finds it there. So a run is
- * asked for when the app comes to the screen. So is one when the runs are overdue.
+ * asked for when the app comes to the screen. So is one when the runs are overdue, or the last one could not reach the
+ * server or failed: the user may be home again.
  */
 object ForegroundRun {
     private const val TAG = "ForegroundRun"
@@ -20,10 +21,14 @@ object ForegroundRun {
     /** Not more often than every 15 minutes, or the interval when that is shorter. */
     fun due(state: SensorState, paused: Boolean, now: Long, up: Long = 0, boot: Int = 0): Boolean {
         if (!state.on) return false
-        if (APP_OPEN.none { SensorPolicy.sends(it, state.chosen(it), paused) } &&
+        val wait = minOf(MOST_MINUTES, state.intervalMinutes) * 60_000L
+        // not right after the failure: the run which follows it has that. The run itself keeps the pauses after failures.
+        val again = (state.lastResult == SensorResult.NO_CONNECTION || state.lastResult == SensorResult.FAILED) &&
+            now - state.lastResultAt !in 0 until wait &&
+            PhoneSensor.values().any { SensorPolicy.sends(it, state.chosen(it), paused) }
+        if (!again && APP_OPEN.none { SensorPolicy.sends(it, state.chosen(it), paused) } &&
             !SensorPolicy.overdue(state, paused, Moment(now, up, boot))
         ) return false
-        val wait = minOf(MOST_MINUTES, state.intervalMinutes) * 60_000L
         return now - state.foregroundAt !in 0 until wait
     }
 

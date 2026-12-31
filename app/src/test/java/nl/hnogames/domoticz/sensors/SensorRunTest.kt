@@ -804,6 +804,16 @@ class SensorRunTest {
     }
 
     @Test
+    fun anAddressWhichChangedAtAReadEndsTheRunAsInterrupted() {
+        run()
+        now += 60_000
+        server.fail = "read" to DeviceFailure.ADDRESS_CHANGED
+        run()
+        assertEquals(0, ran.sent)
+        assertEquals(RunEnd.INTERRUPTED, ran.outcome)
+    }
+
+    @Test
     fun aRunWhichEndsOnTheWayIsToldAsInterrupted() {
         server.onCall = { if (it.startsWith("update ")) store.setOn(false) }
         run()

@@ -23,13 +23,27 @@ data class RetryDevice(
     val modeId: Int,
     val status: String?,
     val favorite: Boolean,
+    /** [status] was written by the app, see [DevicesInfo.isStatusImitated]. */
+    val imitated: Boolean = false,
 ) {
     override fun toString() = "RetryDevice"
+
+    /**
+     * Whether [now], read from the server, is still this device. A status which the app wrote is not compared; level
+     * and the rest still tell a change. For a percentage blind "on" comes from that status as well.
+     */
+    fun isStill(now: RetryDevice): Boolean {
+        if (!imitated) return now == this
+        val blind = switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGE ||
+            switchTypeVal == DomoticzValues.Device.Type.Value.BLINDPERCENTAGESTOP
+        return now.copy(status = status, on = if (blind) on else now.on, imitated = true) == this
+    }
 
     companion object {
         fun of(d: DevicesInfo) = RetryDevice(
             d.name, d.isProtected, d.switchTypeVal, d.switchType, d.type, d.subType, d.statusBoolean, d.level,
             d.setPoint, DeviceJson.parse(d.jsonObject).optString("Color"), d.modeId, d.status, d.favoriteBoolean,
+            d.isStatusImitated,
         )
     }
 }
@@ -89,7 +103,7 @@ class Retry(
         used = true
         if (!open()) return
         read({ now ->
-            if (open()) if (now == before) send() else changed()
+            if (open()) if (now != null && before.isStill(now)) send() else changed()
         }, {
             if (open()) unread()
         })

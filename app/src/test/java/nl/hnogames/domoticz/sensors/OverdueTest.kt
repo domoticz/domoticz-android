@@ -1,6 +1,8 @@
 package nl.hnogames.domoticz.sensors
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverdueTest {
@@ -29,6 +31,23 @@ class OverdueTest {
     private fun good() {
         store.setOn(true)
         store.setResult(SensorResult.OK, moment.wall)
+    }
+
+    @Test
+    fun aRunWhichBreaksIsToldAsFailed() {
+        good()
+        assertThrows(IllegalStateException::class.java) {
+            store.keepingBreak({ moment.wall }, { false }) { error("broke") }
+        }
+        assertEquals(SensorResult.FAILED, store.state()!!.lastResult)
+
+        good()
+        assertThrows(IllegalStateException::class.java) {
+            store.keepingBreak({ moment.wall }, { true }) { error("stopped") }
+        }
+        assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        assertTrue(java.io.File("src/main/java/nl/hnogames/domoticz/sensors/SensorWorker.kt").readText()
+            .contains("store.keepingBreak("))
     }
 
     @Test

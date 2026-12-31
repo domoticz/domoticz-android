@@ -26,7 +26,7 @@ object TryAgain {
     private val counts = CommandCount()
 
     /** The bar which shows the offer, and whether that offer was taken away. */
-    private class Offer {
+    private class Offer(val idx: Int) {
         var bar: Snackbar? = null
         var left = false
 
@@ -41,6 +41,8 @@ object TryAgain {
     @JvmStatic
     fun sending(context: Context, device: DevicesInfo, command: RetryCommand, send: Runnable): Resend {
         val server = server(context)
+        // a newer command for the device: its offer goes at once, not only when tapped
+        if (current?.idx == device.idx) leave()
         return Resend(device.idx, counts.next(device.idx), server?.first, server?.second, command, send)
     }
 
@@ -64,7 +66,10 @@ object TryAgain {
         device: DevicesInfo, resend: Resend,
     ) {
         val before = RetryDevice.of(device)
-        if (anchor == null || !RetryRules.offered(resend.command, failure.kind, before)) {
+        // nor is it made for a command which a newer one already followed
+        if (anchor == null || !counts.newest(resend.idx, resend.count) ||
+            !RetryRules.offered(resend.command, failure.kind, before)
+        ) {
             CommandFailures.tell(host, context, anchor, failure, refused)
             return
         }
@@ -75,7 +80,7 @@ object TryAgain {
         host: Activity?, context: Context, anchor: View, failure: CommandFailure, before: RetryDevice, resend: Resend,
     ) {
         leave()
-        val offer = Offer()
+        val offer = Offer(resend.idx)
         current = offer
         val detached = object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) {}

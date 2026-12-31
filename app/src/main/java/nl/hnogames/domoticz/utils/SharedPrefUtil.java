@@ -587,9 +587,28 @@ public class SharedPrefUtil {
         private final List<NotificationInfo> log;
         private final Set<String> received;
 
-        private ClearedNotifications(List<NotificationInfo> log, Set<String> received) {
+        ClearedNotifications(List<NotificationInfo> log, Set<String> received) {
             this.log = log;
             this.received = received;
+        }
+
+        /** This one with {@code earlier}, a clear whose Undo is still offered. */
+        public ClearedNotifications with(ClearedNotifications earlier) {
+            Set<String> both = null;
+            if (received != null || earlier.received != null) {
+                both = new HashSet<>();
+                if (received != null) both.addAll(received);
+                if (earlier.received != null) both.addAll(earlier.received);
+            }
+            return new ClearedNotifications(NotificationHistoryRules.merge(earlier.log, log, NR_OF_HISTORY), both);
+        }
+
+        List<NotificationInfo> getLog() {
+            return log;
+        }
+
+        Set<String> getReceived() {
+            return received;
         }
 
         public boolean isEmpty() {

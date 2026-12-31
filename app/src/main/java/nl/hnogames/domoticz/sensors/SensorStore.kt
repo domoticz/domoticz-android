@@ -403,6 +403,19 @@ class SensorStore(
         }
     }
 
+    /**
+     * Runs [work]. A run which breaks for a reason nobody expected is told as failed: its start alone already counts
+     * as heard, so nothing else would show when this goes on. Not when Android stopped the run.
+     */
+    fun keepingBreak(now: () -> Long, stopped: () -> Boolean, work: () -> Unit) {
+        try {
+            work()
+        } catch (e: Exception) {
+            if (!stopped()) setResult(SensorResult.FAILED, now())
+            throw e
+        }
+    }
+
     /** What was told no longer holds, and there is nothing else to tell. */
     fun clearResult(): Boolean = write {
         it.remove(RESULT)

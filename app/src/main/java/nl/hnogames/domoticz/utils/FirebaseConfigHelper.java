@@ -119,8 +119,9 @@ public class FirebaseConfigHelper {
                         if (task.getException() != null) {
                             Log.e(TAG, "Token request failed: " + task.getException().getClass().getSimpleName());
                         }
+                        // only the kind: the message can quote the configuration
                         String error = task.getException() != null ?
-                                task.getException().getMessage() : "Unknown error";
+                                task.getException().getClass().getSimpleName() : "Unknown error";
                         if (callback != null) {
                             callback.onError(error);
                         }
@@ -130,7 +131,7 @@ public class FirebaseConfigHelper {
         } catch (Exception e) {
             Log.e(TAG, "Error getting Firebase token: " + e.getClass().getSimpleName());
             if (callback != null) {
-                callback.onError(e.getMessage());
+                callback.onError(e.getClass().getSimpleName());
             }
         }
     }

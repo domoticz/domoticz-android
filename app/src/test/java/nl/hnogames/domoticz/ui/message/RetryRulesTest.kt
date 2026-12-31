@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.ui.message
 
+import nl.hnogames.domoticz.ui.device.DeviceFixtures
+import nl.hnogames.domoticz.ui.device.card.DeviceStateUpdater
 import nl.hnogames.domoticzapi.DomoticzValues
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,6 +114,46 @@ class RetryRulesTest {
         assertTrue(count.newest(1, first))
         count.next(1)
         assertFalse(count.newest(1, first))
+    }
+
+    /** The list's device after a command which worked, against what the server then says. */
+    @Test
+    fun aStatusWhichTheAppWroteIsNotAChange() {
+        val labels = DeviceFixtures.FakeLabels
+        val selector = DeviceFixtures.device(switchTypeVal = 18, status = "Set Level: 10 %", extra = { put("LevelInt", 10) })
+        DeviceStateUpdater.applySelector(selector, 20, labels)
+        val listed = RetryDevice.of(selector)
+        val server = DeviceFixtures.device(
+            switchTypeVal = 18, status = "Set Level: 20 %", extra = { put("LevelInt", 20) })
+        assertTrue(listed.isStill(RetryDevice.of(server)))
+        // changed elsewhere since
+        server.level = 10
+        assertFalse(listed.isStill(RetryDevice.of(server)))
+
+        val blind = DeviceFixtures.device(switchTypeVal = 13, status = "Open", extra = { put("LevelInt", 0) })
+        DeviceStateUpdater.applyBlind(blind, DomoticzValues.Device.Blind.Action.DOWN)
+        val full = DeviceFixtures.device(switchTypeVal = 13, status = "Set Level: 100 %", extra = { put("LevelInt", 100) })
+        assertTrue(RetryDevice.of(blind).isStill(RetryDevice.of(full)))
+        full.level = 40
+        assertFalse(RetryDevice.of(blind).isStill(RetryDevice.of(full)))
+    }
+
+    @Test
+    fun aFailedCommandTakesItsImitationBack() {
+        val selector = DeviceFixtures.device(switchTypeVal = 18, status = "Set Level: 10 %", extra = { put("LevelInt", 10) })
+        val before = RetryDevice.of(selector)
+        DeviceStateUpdater.applySelector(selector, 20, DeviceFixtures.FakeLabels).restore()
+        assertEquals(before, RetryDevice.of(selector))
+        assertFalse(before.isStill(before.copy(status = "Set Level: 20 %")))
+    }
+
+    @Test
+    fun aNewerCommandTakesTheBarAway() {
+        val source = File("src/main/java/nl/hnogames/domoticz/ui/message/TryAgain.kt").readText()
+        val sending = source.substringAfter("fun sending(").substringBefore("fun leave()")
+        assertTrue(sending.contains("if (current?.idx == device.idx) leave()"))
+        val tell = source.substringAfter("fun tell(").substringBefore("private fun offer(")
+        assertTrue(tell.contains("!counts.newest(resend.idx, resend.count)"))
     }
 
     @Test
