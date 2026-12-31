@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 
 /** Why there is nothing from the watch. */
 /** [PHONE_OLD] is an answer in a newer format, [NO_WRIST] one which does not say whether the watch is worn. */
-enum class WatchStatus { NO_WATCH, NO_APP, NO_REPLY, PHONE_OLD, NO_WRIST }
+enum class WatchStatus { NO_WATCH, NO_APP, NO_REPLY, PHONE_OLD, NO_WRIST, CHOSEN_AWAY }
 
 /** What one run learned. [connected] is null when the phone could not tell. */
 class WatchState(val connected: Boolean? = null, val status: WatchStatus? = null, val answer: WatchAnswer? = null) {
@@ -32,10 +32,15 @@ interface WatchLink {
 
 /**
  * The watch of one run: the watches are looked for once, and one is asked once, both only when a sensor of the list
- * needs it. With more than one watch with the app, the one with the lowest node id is asked.
+ * needs it. [WatchChoice.node] says which one; "connected" is about the [chosen] watch when there is one.
  */
-class RunWatch(private val link: WatchLink, private val keep: (WatchState) -> Unit) : WatchSource {
+class RunWatch(
+    private val link: WatchLink,
+    private val chosen: () -> String? = { null },
+    private val keep: (WatchState) -> Unit,
+) : WatchSource {
     private var state: WatchState? = null
+    private var choice: String? = null
     private var nodes: Set<String> = emptySet()
     private var asked = false
 
@@ -48,21 +53,28 @@ class RunWatch(private val link: WatchLink, private val keep: (WatchState) -> Un
             now = ask()
         }
         state = now
-        keep(now)
+        if (chosen() == choice) keep(now)
     }
 
-    override fun state(): WatchState? = state
+    /** Nothing once another watch was chosen: what this run heard is of the one before. */
+    override fun state(): WatchState? = state?.takeIf { chosen() == choice }
 
     private fun look(): WatchState {
+        val mine = chosen()
+        choice = mine
         // a failed look says nothing about whether there is a watch
         val found = link.connected() ?: return WatchState(status = WatchStatus.NO_REPLY)
-        nodes = found
-        return if (found.isEmpty()) WatchState(false, WatchStatus.NO_WATCH) else WatchState(true)
+        nodes = if (mine == null) found else found.filter { it == mine }.toSet()
+        return when {
+            found.isEmpty() -> WatchState(false, WatchStatus.NO_WATCH)
+            nodes.isEmpty() -> WatchState(false, WatchStatus.CHOSEN_AWAY)
+            else -> WatchState(true)
+        }
     }
 
     private fun ask(): WatchState {
         val capable = link.withApp() ?: return WatchState(true, WatchStatus.NO_REPLY)
-        val node = nodes.filter { it in capable }.minOrNull() ?: return WatchState(true, WatchStatus.NO_APP)
+        val node = WatchChoice.node(choice, nodes, capable) ?: return WatchState(true, WatchStatus.NO_APP)
         val reply = link.ask(node) ?: return WatchState(true, WatchStatus.NO_REPLY)
         val answer = WatchAnswer.decode(reply) ?: return WatchState(
             true, if (WatchAnswer.isNewer(reply)) WatchStatus.PHONE_OLD else WatchStatus.NO_APP,
@@ -91,9 +103,16 @@ object LastRunWatch : WatchSource {
 class AndroidWatchLink(context: Context) : WatchLink {
     private val app = context.applicationContext
 
-    override fun connected(): Set<String>? = await {
-        Wearable.getNodeClient(app).connectedNodes
-    }?.map { it.id }?.toSet()
+    override fun connected(): Set<String>? = nodes()?.map { it.id }?.toSet()
+
+    private fun nodes() = await { Wearable.getNodeClient(app).connectedNodes }
+
+    /** The connected watches for a page, with their names. */
+    fun search(): WatchSearch {
+        val nodes = nodes() ?: return WatchSearch.Failed
+        val capable = if (nodes.isEmpty()) emptySet() else withApp() ?: return WatchSearch.Failed
+        return WatchSearch.Found(nodes.map { FoundWatch(it.id, it.displayName, it.id in capable) })
+    }
 
     override fun withApp(): Set<String>? = await {
         Wearable.getCapabilityClient(app).getCapability(WatchAnswer.CAPABILITY, CapabilityClient.FILTER_REACHABLE)

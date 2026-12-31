@@ -47,9 +47,9 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
-    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE, PHONE_APP, NO_WRIST }
+    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE, PHONE_APP, NO_WRIST, WATCH_AWAY }
 
-enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
+enum class SensorsSetting { SERVER, PHONE_NAME, WATCH, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
 
 sealed class SensorsRow {
     /**
@@ -207,6 +207,8 @@ object SensorsModel {
         available: (PhoneSensor) -> Boolean = { true },
         /** Whether the battery use of the app is unrestricted. */
         unrestricted: Boolean = false,
+        /** Which watch is used, when that can be chosen; null when there is nothing to choose. */
+        watch: String? = null,
     ): List<SensorsRow> {
         if (state == null) return listOf(SensorsRow.Unreadable)
         val known = record ?: ServerRecord()
@@ -265,6 +267,7 @@ object SensorsModel {
                 known.hardwareName?.let(SensorIdentity::phoneNameOf) ?: state.phoneName ?: defaultPhoneName,
                 known.hardwareName == null,
             )
+            if (watch != null) rows += SensorsRow.Setting(SensorsSetting.WATCH, watch, true)
             rows += SensorsRow.Setting(SensorsSetting.INTERVAL, "", true, state.intervalMinutes)
             rows += SensorsRow.Setting(SensorsSetting.FASTER, "", true, checked = state.faster)
             rows += SensorsRow.Setting(SensorsSetting.SEND_NOW, "", state.on && !serverGone)
@@ -345,6 +348,7 @@ object SensorsModel {
                 WatchStatus.NO_APP -> SensorStatus.WATCH_APP
                 WatchStatus.NO_REPLY -> SensorStatus.WATCH_UNREACHABLE
                 WatchStatus.PHONE_OLD -> SensorStatus.PHONE_APP
+                WatchStatus.CHOSEN_AWAY -> SensorStatus.WATCH_AWAY
                 WatchStatus.NO_WRIST -> SensorStatus.NO_WRIST.takeIf { _ -> sensor == PhoneSensor.WATCH_ON_WRIST }
             }
         }

@@ -74,6 +74,7 @@ class SensorsModelTest {
             WatchStatus.NO_APP to SensorStatus.WATCH_APP,
             WatchStatus.NO_REPLY to SensorStatus.WATCH_UNREACHABLE,
             WatchStatus.PHONE_OLD to SensorStatus.PHONE_APP,
+            WatchStatus.CHOSEN_AWAY to SensorStatus.WATCH_AWAY,
         )
         for ((watch, shown) in expected) {
             store.watch(watch)
@@ -92,6 +93,13 @@ class SensorsModelTest {
         assertEquals(WatchStatus.NO_REPLY, store.state()!!.watch)
         store.setChoice(PhoneSensor.WATCH_CONNECTED, false)
         assertNull(store.state()!!.watch)
+    }
+
+    @Test
+    fun theRowOfTheWatchIsThereOnlyWhenThereIsAChoice() {
+        fun settings(watch: String?) = rows(watch = watch).filterIsInstance<SensorsRow.Setting>()
+        assertTrue(settings(null).none { it.setting == SensorsSetting.WATCH })
+        assertEquals("Pixel", settings("Pixel").single { it.setting == SensorsSetting.WATCH }.value)
     }
 
     @Test
@@ -119,11 +127,12 @@ class SensorsModelTest {
         needs: (PhoneSensor) -> SensorNeeds = { it.needs },
         available: (PhoneSensor) -> Boolean = { true },
         unrestricted: Boolean = false,
+        watch: String? = null,
     ) = SensorsModel.rows(
         store.state(), record, "Home", serverGone, servers, paused, busy, "Model", read, codeAwaited, open, query,
         { if (it == PhoneSensor.CHARGER) "Chárger type" else it.deviceLabel }, supported, now, onWifi = onWifi,
         blocked = blocked, consented = consented, needs = needs,
-        available = available, unrestricted = unrestricted,
+        available = available, unrestricted = unrestricted, watch = watch,
     )
 
     /** The battery level stands for a location sensor. */

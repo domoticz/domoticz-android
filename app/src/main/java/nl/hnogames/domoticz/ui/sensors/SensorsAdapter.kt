@@ -253,6 +253,9 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
                 view, R.drawable.edit_24px, context.getString(R.string.sensors_phone_name),
                 status = row.value, note = context.getString(R.string.sensors_phone_name_note), click = click,
             )
+            SensorsSetting.WATCH -> bind(
+                view, R.drawable.watch_24px, context.getString(R.string.sensors_watch), status = row.value, click = click,
+            )
             SensorsSetting.INTERVAL -> bind(
                 view, R.drawable.sync_24px, context.getString(R.string.sensors_interval),
                 status = context.getString(intervalName(row.interval)),
@@ -318,6 +321,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.WATCH_UNREACHABLE -> context.getString(R.string.sensors_status_watch_unreachable)
             SensorStatus.PHONE_APP -> context.getString(R.string.sensors_status_phone_app)
             SensorStatus.NO_WRIST -> context.getString(R.string.sensors_status_no_wrist)
+            SensorStatus.WATCH_AWAY -> context.getString(R.string.sensors_status_watch_away)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

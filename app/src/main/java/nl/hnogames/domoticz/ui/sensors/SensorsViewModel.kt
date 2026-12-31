@@ -13,7 +13,9 @@ import nl.hnogames.domoticz.sensors.HomeConnection
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SafeAddress
 import nl.hnogames.domoticz.sensors.SensorEncoder
+import nl.hnogames.domoticz.sensors.source.AndroidWatchLink
 import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticz.sensors.source.WatchSearch
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import java.util.concurrent.Executors
 
@@ -26,6 +28,28 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
     private val reading = HashSet<PhoneSensor>()
     private val changes = MutableLiveData<Unit>()
     private val start = Runnable { readWaiting() }
+
+    private val searcher = Executors.newSingleThreadExecutor()
+    private val search = MutableLiveData<WatchSearch>()
+    private var searching = false
+
+    /** The watches which are connected; no value until [findWatches] was asked. */
+    val watches: LiveData<WatchSearch> get() = search
+
+    /** Looks for the watches away from the main thread; what was found before stays until the answer is there. */
+    fun findWatches() {
+        if (searching) return
+        searching = true
+        if (search.value !is WatchSearch.Found) search.value = WatchSearch.Looking
+        searcher.execute {
+            // each call to Play services has a time limit
+            val found = AndroidWatchLink(getApplication()).search()
+            main.post {
+                searching = false
+                search.value = found
+            }
+        }
+    }
 
     /** Told when readings arrived. */
     val read: LiveData<Unit> get() = changes
@@ -97,5 +121,6 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         main.removeCallbacks(start)
         executor.shutdown()
+        searcher.shutdown()
     }
 }

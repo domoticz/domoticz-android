@@ -2400,6 +2400,13 @@
     <string name="sensors_status_watch_unreachable">Watch out of reach</string>
     <string name="sensors_status_phone_app">Update the app on your phone. Phone and watch need the same edition of the app.</string>
     <string name="sensors_status_no_wrist">The watch did not say whether it is worn</string>
+    <string name="sensors_status_watch_away">The chosen watch is not connected</string>
+    <string name="sensors_watch">Watch</string>
+    <string name="sensors_watch_looking">Looking for watches…</string>
+    <string name="sensors_watch_none">No watch found</string>
+    <string name="sensors_watch_failed">Could not look for watches</string>
+    <string name="sensors_watch_note">Choose the watch whose values are sent.</string>
+    <string name="sensors_watch_no_app">The app was not found on this watch</string>
     <string name="sensors_status_no_address">This phone could not look up an address</string>
     <string name="sensors_status_no_home_location">Set the location in the settings of Domoticz</string>
     <string name="sensors_status_not_secure">Not sent: the connection is not encrypted.</string>

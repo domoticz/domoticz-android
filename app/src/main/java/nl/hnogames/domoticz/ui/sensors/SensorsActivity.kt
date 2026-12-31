@@ -31,6 +31,9 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
+import nl.hnogames.domoticz.sensors.source.WatchChoice
+import nl.hnogames.domoticz.sensors.source.WatchLine
+import nl.hnogames.domoticz.sensors.source.WatchSearch
 import nl.hnogames.domoticz.sensors.AddressVerdict
 import nl.hnogames.domoticz.sensors.GateFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
@@ -104,6 +107,13 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         store = SensorStore.of(this)
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
         readings.read.observe(this) { refresh() }
+        readings.watches.observe(this) { refresh() }
+        WatchChoiceSheet.listen(supportFragmentManager, this) { node ->
+            store.chooseWatch(node)
+            if (store.state()?.on == true) SensorScheduler.runNow(this)
+            readings.expire()
+            refresh()
+        }
         manager = PermissionManager.forActivity(this) { feature, granted ->
             if (feature != Feature.LOCAL_NETWORK) access.permission(granted)
             if (store.state()?.on == true) SensorScheduler.runNow(this)
@@ -205,7 +215,29 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         preferences().registerOnSharedPreferenceChangeListener(stored)
         // the phone may have changed while the page was away
         readings.expire()
+        if (usesWatch(store.state())) readings.findWatches()
         refresh()
+    }
+
+    /** Whether a sensor of the watch is on; only then are the watches looked for. */
+    private fun usesWatch(state: SensorState?): Boolean =
+        state != null && PhoneSensor.values().any { it.watch && supported(it) && state.chosen(it) }
+
+    private fun watchLine(state: SensorState?): String? {
+        if (!usesWatch(state)) return null
+        // turned on just now
+        if (readings.watches.value == null) readings.findWatches()
+        val search = readings.watches.value
+        return when (val line = WatchChoice.line(store.watchNode(), search)) {
+            null -> null
+            WatchLine.Looking -> getString(R.string.sensors_watch_looking)
+            WatchLine.Failed -> getString(R.string.sensors_watch_failed)
+            WatchLine.NoneFound -> getString(R.string.sensors_watch_none)
+            WatchLine.Away -> getString(R.string.sensors_status_watch_away)
+            WatchLine.Unchosen -> getString(R.string.sensors_not_chosen)
+            is WatchLine.Uses -> (search as? WatchSearch.Found)
+                ?.let { WatchChoice.names(it.watches, getString(R.string.sensors_watch))[line.id] }
+        }
     }
 
     override fun onPause() {
@@ -250,6 +282,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val target = target(state, servers)
         val moment = SensorStore.moment(this)
         val consented = consented(state, servers)
+        // before the rows: a search which starts now tells the page again
+        val watch = watchLine(state)
         val rows =
             SensorsModel.rows(
                 state = state,
@@ -273,6 +307,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 onWifi = SensorWorker.onWifi(this),
                 blocked = { block(it, target, consented) },
                 consented = consented,
+                watch = watch,
             )
         adapter.submit(rows)
         // once, when a search turns up empty
@@ -486,6 +521,10 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
                 store.setFaster(!state.faster)
                 SensorScheduler.apply(this)
                 refresh()
+            }
+            SensorsSetting.WATCH -> {
+                readings.findWatches()
+                WatchChoiceSheet.show(supportFragmentManager)
             }
             SensorsSetting.BATTERY -> appSettings()
             SensorsSetting.RUNS -> SensorRunsDialog.show(supportFragmentManager)

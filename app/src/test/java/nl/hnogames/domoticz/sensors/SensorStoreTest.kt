@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.sensors.source.Fix
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.json.JSONObject
+import nl.hnogames.domoticz.sensors.source.WatchStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -410,6 +411,21 @@ class SensorStoreTest {
         assertEquals(consent, SensorStore(prefs).state()!!.consent)
         store.forgetInstall()
         assertEquals(null, store.state()!!.consent)
+    }
+
+    /** The choice is kept over turning the sensors off; a copy of the app's data does not keep it. */
+    @Test
+    fun theChosenWatchIsKeptUntilTheInstallIsForgotten() {
+        assertEquals(null, store.watchNode())
+        store.watch(WatchStatus.NO_REPLY)
+        assertTrue(store.chooseWatch("node-1"))
+        // what was heard of the watch before is gone
+        assertEquals(null, store.state()!!.watch)
+        store.setOn(false)
+        assertEquals("node-1", SensorStore(prefs).watchNode())
+        assertFalse(store.state().toString().contains("node-1"))
+        store.forgetInstall()
+        assertEquals(null, store.watchNode())
     }
 
     @Test

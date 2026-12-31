@@ -344,6 +344,16 @@ class SensorStore(
 
     fun watch(status: WatchStatus?): Boolean = write { if (status == null) it.remove(WATCH) else it.put(WATCH, status.name) }
 
+    /** The watch which the user chose among several, or null. Only its id is kept, and only here. */
+    fun watchNode(): String? = synchronized(LOCK) { load()?.optString(WATCH_NODE)?.takeIf { it.isNotEmpty() } }
+
+    fun chooseWatch(node: String): Boolean {
+        if (watchNode() == node) return true
+        // what was heard is of another watch
+        LastRunWatch.clear()
+        return write { it.put(WATCH_NODE, node).remove(WATCH) }
+    }
+
     fun addressLookup(outcome: AddressLookup): Boolean = write {
         val state = state(it)
         if (outcome == AddressLookup.FOUND || !state.on || !state.chosen(PhoneSensor.ADDRESS)) {
@@ -399,7 +409,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -809,6 +819,7 @@ class SensorStore(
         private const val NO_POSITION = "noPosition"
         private const val NO_HOME = "noHome"
         private const val WATCH = "watch"
+        private const val WATCH_NODE = "watchNode"
         private const val EVENTS = "events"
         private const val EVENT_VALUE = "value"
         private const val CLEARED = "cleared"
