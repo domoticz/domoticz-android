@@ -46,6 +46,20 @@ class ConnectionWiringTest {
     }
 
     @Test
+    fun theOldCachesAreSortedOutOffTheCallingThread() {
+        val manager = source("utils/SerializableManager.java")
+        assertTrue(!manager.contains("StaticHelper.get"))
+        val start = manager.substringAfter("void removeUnreadCaches(").substringBefore("void removeListCaches(")
+        assertTrue(start.indexOf("executor.execute(") in 0 until start.indexOf("serverKeys(app)"))
+    }
+
+    /** A new view gets the old state again, which must not count as a new failure of the server. */
+    @Test
+    fun theEnergyScreenReportsAFailureOnceOnly() {
+        assertTrue(source("fragments/Energy.kt").contains("if (model.takeUnreached()) KeptList.unanswered(this)"))
+    }
+
+    @Test
     fun anEditedServerLosesItsCachedListsAndTheRoomScreenLoadsAgain() {
         assertTrue(source("ui/servers/ServerEditorViewModel.kt").contains("removeListCaches(app, after.serverUniqueId)"))
         val room = source("PlanActivity.java")

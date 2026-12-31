@@ -100,6 +100,9 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
 
     private void createListView(ArrayList<LogInfo> mLogInfos) {
         if (getView() != null) {
+            // the message of an earlier failure must not stay over this list
+            View message = getView().findViewById(R.id.errorLayout);
+            if (message != null) message.setVisibility(View.GONE);
             if (adapter == null) {
                 adapter = new LogAdapter(mContext, StaticHelper.getDomoticz(mContext), mLogInfos);
                 gridView.setAdapter(adapter);
@@ -157,18 +160,16 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
 
                 @Override
                 public void onError(Exception error) {
-                    // no answer says nothing about this level: what is on screen of it stays
-                    if (Boolean.FALSE.equals(nl.hnogames.domoticzapi.Utils.RequestRules.wasAnswered(error))) {
-                        if (level != shownLevel && adapter != null) {
-                            // the rows of another level must not stand under this chip
-                            createListView(new ArrayList<LogInfo>());
-                            nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages().gone(Logs.this);
-                        }
-                        errorHandling(error);
-                    } else if (level == DomoticzValues.Log.LOGLEVEL.ALL)
-                        errorHandling(error);
-                    else
+                    boolean noRows = LogReply.showsEmptyList(error, level);
+                    // the rows of another level must not stand under this chip
+                    if (noRows || (level != shownLevel && adapter != null)) {
                         createListView(new ArrayList<LogInfo>());
+                        nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages().gone(Logs.this);
+                    }
+                    if (noRows)
+                        shownLevel = level;
+                    else
+                        errorHandling(error);
                 }
             }, level);
         }

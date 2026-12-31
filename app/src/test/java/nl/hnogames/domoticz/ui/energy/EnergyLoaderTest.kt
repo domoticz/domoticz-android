@@ -89,6 +89,23 @@ class EnergyLoaderTest {
     }
 
     @Test
+    fun aLoadWithoutAnAnswerIsNewsOnce() {
+        loadFully()
+        assertFalse(loader.takeUnreached())
+        loader.tick()
+        src.deviceReqs.removeAt(0).second(Result.failure(com.android.volley.TimeoutError()))
+        src.balanceReqs.clear()
+        assertTrue(ready().unreached)
+        assertTrue(loader.takeUnreached())
+        // a new view is given the same state: nothing new happened
+        assertFalse(loader.takeUnreached())
+        loader.tick()
+        src.answerDevices()
+        assertFalse(ready().unreached)
+        assertFalse(loader.takeUnreached())
+    }
+
+    @Test
     fun errorWithoutDataIsError() {
         loader.start()
         src.dashboards.removeAt(0)(Result.failure(IOException("down")))

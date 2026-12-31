@@ -52,7 +52,6 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
     private var retry: View? = null
     private var connectionFailed = false
     private var wasTransientError = false
-    private var wasUnreached = false
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -118,7 +117,6 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
         text = null
         retry = null
         wasTransientError = false
-        wasUnreached = false
         super.onDestroyView()
     }
 
@@ -192,8 +190,10 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
                 val model = viewModel
                 // while a refresh runs the cards are still the old ones
                 KeptList.show(this, state.cards.size, !state.transientError && !state.refreshing) { model.loadedAt }
-                if (state.unreached && !wasUnreached) KeptList.unanswered(this)
-                wasUnreached = state.unreached
+                // a new view gets the old state again: that is no new failure of the server
+                if (state.unreached) {
+                    if (model.takeUnreached()) KeptList.unanswered(this) else KeptList.pages.kept(this)
+                }
                 if (state.transientError && !wasTransientError)
                     view?.let { AppMessages.show(it.context, R.string.energy_refresh_failed, MessageKind.ERROR) }
                 wasTransientError = state.transientError
@@ -201,7 +201,6 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
             }
         }
         wasTransientError = false
-        wasUnreached = false
         KeptList.pages.gone(this)
     }
 

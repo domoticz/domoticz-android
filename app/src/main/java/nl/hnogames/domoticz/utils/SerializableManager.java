@@ -20,7 +20,6 @@ import java.util.concurrent.Executors;
 import java.util.function.Predicate;
 
 import nl.hnogames.domoticz.cache.JsonCacheManager;
-import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
@@ -144,8 +143,9 @@ public class SerializableManager {
      * which were not kept per server and those of removed servers, see {@link ListCache}. */
     public static void removeUnreadCaches(Context context) {
         Context app = context.getApplicationContext();
-        Set<String> servers = serverKeys(app);
         executor.execute(() -> {
+            // not on the calling thread: at start that is the main one, and Domoticz must not be built there yet
+            Set<String> servers = serverKeys(app);
             try {
                 getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables", "ConfigInfo",
                         "Switches", "Devices", "Plans", "Scenes", "TemperatureDevices", "WeatherDevices", "UtilityDevices"));
@@ -179,7 +179,7 @@ public class SerializableManager {
     private static Set<String> serverKeys(Context app) {
         Set<String> keys = new HashSet<>();
         try {
-            ServerUtil servers = StaticHelper.getServerUtil(app);
+            ServerUtil servers = new ServerUtil(app);
             List<ServerInfo> all = new ArrayList<>(servers.getServerList());
             all.add(servers.getActiveServer());
             for (ServerInfo server : all)

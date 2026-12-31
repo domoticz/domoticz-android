@@ -41,6 +41,11 @@ class EnergyLoader(
     var loadedAt: Long? = null
         private set
 
+    private var unreachedNews = false
+
+    /** True once after a load result which newly makes the state [EnergyScreenState.Ready.unreached]. */
+    fun takeUnreached(): Boolean = unreachedNews.also { unreachedNews = false }
+
     private var lastServer: String? = null
     private var setup: EnergySetup? = null
     private var devices: Map<Int, DeviceFields>? = null
@@ -279,6 +284,8 @@ class EnergyLoader(
 
     private fun emit(next: EnergyScreenState) {
         if (next == state) return
+        val unreached = (next as? EnergyScreenState.Ready)?.unreached == true
+        unreachedNews = unreached && (unreachedNews || (state as? EnergyScreenState.Ready)?.unreached != true)
         state = next
         onState(next)
     }

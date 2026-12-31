@@ -76,6 +76,8 @@ class EnergyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun start() = loader.start()
 
+    fun takeUnreached(): Boolean = loader.takeUnreached()
+
     /** Pull to refresh: everything, the week graphs too. */
     fun refresh() {
         weekStore.invalidate()
