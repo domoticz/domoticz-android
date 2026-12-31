@@ -123,7 +123,10 @@ class OfflineStartTest {
         assertTrue(start.unlocked(ok.answered(20)))
         assertFalse(start.unlocked(away))
         assertFalse(StartUp().unlocked(ok))
-        assertEquals(2, Regex("finishAfterUnlock\\(\\);\\s+maybeStartListen").findAll(main).count())
+        val waiting = main.substringAfter("private void finishWaiting() {").substringBefore("public void onDestroy()")
+        assertTrue(Regex("if \\(!isAppLocked\\(\\)\\) \\{[^}]*reconnect\\(\\);\\s+finishAfterUnlock\\(\\);").containsMatchIn(waiting))
+        val resume = main.substringAfter("public void onResume() {").substringBefore("private void finishWaiting()")
+        assertTrue("finishWaiting();" in resume)
     }
 
     @Test
@@ -136,8 +139,8 @@ class OfflineStartTest {
         assertFalse(start.running)
         val restore = main.substringAfter("private void restoreScreen(").substringBefore("public void initScreen()")
         assertTrue(Regex("if \\(mainState\\.getStartUp\\(\\)\\.restored\\(\\)\\)\\s+finishOfflineStart\\(\\);").containsMatchIn(restore))
-        // the restore never skips the lock
-        assertTrue(main.contains("!localNetworkStartPending && !mainState.getAuthPending()"))
+        // the lock covers the page and changes nothing about it
+        assertTrue(Regex("!localNetworkStartPending\\s+&& mSharedPrefs\\.isWelcomeWizardSuccess\\(\\)").containsMatchIn(main))
     }
 
     @Test

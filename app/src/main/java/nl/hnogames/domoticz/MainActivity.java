@@ -51,7 +51,6 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.SearchView;
 import androidx.appcompat.widget.Toolbar;
-import androidx.biometric.BiometricPrompt;
 import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.core.graphics.Insets;
 import androidx.core.view.GravityCompat;
@@ -78,7 +77,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
-import java.util.concurrent.Executors;
 
 import hotchemi.android.rate.AppRate;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
@@ -119,6 +117,7 @@ import nl.hnogames.domoticz.ui.routines.StarterDisplayText;
 import nl.hnogames.domoticz.ui.routines.StarterQr;
 import nl.hnogames.domoticz.ui.routines.RoutinesOpenGate;
 import nl.hnogames.domoticz.ui.routines.RoutinesActivity;
+import nl.hnogames.domoticz.security.AppLock;
 import nl.hnogames.domoticz.ui.PasswordDialog;
 import nl.hnogames.domoticz.ui.graph.CompareArgs;
 import nl.hnogames.domoticz.utils.GCMUtils;
@@ -148,7 +147,6 @@ import nl.hnogames.domoticzapi.Interfaces.LoginReceiver;
 public class MainActivity extends AppCompatAssistActivity {
     private PermissionManager permissionManager;
     public static final int ADS_IDX = AdSlot.ADS_IDX;
-    public static boolean fromSettings = false;
     private static TalkBackUtil oTalkBackUtil;
     private final int iQRResultCode = 775;
     private final int iWelcomeResultCode = 885;
@@ -185,8 +183,6 @@ public class MainActivity extends AppCompatAssistActivity {
     private Fragment bottomBarOwner;
     private boolean fromShortcut = false;
     private ConfigInfo mConfigInfo;
-    private BiometricPrompt biometricPrompt;
-    private BiometricPrompt.PromptInfo promptInfo;
 
     public ConfigInfo getConfig() {
         return mConfigInfo;
@@ -220,7 +216,6 @@ public class MainActivity extends AppCompatAssistActivity {
             e.printStackTrace();
         }
 
-        InitBiometric();
         mSharedPrefs = new SharedPrefUtil(this);
 
         setContentView(R.layout.activity_newmain_paid);
@@ -249,7 +244,7 @@ public class MainActivity extends AppCompatAssistActivity {
             mSharedPrefs.setFirstStart(false);
         } else {
             String savedFragment = savedInstanceState != null ? savedInstanceState.getString(STATE_FRAGMENT) : null;
-            boolean restore = savedFragment != null && mainState.getConfig() != null && !localNetworkStartPending && !mainState.getAuthPending()
+            boolean restore = savedFragment != null && mainState.getConfig() != null && !localNetworkStartPending
                     && mSharedPrefs.isWelcomeWizardSuccess();
             if (restore) {
                 restoreScreen(savedFragment, savedInstanceState.getStringArrayList(STATE_STACK));
@@ -269,11 +264,8 @@ public class MainActivity extends AppCompatAssistActivity {
         routinesFromNotice = savedInstanceState != null && savedInstanceState.getBoolean(STATE_ROUTINES_FROM_NOTICE, false);
         sensorsPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SENSORS_PENDING, false);
         widgetUpsellPending = savedInstanceState != null && savedInstanceState.getBoolean(STATE_UPSELL_PENDING, false);
-        // Order matters: initScreen() above sets authPending before handleShortcutAction() runs, and the
-        // app lock gate in maybeStartListen() depends on it.
         if (savedInstanceState == null)
             handleShortcutAction(getIntent());
-        fromSettings = false;
 
         // applyWindowInsets ran inside setContentView, before toolbar and drawer existed: dispatch again
         View insetsContent = findViewById(R.id.main);
@@ -495,7 +487,7 @@ public class MainActivity extends AppCompatAssistActivity {
      */
     private void maybeStartListen() {
         SpeechLaunch.Gate gate = SpeechLaunch.gate(listenPending, isFinishing() || isDestroyed(),
-                mSharedPrefs.isWelcomeWizardSuccess(), mainState.getAuthPending(),
+                mSharedPrefs.isWelcomeWizardSuccess(), isAppLocked(),
                 getSupportFragmentManager().isStateSaved(), SystemClock.elapsedRealtime() - listenRequestedAt);
         if (gate == SpeechLaunch.Gate.DROP) {
             listenPending = false;
@@ -566,19 +558,19 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /** Never while the app lock is pending. */
     private void maybeOpenSensors() {
-        if (!RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+        if (!RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), isAppLocked()))
             return;
         sensorsPending = false;
         startActivity(new Intent(this, nl.hnogames.domoticz.ui.sensors.SensorsActivity.class));
     }
 
     public boolean isAppLocked() {
-        return mainState != null && mainState.getAuthPending();
+        return AppLock.isLocked(this);
     }
 
     /** Never while the app lock is pending. */
     private void maybeOpenRoutines() {
-        if (!RoutinesOpenGate.open(routinesPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+        if (!RoutinesOpenGate.open(routinesPending, isFinishing(), isDestroyed(), isAppLocked()))
             return;
         routinesPending = false;
         startActivity(RoutinesActivity.intent(this)
@@ -593,7 +585,7 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /** Never while the app lock is pending: no message shows over it. */
     private void maybeShowWidgetUpsell() {
-        if (!RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), mainState.getAuthPending()))
+        if (!RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), isAppLocked()))
             return;
         widgetUpsellPending = false;
         showWidgetUpsell();
@@ -801,89 +793,6 @@ public class MainActivity extends AppCompatAssistActivity {
         }
     }
 
-    private void InitBiometric() {
-        biometricPrompt = new BiometricPrompt(this, Executors.newSingleThreadExecutor(), new BiometricPrompt.AuthenticationCallback() {
-            @Override
-            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
-                super.onAuthenticationError(errorCode, errString);
-                if (errorCode == 13) {
-                    runOnUiThread(() -> FallbackSecurity());
-                } else MainActivity.this.finish();
-            }
-
-            @Override
-            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
-                super.onAuthenticationSucceeded(result);
-                mainState.setAuthPending(false);
-                runOnUiThread(() -> {
-                    AppMessages.unlocked();
-                    renderConnectionBar();
-                    if (reconnectWaits)
-                        reconnect();
-                    finishAfterUnlock();
-                    maybeStartListen();
-                    maybeOpenRoutines();
-                    maybeShowWidgetUpsell();
-                    maybeOpenSensors();
-                    nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
-                });
-            }
-
-            @Override
-            public void onAuthenticationFailed() {
-                super.onAuthenticationFailed();
-            }
-        });
-
-        promptInfo = new BiometricPrompt.PromptInfo.Builder()
-                .setTitle(getString(R.string.app_name_domoticz))
-                .setSubtitle(getString(R.string.fingerprint_make_sure))
-                .setDescription(getString(R.string.fingerprint_dialog_description))
-                .setNegativeButtonText(getString(R.string.security_password_fallback))
-                .setConfirmationRequired(false)
-                .build();
-    }
-
-    private void FallbackSecurity() {
-        FallbackSecurity(false);
-    }
-
-    /** A wrong code is told in the dialog: no message shows over the app lock. */
-    private void FallbackSecurity(boolean wrongCode) {
-        mainState.setAuthPending(true);
-        PasswordDialog passwordDialog = new PasswordDialog(MainActivity.this, null);
-        passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null);
-        passwordDialog.onDismissListener(new PasswordDialog.DismissListener() {
-            @Override
-
-            public void onDismiss(String password) {
-                if (!UsefulBits.isEmpty(password)
-                        && password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
-                    mainState.setAuthPending(false);
-                    AppMessages.unlocked();
-                    renderConnectionBar();
-                    if (reconnectWaits)
-                        reconnect();
-                    finishAfterUnlock();
-                    maybeStartListen();
-                    maybeOpenRoutines();
-                    maybeShowWidgetUpsell();
-                    maybeOpenSensors();
-                    nl.hnogames.domoticz.ui.signin.SignIn.resumed(MainActivity.this);
-                    return;
-                }
-                Talk(R.string.security_wrong_code);
-                FallbackSecurity(true);
-            }
-
-            @Override
-            public void onCancel() {
-                mainState.setAuthPending(true);
-                biometricPrompt.authenticate(promptInfo);
-            }
-        });
-    }
-
     public void initTalkBack() {
         if (mSharedPrefs.isTalkBackEnabled()) {
             oTalkBackUtil = new TalkBackUtil();
@@ -941,11 +850,6 @@ public class MainActivity extends AppCompatAssistActivity {
             appRate();
 
             startAuthAndConfig();
-            if (!fromSettings && mSharedPrefs.isStartupSecurityEnabled()) {
-                mainState.setAuthPending(true);
-                authPromptRequested = true;
-                biometricPrompt.authenticate(promptInfo);
-            }
             drawNavigationMenu(null);
         } else {
             Intent welcomeWizard = new Intent(this, OnboardingActivity.class);
@@ -1167,7 +1071,6 @@ public class MainActivity extends AppCompatAssistActivity {
             mainState.setSettingsSnapshot(null);
             // no snapshot means the activity was recreated while Settings was open: assume changed
             if (before == null || SettingsSnapshot.capture(this).differsFrom(before)) {
-                fromSettings = true;
                 reloadFromScratch();
                 SerializableManager.cleanAllSerializableObjects(this);
             }
@@ -1731,8 +1634,6 @@ public class MainActivity extends AppCompatAssistActivity {
 
     /** Loads the app anew, which connects again. */
     public void retryConnection() {
-        // the user is in the app already: no new unlock
-        fromSettings = true;
         nl.hnogames.domoticz.ui.signin.SignIn.retry();
         reloadFromScratch();
     }
@@ -1904,7 +1805,6 @@ public class MainActivity extends AppCompatAssistActivity {
         AppMessages.showNext(this, new AppMessage(message));
         ServerSwitcher.switchTo(MainActivity.this, s);
 
-        fromSettings = true;
         reloadFromScratch();
     }
 
@@ -1989,13 +1889,26 @@ public class MainActivity extends AppCompatAssistActivity {
         // IPC and prefs reads: keep them off the main thread
         final Context appContext = getApplicationContext();
         VoiceWork.INSTANCE.getExecutor().execute(() -> SpeechShortcut.sync(appContext, false));
-        maybeStartListen();
-        maybeOpenRoutines();
-        maybeOpenSensors();
+        finishWaiting();
 
         // Ensure widgets are reloaded when the app is opened/resumed so they reflect
         // the current server/network selection and latest device states.
         nl.hnogames.domoticz.widgets.WidgetUpdateHelper.requestReload(this);
+    }
+
+    /** What waits for the app lock. It runs on every return, so each part is safe to repeat. */
+    private void finishWaiting() {
+        if (!isAppLocked()) {
+            renderConnectionBar();
+            if (reconnectWaits)
+                reconnect();
+            finishAfterUnlock();
+        }
+        // each of these waits for the unlock by itself
+        maybeStartListen();
+        maybeOpenRoutines();
+        maybeShowWidgetUpsell();
+        maybeOpenSensors();
     }
 
     @Override
@@ -2031,9 +1944,6 @@ public class MainActivity extends AppCompatAssistActivity {
         stopAutoRefreshTimer();
         super.onPause();
     }
-
-    /** This instance already asked for the lock (initScreen): the lifecycle tracker must not ask again. */
-    private boolean authPromptRequested = false;
 
     @Override
     protected void onStart() {
@@ -2119,7 +2029,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     }
                     mainState.getStartUp().openedOffline();
                     mConfigInfo = config;
-                    // a rotation keeps the list, behind the lock it starts over
+                        // a rotation keeps the list
                     if (!fullReload)
                         mainState.setConfig(config);
                     drawNavigationMenu(config);
@@ -2144,31 +2054,10 @@ public class MainActivity extends AppCompatAssistActivity {
                 nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages().staleInView()));
     }
 
-    /**
-     * Leaving the foreground for real (not a rotation/recreate, and no other activity of the app
-     * took over) requires the lock again. The flag lives in the ViewModel, so it also holds when
-     * the activity is recreated while in the background.
-     */
     @Override
     protected void onStop() {
         super.onStop();
         ConnectionMonitor.INSTANCE.unwatch(this);
-        if (!isChangingConfigurations() && !AppController.isAppInForeground()
-                && mSharedPrefs != null && mSharedPrefs.isStartupSecurityEnabled()) {
-            mainState.setAuthPending(true);
-            authPromptRequested = false;
-            nl.hnogames.domoticz.ui.signin.SignIn.lock(this);
-        }
-    }
-
-    /** Called by the lifecycle tracker on a return from the background: prompts only if the lock is needed. */
-    public void authenticateUser() {
-        if (!mainState.getAuthPending() || authPromptRequested)
-            return;
-        if (mSharedPrefs.isStartupSecurityEnabled()) {
-            authPromptRequested = true;
-            biometricPrompt.authenticate(promptInfo);
-        }
     }
 
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(true) {
@@ -2230,7 +2119,7 @@ public class MainActivity extends AppCompatAssistActivity {
         if (feature == Feature.QR_SCAN)
             startQrScanner();
         else if (feature == Feature.SPEECH) {
-            if (mainState.getAuthPending()) {
+            if (isAppLocked()) {
                 // the permission dialog stopped the activity, so the app lock is still to come: open the sheet after unlock
                 listenPending = true;
                 listenRequestedAt = SystemClock.elapsedRealtime();

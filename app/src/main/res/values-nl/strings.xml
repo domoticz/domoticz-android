@@ -267,7 +267,6 @@
     <string name="security_generic_error">Kan de beveiligings-status niet aanpassen</string>
     <string name="security_wrong_password_fingerprint">Verkeerd wachtwoord ingevoerd, uw wachtwoord het domoticz account is de failover voor uw vingerafdruk...!</string>
     <string name="fingerprint_make_sure">Ben u het echt?</string>
-    <string name="fingerprint_dialog_description">Log in met je vingerafdruk.</string>
     <!-- Server -->
     <string name="choose_server">Kies een server</string>
     <string name="server_must_be_unique">Servernaam moet uniek zijn</string>

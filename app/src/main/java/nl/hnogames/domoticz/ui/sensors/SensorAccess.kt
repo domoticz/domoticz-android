@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.fragment.app.FragmentActivity
+import nl.hnogames.domoticz.security.AppLock
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionGate
@@ -193,7 +194,11 @@ class SensorAccess(
         asked = access.missing(kind)
         hadRead = access.read(kind)
         try {
-            healthRequest?.launch(asked)
+            healthRequest?.let {
+                it.launch(asked)
+                // from Android 14 this is a permission request, which the app lock does not see by itself
+                AppLock.tripStarted()
+            }
         } catch (e: ActivityNotFoundException) {
             pending = null
         }

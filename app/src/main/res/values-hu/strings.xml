@@ -256,7 +256,6 @@
     <string name="security_generic_error">Nem lehet megváltoztatni a biztonsági állapotot.</string>
     <string name="security_wrong_password_fingerprint">Rossz jelszót írtál be, a domoticz fiókod jelszava a biztonsági jelszavad hibás ujjlenyomat olvasás esetére...!</string>
     <string name="fingerprint_make_sure">Biztosnak kell lennünk, hogy Te vagy az</string>
-    <string name="fingerprint_dialog_description">Érintsd meg az ujjlenyomat olvasót a felhasználói fiók engedélyezéséhez.</string>
     <!-- Server -->
     <string name="choose_server">Válassz szervert</string>
     <string name="server_must_be_unique">A kiszolgáló nevének egyedinek kell lennie</string>

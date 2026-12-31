@@ -11,25 +11,15 @@ class MessageWiringTest {
     private fun source(path: String) = File("src/main/java/nl/hnogames/domoticz/$path").readText()
 
     @Test
-    fun aWrongCodeOfTheAppLockIsToldInItsDialog() {
-        val lock = source("MainActivity.java")
-            .substringAfter("void FallbackSecurity(boolean wrongCode)").substringBefore("public void initTalkBack")
-        assertTrue(lock.contains("passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null)"))
-        assertTrue(lock.contains("FallbackSecurity(true)"))
-        assertFalse(lock.contains("showSnackbar"))
-        val calls = Regex("""AppMessages\.(\w+)""").findAll(lock).map { it.groupValues[1] }.toSet()
-        assertEquals(setOf("unlocked"), calls)
-    }
-
-    @Test
     fun theWidgetUpsellWaitsForTheAppLock() {
         val main = source("MainActivity.java")
         val branch = main.substringAfter("intent.removeExtra(EXTRA_WIDGET_UPSELL);").substringBefore("return;")
         assertTrue(Regex("""widgetUpsellPending = true;\s+maybeShowWidgetUpsell\(\);""").containsMatchIn(branch))
-        val gate = "RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), mainState.getAuthPending())"
+        val gate = "RoutinesOpenGate.open(widgetUpsellPending, isFinishing(), isDestroyed(), isAppLocked())"
         assertTrue(main.contains(gate))
-        // both ways of unlocking
-        assertEquals(2, Regex("""maybeOpenRoutines\(\);\s+maybeShowWidgetUpsell\(\);""").findAll(main).count())
+        // and is tried again on the return after the unlock
+        val waiting = main.substringAfter("private void finishWaiting() {").substringBefore("public void onDestroy()")
+        assertTrue("maybeShowWidgetUpsell();" in waiting)
         assertTrue(main.contains("outState.putBoolean(STATE_UPSELL_PENDING, widgetUpsellPending)"))
         assertTrue(main.contains("savedInstanceState.getBoolean(STATE_UPSELL_PENDING, false)"))
     }
@@ -46,11 +36,25 @@ class MessageWiringTest {
     fun aMessageForTheNextScreenWaitsForTheLockAndIsTriedOnUnlock() {
         val messages = source("ui/message/AppMessages.kt")
         assertTrue(messages.contains("pending.take(activity, isLocked())"))
-        assertTrue(Regex("""lockable = WeakReference\(activity\)\s+flush\(\)""").containsMatchIn(messages))
-        // both ways of unlocking
-        val main = source("MainActivity.java")
-        assertEquals(2, Regex("""setAuthPending\(false\);\s+(runOnUiThread\(\(\) -> \{\s+)?AppMessages\.unlocked\(\);""")
-            .findAll(main).count())
+        val resumed = messages.substringAfter("fun resumed(").substringBefore("fun paused(")
+        assertTrue("flush()" in resumed)
+        // the time of what waited under the lock starts at the unlock, which the lock screen tells
+        assertTrue(Regex("""pending\.unlocked\(\)\s+flush\(\)""").containsMatchIn(messages))
+        assertTrue(Regex("""AppLock\.unlocked\(\)\s+AppMessages\.unlocked\(\)""")
+            .containsMatchIn(source("security/LockActivity.kt")))
+        assertTrue("pending.put(message, activity, underLock = isLocked())" in messages)
+        assertTrue("pending.put(message, front, behind = true, underLock = isLocked())" in messages)
+    }
+
+    @Test
+    fun messagesAskTheLockByTheRuleForThem() {
+        val messages = source("ui/message/AppMessages.kt")
+        val locked = messages.substringAfter("internal fun isLocked()").substringBefore("private fun asideInFront()")
+        assertTrue("MessageRules.locked(" in locked)
+        assertTrue("exemptInFront = resumed != null && LockScope.of(resumed.javaClass) == LockScope.EXEMPT" in locked)
+        assertTrue("lockInFront = resumed is LockActivity" in locked)
+        assertTrue("appLocked = screenSeen && AppLock.isLocked()" in locked)
+        assertTrue("if (LockScope.of(activity.javaClass) != LockScope.EXEMPT) screenSeen = true" in messages)
     }
 
     /** Another app can open the health explanation: no message may show on it, and none is lost to it. */
@@ -79,7 +83,7 @@ class MessageWiringTest {
         // split screen: a screen of the app can have the focus while the other one was resumed last
         val front = messages.substringAfter("private fun asideInFront()").substringBefore("private fun hold(")
         assertTrue(front.contains("screen.get()?.hasWindowFocus() == true"))
-        assertTrue(front.contains("lockable.get()?.hasWindowFocus() == true"))
+        assertTrue(front.contains("mainScreen.get()?.hasWindowFocus() == true"))
     }
 
     @Test

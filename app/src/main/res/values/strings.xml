@@ -487,8 +487,6 @@
     <string name="security_load_error">Could not load the security settings</string>
     <string name="security_wrong_password_fingerprint">Wrong password entered, your domoticz account password is the failover for your fingerprint...!</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
-    <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
-    <string name="security_password_fallback">Fallback</string>
     <string name="app_lock_title">Domoticz is locked</string>
     <string name="app_lock_unlock">Unlock</string>
     <string name="app_lock_use_password">Use password</string>

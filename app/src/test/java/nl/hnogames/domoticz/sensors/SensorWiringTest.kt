@@ -36,9 +36,10 @@ class SensorWiringTest {
         assertTrue(Regex("""sensorsPending = true;\s+maybeOpenSensors\(\);""").containsMatchIn(branch))
         val open = main.substringAfter("private void maybeOpenSensors() {").substringBefore("SensorsActivity.class")
         assertTrue(open.contains(
-            "RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), mainState.getAuthPending())"))
-        // both ways of unlocking
-        assertEquals(2, Regex("""maybeShowWidgetUpsell\(\);\s+maybeOpenSensors\(\);""").findAll(main).count())
+            "RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), isAppLocked())"))
+        // and is tried again on the return after the unlock
+        val waiting = main.substringAfter("private void finishWaiting() {").substringBefore("public void onDestroy()")
+        assertTrue("maybeOpenSensors();" in waiting)
     }
 
     @Test

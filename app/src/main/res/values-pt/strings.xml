@@ -256,7 +256,6 @@
     <string name="security_generic_error">Não foi possível alterar o estado de segurança</string>
     <string name="security_wrong_password_fingerprint">Palavra passe errada, a Palavra passe da sua conta domoticz é a alternativa á sua impressão digital no caso de algum problema...!</string>
     <string name="fingerprint_make_sure">Precisamos ter certeza de que é você</string>
-    <string name="fingerprint_dialog_description">Toque no dedo no sensor de impressão digital para autorizar a sua conta.</string>
     <!-- Server -->
     <string name="choose_server">Escolher servidor</string>
     <string name="server_must_be_unique">Nome do servidor deve ser único</string>

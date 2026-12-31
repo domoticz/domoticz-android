@@ -258,7 +258,6 @@
     <string name="security_generic_error">Ne morem spremeniti stanja zaščite</string>
     <string name="security_wrong_password_fingerprint">Vnesli ste napačno geslo, vaše domoticz geslo je nadomestno geslo, pri nedelovanju prstnega odtisa...!</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
-    <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Izberite strežnik</string>
     <string name="server_must_be_unique">Ime strežnika mora biti unikatno</string>

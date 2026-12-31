@@ -6,13 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.SystemClock
+import android.util.Log
+import android.view.View
 import androidx.core.content.ContextCompat
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import java.util.Collections
 import java.util.WeakHashMap
 
-/** The one [AppLockState] of the process. */
+/**
+ * The one [AppLockState] of the process, and the cover: while the app is locked every covered screen which starts or
+ * resumes hides its content and gets [LockActivity] on top, in its own task. Nothing beneath is finished.
+ */
 object AppLock {
+    private const val TAG = "AppLock"
+
     @Volatile
     private var settings: SharedPrefUtil? = null
 
@@ -20,7 +27,13 @@ object AppLock {
     private val state = AppLockState(SystemClock::elapsedRealtime) { settings?.isStartupSecurityEnabled ?: true }
 
     /** The lock screens which are open; weak, so that none is kept alive here. */
-    private val covers: MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
+    private val covers = screens()
+
+    /** The covered screens which are in view, and those whose content the lock hid. */
+    private val inView = screens()
+    private val hidden = screens()
+
+    private fun screens(): MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
 
     /** Called once, before the first activity is made. */
     @JvmStatic
@@ -51,21 +64,58 @@ object AppLock {
 
     @JvmStatic
     @Synchronized
-    fun started(activity: Activity) = state.started(exempt(activity))
+    fun started(activity: Activity) {
+        state.started(exempt(activity))
+        if (LockScope.of(activity.javaClass) == LockScope.COVERED) inView.add(activity)
+        cover(activity)
+    }
 
     @JvmStatic
     @Synchronized
-    fun stopped(activity: Activity) = state.stopped(exempt(activity))
+    fun stopped(activity: Activity) {
+        state.stopped(exempt(activity))
+        inView.remove(activity)
+    }
 
     @JvmStatic
     @Synchronized
-    fun resumed(activity: Activity) = state.resumed(exempt(activity))
+    fun resumed(activity: Activity) {
+        state.resumed(exempt(activity))
+        cover(activity)
+    }
 
+    /** The event can arrive after the user is back: what is in view then is covered at once. */
     @Synchronized
-    fun screenOff() = state.screenOff()
+    fun screenOff() {
+        state.screenOff()
+        inView.toList().forEach(::cover)
+    }
+
+    private fun cover(activity: Activity) {
+        if (LockScope.of(activity.javaClass) != LockScope.COVERED) return
+        if (!state.isLocked()) return reveal(activity)
+        // at once: the lock screen takes a moment, and one which fails to start must not leave the content in view
+        activity.findViewById<View>(android.R.id.content)?.visibility = View.INVISIBLE
+        hidden.add(activity)
+        if (activity.isFinishing) return
+        try {
+            // singleTop: a second call finds the one which is there
+            activity.startActivity(
+                Intent(activity, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION),
+            )
+        } catch (e: RuntimeException) {
+            // tried again at the next resume
+            Log.e(TAG, "No lock screen: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun reveal(activity: Activity) {
+        if (hidden.remove(activity)) activity.findViewById<View>(android.R.id.content)?.visibility = View.VISIBLE
+    }
 
     private fun exempt(activity: Activity) = LockScope.of(activity.javaClass) == LockScope.EXEMPT
 
+    @JvmStatic
     @Synchronized
     fun isLocked(context: Context): Boolean {
         // one instance: making one runs the migrations of the preferences
@@ -73,10 +123,19 @@ object AppLock {
         return state.isLocked()
     }
 
+    /** For who knows that [init] has run. */
+    @Synchronized
+    fun isLocked(): Boolean = state.isLocked()
+
+    /** A trip which [startingForResult] does not see. */
+    @Synchronized
+    fun tripStarted() = state.tripStarted()
+
     /** Also closes every lock screen: with two tasks each has its own. */
     @Synchronized
     fun unlocked() {
         state.unlocked()
+        hidden.toList().forEach(::reveal)
         covers.toList().forEach { it.finish() }
     }
 

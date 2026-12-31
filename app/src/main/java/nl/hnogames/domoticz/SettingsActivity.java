@@ -1,6 +1,9 @@
 
 package nl.hnogames.domoticz;
 
+import androidx.annotation.NonNull;
+import nl.hnogames.domoticz.security.AppLock;
+import nl.hnogames.domoticz.security.HeldResult;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import android.app.Activity;
 import android.content.Intent;
@@ -31,11 +34,30 @@ public class SettingsActivity extends AppCompatAssistActivity {
     private final int IMPORT_SETTINGS = 777;
     private Toolbar toolbar;
     private PreferenceFragment fragment;
+    private static final String STATE_HELD_CODE = "heldCode";
+    private static final String STATE_HELD_URI = "heldUri";
+    /** A picked file which waits for the app lock. */
+    private HeldResult held = new HeldResult();
 
     @Override
     protected void onResume() {
         super.onResume();
         nl.hnogames.domoticz.permissions.PermissionReconciler.onResume(this);
+        releaseHeld();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(STATE_HELD_CODE, held.getCode());
+        outState.putString(STATE_HELD_URI, held.getUri());
+    }
+
+    private void releaseHeld() {
+        held.release(AppLock.isLocked(this), (code, uri) -> {
+            onFilePicked(code, Uri.parse(uri));
+            return Unit.INSTANCE;
+        });
     }
 
     @Override
@@ -43,6 +65,8 @@ public class SettingsActivity extends AppCompatAssistActivity {
         SharedPrefUtil mSharedPrefs = new SharedPrefUtil(this);
 
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null)
+            held = new HeldResult(savedInstanceState.getInt(STATE_HELD_CODE), savedInstanceState.getString(STATE_HELD_URI));
 
         // Report RESULT_OK on every exit path (Up, back, gesture back); MainActivity decides
         // whether to recreate by comparing a SettingsSnapshot.
@@ -133,8 +157,11 @@ public class SettingsActivity extends AppCompatAssistActivity {
             finish();
             return;
         }
-        if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null)
-            onFilePicked(requestCode, data.getData());
+        if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null
+                && (requestCode == EXPORT_SETTINGS || requestCode == IMPORT_SETTINGS)) {
+            held.hold(requestCode, data.getData().toString());
+            releaseHeld();
+        }
     }
 
     /** What happens with the file of the export or the import. */

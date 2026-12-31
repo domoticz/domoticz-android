@@ -1,6 +1,10 @@
 
 package nl.hnogames.domoticz;
 
+import androidx.annotation.NonNull;
+import nl.hnogames.domoticz.security.AppLock;
+import nl.hnogames.domoticz.security.HeldResult;
+import kotlin.Unit;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.ui.message.AppMessage;
 import nl.hnogames.domoticz.ui.message.AppMessages;
@@ -47,11 +51,36 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
     private Button btnTest;
     private LinearLayout layoutManualConfig;
 
+    private static final String STATE_HELD_URI = "heldUri";
+    /** A picked file which waits for the app lock. */
+    private HeldResult held = new HeldResult();
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        releaseHeld();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_HELD_URI, held.getUri());
+    }
+
+    private void releaseHeld() {
+        held.release(AppLock.isLocked(this), (code, uri) -> {
+            parseGoogleServicesJson(Uri.parse(uri));
+            return Unit.INSTANCE;
+        });
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         mSharedPrefs = new SharedPrefUtil(this);
 
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null)
+            held = new HeldResult(PICK_JSON_FILE, savedInstanceState.getString(STATE_HELD_URI));
 
         setContentView(R.layout.activity_firebase_settings);
         Toolbar toolbar = findViewById(R.id.toolbar);
@@ -168,7 +197,8 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
 
         if (requestCode == PICK_JSON_FILE && resultCode == Activity.RESULT_OK) {
             if (data != null && data.getData() != null) {
-                parseGoogleServicesJson(data.getData());
+                held.hold(requestCode, data.getData().toString());
+                releaseHeld();
             }
         }
     }

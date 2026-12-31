@@ -256,7 +256,6 @@
     <string name="security_generic_error">Kunde inte ändra säkerhetsstatus</string>
     <string name="security_wrong_password_fingerprint">Fel lösenord angett, lösenordet för ditt domoticz-konto är redundans för ditt fingeravtryck...!</string>
     <string name="fingerprint_make_sure">Vi behöver bekräfta att du är du</string>
-    <string name="fingerprint_dialog_description">Rör med fingret på fingeravtrycksläsaren för att godkänna kontot.</string>
     <!-- Server -->
     <string name="choose_server">Välj server</string>
     <string name="server_must_be_unique">Servernamnet måste vara unikt</string>

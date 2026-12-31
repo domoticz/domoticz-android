@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.NestedScrollView
@@ -18,6 +19,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import com.google.android.material.button.MaterialButton
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.security.AppLock
+import nl.hnogames.domoticz.security.HeldResult
 import nl.hnogames.domoticz.onboarding.OnboardingActivity
 import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.PermissionManager
@@ -53,8 +56,17 @@ class OnboardingFragment : Fragment() {
 
     private val backup = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val uri = result.data?.data
-        if (result.resultCode == Activity.RESULT_OK && uri != null) restore(uri)
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            held.hold(0, uri.toString())
+            releaseHeld()
+        }
     }
+
+    /** A picked backup which waits for the app lock. */
+    private var held = HeldResult()
+
+    private fun releaseHeld() =
+        held.release(AppLock.isLocked(requireContext())) { _, uri -> restore(uri.toUri()) }
 
     private class Views(root: View) {
         val scroll: NestedScrollView = root.findViewById(R.id.onboarding_scroll)
@@ -91,6 +103,7 @@ class OnboardingFragment : Fragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         moreOpen = savedInstanceState?.getBoolean(STATE_MORE) == true
+        held = HeldResult(uri = savedInstanceState?.getString(STATE_HELD_URI))
         permissions = PermissionManager.forFragment(this) { feature, granted -> onPermission(feature, granted) }
     }
 
@@ -138,11 +151,13 @@ class OnboardingFragment : Fragment() {
         super.onResume()
         // access can have been given in the system settings
         render()
+        releaseHeld()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_MORE, form?.moreOpen ?: moreOpen)
+        outState.putString(STATE_HELD_URI, held.uri)
     }
 
     override fun onDestroyView() {
@@ -304,6 +319,7 @@ class OnboardingFragment : Fragment() {
 
     private companion object {
         const val STATE_MORE = "more_open"
+        const val STATE_HELD_URI = "held_uri"
         const val WAITING_AFTER_MS = 5_000L
         const val ACTION_REVIEW = "review_imported"
         const val ACTION_WAY_OUT = "import_way_out"

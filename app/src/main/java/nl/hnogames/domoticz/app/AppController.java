@@ -653,19 +653,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
     public class AppLifecycleTracker implements Application.ActivityLifecycleCallbacks {
         private int numStarted = 0;
-        private boolean isInBackground = true;
 
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
             AppLock.started(activity);
             if (activity instanceof NotTheApp) return;
             if (numStarted == 0) {
-                if (isInBackground) {
-                    if (activity instanceof MainActivity && !MainActivity.fromSettings) {
-                        ((MainActivity) activity).authenticateUser();
-                    }
-                }
-                isInBackground = false;
                 ForegroundRun.start(AppController.this);
                 mainHandler.removeCallbacks(foregroundRefresh);
                 foregroundRefresh.run();
@@ -681,7 +674,6 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
             if (activity instanceof NotTheApp) return;
             numStarted--;
             if (numStarted == 0) {
-                isInBackground = true;
                 appInForeground = false;
                 mainHandler.removeCallbacks(foregroundRefresh);
             }

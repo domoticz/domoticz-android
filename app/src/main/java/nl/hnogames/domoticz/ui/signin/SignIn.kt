@@ -13,6 +13,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.FragmentActivity
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.app.AppController
+import nl.hnogames.domoticz.security.AppLock
 import nl.hnogames.domoticz.sensors.SensorSignIn
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -44,7 +46,8 @@ object SignIn {
         }
     }
 
-    private fun locked(activity: FragmentActivity?) = (activity as? MainActivity)?.isAppLocked == true
+    /** Behind the app lock nothing is asked. With the app out of sight the notification tells it, locked or not. */
+    private fun locked(context: Context) = AppController.isAppInForeground() && AppLock.isLocked(context)
 
     private fun server(context: Context, name: String): ServerInfo? {
         val servers = ServerUtil(context)
@@ -63,7 +66,7 @@ object SignIn {
         }
         val session = SessionUtil(app)
         val claim = { session.claimSignInNotice(name) }
-        when (desk.needed(name, background, activity != null, claim, locked(activity))) {
+        when (desk.needed(name, background, activity != null, claim, locked(app))) {
             SignInAction.PROMPT -> show(activity ?: return, name)
             SignInAction.NOTIFY -> notify(app, name)
             SignInAction.NOTHING -> Unit
@@ -81,21 +84,11 @@ object SignIn {
     fun resumed(activity: FragmentActivity) {
         screen = WeakReference(activity)
         // what the notification asked for is kept until the unlock
-        if (locked(activity)) return lock(activity)
+        if (AppLock.isLocked(activity)) return
         val app = activity.applicationContext
         val name = wanted ?: ServerUtil(app).activeServer?.serverName ?: return
         wanted = null
         if (SessionUtil(app).getSecondFactor(name) == TwoFactor.State.NEEDED) main.post { handle(app, name, false) }
-    }
-
-    /** The app lock is pending: a code dialog must not stay over it. It is offered again after the unlock. */
-    @JvmStatic
-    fun lock(activity: FragmentActivity) {
-        val dialog = activity.supportFragmentManager.findFragmentByTag(SignInDialogFragment.TAG)
-            as? SignInDialogFragment ?: return
-        wanted = dialog.server
-        desk.dropped()
-        dialog.dismissAllowingStateLoss()
     }
 
     @JvmStatic

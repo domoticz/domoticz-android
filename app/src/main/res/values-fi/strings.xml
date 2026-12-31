@@ -283,7 +283,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="security_generic_error">Tilaa ei voitu muuttaa</string>
     <string name="security_wrong_password_fingerprint">Väärä salasana syötetty, sinun Domoticz-tilisi salasana on sormenjälkitunnistuksen varasalasana...!</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
-    <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Valitse palvelin</string>
     <string name="server_must_be_unique">Palvelimen nimen täytyy olla yksilöllinen</string>

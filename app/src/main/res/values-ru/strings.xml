@@ -258,7 +258,6 @@
     <string name="security_generic_error">Не удалось изменить статус панели безопасности</string>
     <string name="security_wrong_password_fingerprint">Неправильно введен пароль, пароль учетной записи domoticz является дублирующей системой при отказе распознавания ваших отпечатков пальцев...!</string>
     <string name="fingerprint_make_sure">Нам необходимо убедиться, что это Вы</string>
-    <string name="fingerprint_dialog_description">Прикоснитесь к сканеру отпечатка пальца, для входа в аккаунт.</string>
     <!-- Server -->
     <string name="choose_server">Выбрать сервер</string>
     <string name="server_must_be_unique">Имя сервера должно быть уникальным</string>

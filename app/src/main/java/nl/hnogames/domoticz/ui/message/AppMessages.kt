@@ -25,6 +25,9 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.security.AppLock
+import nl.hnogames.domoticz.security.LockActivity
+import nl.hnogames.domoticz.security.LockScope
 import nl.hnogames.domoticz.security.NotTheApp
 import java.lang.ref.WeakReference
 import com.google.android.material.R as MaterialR
@@ -48,7 +51,11 @@ object AppMessages {
 
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var screen = WeakReference<Activity>(null)
-    private var lockable = WeakReference<MainActivity>(null)
+    private var mainScreen = WeakReference<MainActivity>(null)
+
+    /** A screen of the app was open in this process, so the lock of the app counts for its messages. */
+    @Volatile
+    private var screenSeen = false
 
     /** A [NotTheApp] screen in front, which others can open: nothing of the app shows on it. */
     private var aside = WeakReference<Activity>(null)
@@ -105,7 +112,7 @@ object AppMessages {
             if (activity.isFinishing && activity.isTaskRoot) {
                 showAsToast(activity, message)
             } else {
-                pending.put(message, activity)
+                pending.put(message, activity, underLock = isLocked())
                 flush()
             }
         }
@@ -114,7 +121,10 @@ object AppMessages {
     /** The app lock was answered. */
     @JvmStatic
     fun unlocked() {
-        main.post { flush() }
+        main.post {
+            pending.unlocked()
+            flush()
+        }
     }
 
     /** Shows what waits for the screen in front, once its window has the focus: a bar under a dialog is not seen. */
@@ -189,7 +199,8 @@ object AppMessages {
         aside.clear()
         pending.uncovered()
         screen = WeakReference(activity)
-        if (activity is MainActivity) lockable = WeakReference(activity)
+        if (activity is MainActivity) mainScreen = WeakReference(activity)
+        if (LockScope.of(activity.javaClass) != LockScope.EXEMPT) screenSeen = true
         flush()
     }
 
@@ -307,10 +318,16 @@ object AppMessages {
         return MessageRules.spoken(isLocked(), text, hosts(app), app.getString(R.string.server_error_no_message))
     }
 
-    /** The app lock of the screen in front, or of the main screen while there is none. */
+    /** Whether the app lock holds messages back now, see [MessageRules.locked]. */
     internal fun isLocked(): Boolean {
         val resumed = screen.get()
-        return (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
+        return MessageRules.locked(
+            exemptInFront = resumed != null && LockScope.of(resumed.javaClass) == LockScope.EXEMPT,
+            lockInFront = resumed is LockActivity,
+            screenSeen = screenSeen,
+            // asked only once a screen was seen: the lock is set up then
+            appLocked = screenSeen && AppLock.isLocked(),
+        )
     }
 
     /**
@@ -318,12 +335,12 @@ object AppMessages {
      * being resumed, so that counts too.
      */
     private fun asideInFront(): Activity? = aside.get()?.takeUnless {
-        screen.get()?.hasWindowFocus() == true || lockable.get()?.hasWindowFocus() == true
+        screen.get()?.hasWindowFocus() == true || mainScreen.get()?.hasWindowFocus() == true
     }
 
     private fun hold(message: AppMessage, front: Activity, callback: Snackbar.Callback? = null) {
         heldCallback = message to callback
-        pending.put(message, front, behind = true)
+        pending.put(message, front, behind = true, underLock = isLocked())
         flush()
     }
 

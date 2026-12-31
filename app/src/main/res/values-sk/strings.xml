@@ -258,7 +258,6 @@
     <string name="security_generic_error">Stav zabezpečenia sa nedá zmeniť</string>
     <string name="security_wrong_password_fingerprint">Wrong password entered, your domoticz account password is the failover for your fingerprint...!</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
-    <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Vybrať server</string>
     <string name="server_must_be_unique">Názov serveru musí byť jedinečný</string>

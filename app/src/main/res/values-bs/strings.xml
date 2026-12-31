@@ -258,7 +258,6 @@
     <string name="security_generic_error">Nije moguće promijeniti sigurnosni status</string>
     <string name="security_wrong_password_fingerprint">Unesena je pogrešna lozinka, lozinka računa Domoticz je failover za vaš otisak prsta...!</string>
     <string name="fingerprint_make_sure">Moramo biti sigurni da ste to vi</string>
-    <string name="fingerprint_dialog_description">Dodirnite senzor otiska prsta da biste autorizirali svoj račun.</string>
     <!-- Server -->
     <string name="choose_server">Odaberite server</string>
     <string name="server_must_be_unique">Naziv servera mora biti jedinstven</string>

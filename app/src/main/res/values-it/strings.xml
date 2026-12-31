@@ -267,7 +267,6 @@
     <string name="security_generic_error">Non posso cambiare la modalità di sicurezza</string>
     <string name="security_wrong_password_fingerprint">La password inserita non è corretta, la password dell\'account domoticz è l\'alternativa alle impronte digitali nel caso ci siano problemi...!</string>
     <string name="fingerprint_make_sure">Abbiamo bisogno di assicurarsi che sia tu</string>
-    <string name="fingerprint_dialog_description">Metti il dito sul sensore di impronte digitali per autorizzare il tuo account.</string>
     <!-- Server -->
     <string name="choose_server">Seleziona Server</string>
     <string name="server_must_be_unique">Il nome del server deve essere univoco</string>

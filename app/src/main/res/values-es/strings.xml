@@ -267,7 +267,6 @@
     <string name="security_generic_error">No se pudo cambiar el estado de la seguridad</string>
     <string name="security_wrong_password_fingerprint">Contraseña incorrecta. ¡La contraseña de tu cuenta domoticz es la alternativa por si falla tu huella dactilar...!</string>
     <string name="fingerprint_make_sure">Tenemos que asegurarnos de que es usted</string>
-    <string name="fingerprint_dialog_description">Toque con el dedo el sensor de huellas para autorizar su cuenta.</string>
     <!-- Server -->
     <string name="choose_server">Elegir servidor</string>
     <string name="server_must_be_unique">Nombre del servidor debe ser único</string>

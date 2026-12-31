@@ -93,6 +93,73 @@ class AppLockWiringTest {
         assertTrue("addCallback(this) { LockRules.back({ moveTaskToBack(true) }, ::goHome) }" in lock)
     }
 
+    @Test
+    fun aScreenIsCoveredWhenItStartsAndWhenItResumes() {
+        val lock = source("security/AppLock.kt").replace("\r", "")
+        listOf("started", "resumed").forEach {
+            val body = lock.substringAfter("fun $it(activity: Activity) {").substringBefore("\n    }")
+            assertTrue(it, body.indexOf("state.$it(") >= 0 && body.indexOf("state.$it(") < body.indexOf("cover(activity)"))
+        }
+        // a late event of the screen going off covers what is in view
+        assertTrue(Regex("state\\.screenOff\\(\\)\\s+inView\\.toList\\(\\)\\.forEach\\(::cover\\)").containsMatchIn(lock))
+        val cover = lock.substringAfter("private fun cover(activity: Activity) {").substringBefore("private fun reveal(")
+        assertTrue("if (LockScope.of(activity.javaClass) != LockScope.COVERED) return" in cover)
+        assertTrue("if (!state.isLocked()) return reveal(activity)" in cover)
+        // hidden before the lock screen is asked for, which may fail
+        assertTrue(cover.indexOf("View.INVISIBLE") in 0 until cover.indexOf("startActivity("))
+        assertTrue("Intent(activity, LockActivity::class.java)" in cover)
+        assertTrue("FLAG_ACTIVITY_NEW_TASK" !in cover)
+        val unlocked = lock.substringAfter("fun unlocked() {").substringBefore("\n    }")
+        assertTrue("hidden.toList().forEach(::reveal)" in unlocked)
+    }
+
+    @Test
+    fun thereIsNoSecondLock() {
+        val files = sources.walk().filter { it.isFile }.toList()
+        val prompting = files.filter { "BiometricPrompt" in it.readText() && it.parentFile.name != "security" }
+        assertEquals(emptyList<String>(), prompting.map { it.name })
+        listOf(
+            "InitBiometric", "FallbackSecurity", "authenticateUser", "authPromptRequested", "fromSettings",
+            "setAuthPending", "getAuthPending", "SignIn.lock(",
+        ).forEach { name -> assertEquals(name, emptyList<String>(), files.filter { name in it.readText() }.map { it.name }) }
+        assertTrue(Regex("public boolean isAppLocked\\(\\) \\{\\s+return AppLock\\.isLocked\\(this\\);")
+            .containsMatchIn(source("MainActivity.java")))
+    }
+
+    /** A picked file can come back after the app locked. */
+    @Test
+    fun whoReadsAPickedFileWaitsForTheUnlock() {
+        listOf("SettingsActivity.java", "FirebaseSettingsActivity.java", "ui/onboarding/OnboardingFragment.kt").forEach {
+            val text = source(it).replace("\r", "")
+            assertTrue(it, "held.release(AppLock.isLocked(" in text)
+            // on the return after the unlock, and kept over a new process
+            val resume = text.substringAfter("onResume()").substringAfter("{").substringBefore("\n    }")
+            assertTrue(it, "releaseHeld()" in resume)
+            assertTrue(it, "held.uri" in text || "held.getUri()" in text)
+            assertTrue(it, "HeldResult(" in text.substringAfter("savedInstanceState"))
+        }
+        // nothing else runs what was picked
+        val settings = source("SettingsActivity.java")
+        assertEquals(1, Regex("onFilePicked\\(code,").findAll(settings).count())
+        assertEquals(2, Regex("onFilePicked\\(").findAll(settings).count())
+        assertEquals(2, Regex("parseGoogleServicesJson\\(").findAll(source("FirebaseSettingsActivity.java")).count())
+        assertEquals(2, Regex("\\brestore\\(").findAll(source("ui/onboarding/OnboardingFragment.kt")).count())
+    }
+
+    @Test
+    fun theHealthPermissionIsAnnouncedAsATrip() {
+        assertTrue(Regex("it\\.launch\\(asked\\)[\\s\\S]{0,200}?AppLock\\.tripStarted\\(\\)")
+            .containsMatchIn(source("ui/sensors/SensorAccess.kt")))
+    }
+
+    @Test
+    fun theSignInCodeIsNotAskedBehindTheLock() {
+        val signIn = source("ui/signin/SignIn.kt")
+        assertTrue("AppController.isAppInForeground() && AppLock.isLocked(context)" in signIn)
+        assertTrue("activity != null, claim, locked(app))" in signIn)
+        assertTrue("if (AppLock.isLocked(activity)) return" in signIn)
+    }
+
     /**
      * Who starts something for a result, and the activity that hosts it. A new caller belongs here, on an activity
      * with the trip hook: otherwise the app locks while the user is in a picker.

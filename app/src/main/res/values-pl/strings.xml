@@ -258,7 +258,6 @@
     <string name="security_generic_error">Nie można zmienić statusu panelu zabezpieczeń</string>
     <string name="security_wrong_password_fingerprint">Błędne hasło, hasło do konta domoticz jest awaryjne dla odcisku palca...!</string>
     <string name="fingerprint_make_sure">Musimy się upewnić, że to ty</string>
-    <string name="fingerprint_dialog_description">Dotknij palcem czytnika linii papilarnych, aby autoryzować konto.</string>
     <!-- Server -->
     <string name="choose_server">Wybierz serwer</string>
     <string name="server_must_be_unique">Nazwa serwera musi być unikalna</string>
