@@ -78,7 +78,9 @@ public class PicassoUtil {
                     cookie,
                     domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
                     domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD),
-                    BasicOrigins.sendAtOnce(url, cookie));
+                    BasicOrigins.sendAtOnce(url, cookie),
+                    // read after the credentials, which try an unreadable login again
+                    domoticz.getServerUtil().getActiveServer().hasUnreadableLogin());
         } catch (RuntimeException e) {
             // no server to sign in to
             return null;

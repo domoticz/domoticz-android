@@ -311,6 +311,24 @@ class ServerEditorControllerTest {
         assertEquals(EditorNotice.ENTER_PASSWORD, editor.notice)
     }
 
+    @Test fun aTestOfAnUnreadableLoginAsksForThePasswordAndSendsNothing() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.test()
+        assertEquals(EditorNotice.ENTER_PASSWORD, editor.notice)
+        assertTrue(env.tests.isEmpty())
+
+        editor.setPassword(remote, "new")
+        editor.test()
+        assertEquals(remote, env.tests.single().first)
+    }
+
+    @Test fun aServerWithoutAPasswordIsStillTested() {
+        env.stored = server().apply { remoteServerPassword = "" }
+        editing().test()
+        assertEquals(remote, env.tests.single().first)
+    }
+
     private fun ServerEditorController.addNetworkNamed(ssid: String) {
         askNetwork()
         setNetworkName(ssid)

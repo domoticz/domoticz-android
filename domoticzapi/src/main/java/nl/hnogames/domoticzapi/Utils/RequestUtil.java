@@ -116,7 +116,7 @@ public class RequestUtil {
         final boolean retryWithBasic = retryCookie != null;
         final String cookie = retryWithBasic ? retryCookie : cookie(sessionUtil, login);
         if (attempt.cookie == null) attempt.cookie = cookie;
-        final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
+        final boolean basic = login.sendsBasic(retryWithBasic || BasicOrigins.sendAtOnce(url, cookie));
 
         final long sentAt = System.nanoTime();
         final SafeJsonRequest[] self = new SafeJsonRequest[1];
@@ -208,7 +208,7 @@ public class RequestUtil {
         final boolean retryWithBasic = retryCookie != null;
         final String cookie = retryWithBasic ? retryCookie : cookie(sessionUtil, login);
         if (attempt.cookie == null) attempt.cookie = cookie;
-        final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
+        final boolean basic = login.sendsBasic(retryWithBasic || BasicOrigins.sendAtOnce(url, cookie));
 
         final long sentAt = System.nanoTime();
         final SafeStringRequest[] self = new SafeStringRequest[1];

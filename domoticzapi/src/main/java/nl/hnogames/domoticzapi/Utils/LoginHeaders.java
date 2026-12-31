@@ -20,6 +20,7 @@ public final class LoginHeaders {
     private final String token;
     private String reportsAs;
     private boolean keepsNoSession;
+    private boolean noBasic;
 
     private LoginHeaders(String username, String password, String token) {
         this.username = username;
@@ -50,6 +51,15 @@ public final class LoginHeaders {
         return this;
     }
 
+    /**
+     * For a login whose password cannot be read: the session cookie only. A user name with an empty password could be
+     * counted by the server as a failed login.
+     */
+    public LoginHeaders withoutBasic() {
+        noBasic = true;
+        return this;
+    }
+
     String reportsAs() {
         return reportsAs;
     }
@@ -69,12 +79,12 @@ public final class LoginHeaders {
     }
 
     public boolean sendsBasic(boolean basic) {
-        return basic && !usesToken();
+        return basic && !usesToken() && !noBasic;
     }
 
     /** Whether a failed request may be tried once more with Basic. */
     public boolean mayRetryWithBasic(boolean basicWasSent) {
-        return !basicWasSent && !usesToken();
+        return !basicWasSent && !usesToken() && !noBasic;
     }
 
     /** Adds the headers of one request to [headers]. [cookie] is the stored session cookie, empty when there is none. */
@@ -88,7 +98,7 @@ public final class LoginHeaders {
             String present = headers.get(COOKIE);
             headers.put(COOKIE, present == null ? cookie : cookie + "; " + present);
         }
-        if (basic && username != null && !username.isEmpty())
+        if (sendsBasic(basic) && username != null && !username.isEmpty())
             headers.put(AUTHORIZATION, "Basic " + encoder.base64((username + ":" + password).getBytes()));
         return headers;
     }

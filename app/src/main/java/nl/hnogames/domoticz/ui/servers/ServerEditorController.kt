@@ -408,7 +408,8 @@ class ServerEditorController(
         }
         when {
             issues.any { it.blocks } -> showErrors()
-            sides.any { needsRetype(it) } -> tell(EditorNotice.ENTER_PASSWORD)
+            // an unreadable password which was not typed again: there is nothing to sign in with
+            sides.any { needsRetype(it) || unreadable && lacksPassword(it) } -> tell(EditorNotice.ENTER_PASSWORD)
             else -> run(sides)
         }
     }

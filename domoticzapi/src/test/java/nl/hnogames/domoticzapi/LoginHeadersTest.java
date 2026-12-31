@@ -2,6 +2,7 @@ package nl.hnogames.domoticzapi;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import nl.hnogames.domoticzapi.Utils.LoginHeaders;
@@ -48,5 +49,17 @@ public class LoginHeadersTest {
     public void theTextHoldsNoSecret() {
         assertEquals("LoginHeaders(password)", password.toString());
         assertEquals("LoginHeaders(token)", token.toString());
+    }
+
+    @Test
+    public void anUnreadableLoginSendsTheCookieAndNeverBasic() {
+        LoginHeaders login = LoginHeaders.password("user", "").withoutBasic();
+        Map<String, String> headers = login.addTo(null, "SID=1", true, bytes -> "encoded");
+        assertEquals("SID=1", headers.get("Cookie"));
+        assertNull(headers.get("Authorization"));
+        assertFalse(login.sendsBasic(true));
+        assertFalse(login.mayRetryWithBasic(false));
+        assertTrue(login.usesCookie());
+        assertTrue(login.mayLogIn());
     }
 }

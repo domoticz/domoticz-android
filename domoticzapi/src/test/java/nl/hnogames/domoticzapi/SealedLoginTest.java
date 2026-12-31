@@ -361,9 +361,28 @@ public class SealedLoginTest {
             assertTrue(state.name(), read.error instanceof SignInNeededException);
             assertTrue(state.name(), asked.isEmpty());
             assertEquals(state, session.getSecondFactor("Home"));
-            for (Request<?> request : queue.all) assertEquals(Request.Method.GET, request.getMethod());
+            // no retry with Basic, and no user name with an empty password
+            assertEquals(state.name(), 1, queue.all.size());
+            for (Request<?> request : queue.all) {
+                assertEquals(Request.Method.GET, request.getMethod());
+                assertNull(request.getHeaders().get("Authorization"));
+            }
         }
         assertEquals(TwoFactor.State.values().length, told[0]);
+    }
+
+    @Test
+    public void aUserSwitchOverAnUnreadableLoginKeepsBothSidesUsable() throws Exception {
+        FakePrefs prefs = prefs();
+        unreadable();
+        domoticz(prefs, new SessionUtil(prefs, "switch")).setUserCredentials("admin", "typed");
+
+        for (JSONObject written : new JSONObject[]{stored(prefs, "Home"), active(prefs)}) {
+            assertEquals("typed", written.getString("REMOTE_SERVER_PASSWORD"));
+            assertEquals("typed", written.getString("LOCAL_SERVER_PASSWORD"));
+            assertEquals("admin", written.getString("LOCAL_SERVER_USERNAME"));
+            assertFalse(written.has("LOGIN_SEALED"));
+        }
     }
 
     @Test

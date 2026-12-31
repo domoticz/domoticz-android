@@ -24,6 +24,8 @@ object ImageHttp {
         val username: String?,
         val password: String?,
         val basic: Boolean,
+        /** The password cannot be read: no Basic is sent. */
+        val unreadable: Boolean = false,
     )
 
     /**
@@ -58,7 +60,9 @@ object ImageHttp {
         val builder = request.newBuilder().removeHeader("Authorization").removeHeader("Cookie")
         val now = login()
         if (now != null && isServer(now.serverUrl, request.url())) {
-            val headers = LoginHeaders.password(now.username, now.password)
+            val login = LoginHeaders.password(now.username, now.password)
+            if (now.unreadable) login.withoutBasic()
+            val headers = login
                 .addTo(null, now.cookie, now.basic) { ByteString.of(*it).base64() }
             headers.forEach { (name, value) -> builder.header(name, value) }
         }

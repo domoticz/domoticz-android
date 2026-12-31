@@ -142,6 +142,16 @@ class ImageHttpTest {
         assertSignedIn(seen.single())
     }
 
+    @Test fun anUnreadableLoginSendsTheCookieButNoBasic() {
+        val url = serve(https = false)
+        val client = ImageHttp.client(trust(true), { null }) {
+            ImageHttp.Login(url, "SID=1", "user", "", basic = true, unreadable = true)
+        }.build()
+        client.newCall(Request.Builder().url(url).build()).execute().close()
+        assertEquals("SID=1", seen.single().cookie)
+        assertNull(seen.single().authorization)
+    }
+
     private fun parsed(url: String) = HttpUrl.parse(url)!!
 
     @Test fun theServerIsSchemeHostAndPort() {

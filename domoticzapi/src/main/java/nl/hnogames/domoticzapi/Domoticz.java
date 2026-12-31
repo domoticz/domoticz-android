@@ -406,12 +406,18 @@ public class Domoticz {
 
     public void setUserCredentials(String username, String password) {
         if (!UsefulBits.isEmpty(username) && !UsefulBits.isEmpty(password)) {
-            if (isUserOnLocalWifi()) {
-                mServerUtil.getActiveServer().setLocalServerUsername(username);
-                mServerUtil.getActiveServer().setLocalServerPassword(password);
-            } else {
-                mServerUtil.getActiveServer().setRemoteServerUsername(username);
-                mServerUtil.getActiveServer().setRemoteServerPassword(password);
+            mServerUtil.openActiveLogin();
+            ServerInfo server = mServerUtil.getActiveServer();
+            // a typed password drops the unreadable login, and the password of the other side with it
+            boolean both = server.hasUnreadableLogin() && !server.getIsLocalServerAddressDifferent();
+            boolean local = isUserOnLocalWifi();
+            if (local || both) {
+                server.setLocalServerUsername(username);
+                server.setLocalServerPassword(password);
+            }
+            if (!local || both) {
+                server.setRemoteServerUsername(username);
+                server.setRemoteServerPassword(password);
             }
             mServerUtil.saveDomoticzServers(true);
         }
@@ -1872,8 +1878,12 @@ public class Domoticz {
 
     /** How requests to the server in use say who is asking. Every server signs in with a password for now. */
     private LoginHeaders login() {
-        return LoginHeaders.password(getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD))
+        // reading the credentials also tries an unreadable login again
+        LoginHeaders headers = LoginHeaders.password(getUserCredentials(Authentication.USERNAME),
+                getUserCredentials(Authentication.PASSWORD));
+        if (getServerUtil().getActiveServer().hasUnreadableLogin())
+            headers.withoutBasic();
+        return headers
                 // a pinned instance is a connection test, another server, or work in the background
                 .reportingAs(pinned ? null : serverName());
     }

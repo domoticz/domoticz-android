@@ -5,7 +5,7 @@ import nl.hnogames.domoticzapi.Utils.LoginVaults
 /** The passcode column of a widget row: clear text, or `<uuid>/<sealed text>`. */
 object WidgetCodes {
     private val SEALED =
-        Regex("([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(v[0-9]+:[0-9]+:[0-9a-f]+:[0-9a-f]+)")
+        Regex("([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/(v[0-9]+:.*)", RegexOption.DOT_MATCHES_ALL)
 
     /** The code to send; null when there is none, or when it cannot be read. */
     @JvmStatic

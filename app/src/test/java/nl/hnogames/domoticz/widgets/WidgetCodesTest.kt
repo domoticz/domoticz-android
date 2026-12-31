@@ -68,6 +68,9 @@ class WidgetCodesTest {
         assertNull(WidgetCodes.open(null))
     }
 
+    /** Never sent to the server as a passcode. */
+    @Test fun aCodeSealedInALaterFormatIsNoCode() = assertNull(WidgetCodes.open("$id/v2:whatever:else"))
+
     @Test fun anUnreadableCodeIsNoCode() {
         unreadable()
         assertNull(WidgetCodes.open(stored))
