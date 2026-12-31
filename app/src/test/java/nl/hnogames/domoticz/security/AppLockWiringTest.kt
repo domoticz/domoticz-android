@@ -29,6 +29,18 @@ class AppLockWiringTest {
         assertTrue("dialog.show(if (wrong) getString(R.string.security_wrong_code) else null)" in lock)
     }
 
+    @Test
+    fun theLockUsesAClockWhichRunsInSleepAndStartsLocked() {
+        val lock = source("security/AppLock.kt")
+        assertTrue("AppLockState(SystemClock::elapsedRealtime) { settings?.isStartupSecurityEnabled ?: true }" in lock)
+    }
+
+    @Test
+    fun backNeverClosesTheLockScreen() {
+        val lock = source("security/LockActivity.kt")
+        assertTrue("addCallback(this) { LockRules.back({ moveTaskToBack(true) }, ::goHome) }" in lock)
+    }
+
     /**
      * Who starts something for a result, and the activity that hosts it. A new caller belongs here, on an activity
      * with the trip hook: otherwise the app locks while the user is in a picker.
@@ -48,7 +60,10 @@ class AppLockWiringTest {
 
     @Test
     fun everyCallerForAResultIsKnown() {
-        val calls = Regex("\\bstartActivityForResult\\(|ActivityResultContracts\\.StartActivityForResult")
+        val calls = Regex(
+            "\\bstartActivityForResult\\(|ActivityResultContracts\\.(StartActivityForResult|StartIntentSenderForResult|" +
+                "Open\\w*Document|CreateDocument|Get\\w*Content|TakePicture)",
+        )
         val found = sources.walk().filter { it.isFile && calls.containsMatchIn(it.readText()) }
             .map { it.relativeTo(sources).invariantSeparatorsPath }
             .filter { it != "app/AppCompatAssistActivity.java" }
@@ -67,6 +82,8 @@ class AppLockWiringTest {
                 host,
                 hook in text || "extends AppCompatAssistActivity" in text || ": AppCompatAssistActivity()" in text,
             )
+            // a start which failed is no trip
+            if (hook in text) assertTrue(host, text.indexOf("super.startActivityForResult") < text.indexOf(hook))
         }
     }
 }

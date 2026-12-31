@@ -7,7 +7,6 @@ import android.view.View
 import androidx.activity.addCallback
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import nl.hnogames.domoticz.R
@@ -17,7 +16,6 @@ import nl.hnogames.domoticz.ui.PasswordDialog
 import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.AppMessages
 import nl.hnogames.domoticz.utils.InsetsUtil
-import nl.hnogames.domoticzapi.Domoticz
 
 /** The cover of a locked app. It names no server. */
 class LockActivity : AppCompatAssistActivity() {
@@ -28,6 +26,7 @@ class LockActivity : AppCompatAssistActivity() {
     private var prompted = false
     private var authenticating = false
     private var biometricsFailed = false
+    private var timeouts = 0
     private var asking = false
     private var wrongCode = false
     private var dialogShown = false
@@ -41,31 +40,39 @@ class LockActivity : AppCompatAssistActivity() {
             prompted = it.getBoolean(KEY_PROMPTED)
             authenticating = it.getBoolean(KEY_AUTHENTICATING)
             biometricsFailed = it.getBoolean(KEY_FAILED)
+            timeouts = it.getInt(KEY_TIMEOUTS)
             asking = it.getBoolean(KEY_ASKING)
             wrongCode = it.getBoolean(KEY_WRONG)
         }
         // made in onCreate, so that a prompt which is open over a rotation answers this instance
         biometricPrompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), Callback())
-        findViewById<View>(R.id.lockUnlock).setOnClickListener { prompt(way()) }
+        findViewById<View>(R.id.lockUnlock).setOnClickListener {
+            val way = way()
+            // with nothing to ask the button is only there for a server list which cannot be read
+            if (way.letIn) unlock() else prompt(way)
+        }
         findViewById<View>(R.id.lockPassword).setOnClickListener { askPassword(false) }
-        onBackPressedDispatcher.addCallback(this) { leave() }
+        onBackPressedDispatcher.addCallback(this) { LockRules.back({ moveTaskToBack(true) }, ::goHome) }
     }
 
     override fun onPostResume() {
         super.onPostResume()
-        if (!AppLock.isLocked(this)) {
+        val passwords = serverPasswords()
+        val way = way(passwords)
+        val next = LockRules.onReturn(AppLock.isLocked(this), way, passwords.unreadable, asking, prompted)
+        if (next == LockRules.OnReturn.CLOSE) {
             finish()
             return
         }
-        val way = way()
-        render(way)
-        when {
-            way.letIn -> {
+        render(way, passwords.unreadable)
+        when (next) {
+            LockRules.OnReturn.LET_IN -> {
                 AppMessages.showNext(this, AppMessage(getString(R.string.app_lock_no_screen_lock), long = true))
                 unlock()
             }
-            asking -> askPassword(wrongCode)
-            !prompted && (way.biometrics || way.screenLock) -> prompt(way)
+            LockRules.OnReturn.ASK_PASSWORD -> askPassword(wrongCode)
+            LockRules.OnReturn.PROMPT -> prompt(way)
+            else -> Unit
         }
     }
 
@@ -75,6 +82,7 @@ class LockActivity : AppCompatAssistActivity() {
         if (!isChangingConfigurations && !authenticating) {
             prompted = false
             biometricsFailed = false
+            timeouts = 0
         }
     }
 
@@ -83,6 +91,7 @@ class LockActivity : AppCompatAssistActivity() {
         outState.putBoolean(KEY_PROMPTED, prompted)
         outState.putBoolean(KEY_AUTHENTICATING, authenticating)
         outState.putBoolean(KEY_FAILED, biometricsFailed)
+        outState.putInt(KEY_TIMEOUTS, timeouts)
         outState.putBoolean(KEY_ASKING, asking)
         outState.putBoolean(KEY_WRONG, wrongCode)
     }
@@ -95,20 +104,33 @@ class LockActivity : AppCompatAssistActivity() {
     @Suppress("DEPRECATION")
     private fun noAnimation() = overridePendingTransition(0, 0)
 
-    private fun way() = UnlockWay.of(
+    private fun way(passwords: LockPasswords = serverPasswords()) = UnlockWay.of(
         biometrics = !biometricsFailed &&
             BiometricManager.from(this).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS,
-        password = !serverPassword().isNullOrEmpty(),
+        password = passwords.isSet,
         screenLock = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true,
     )
 
-    /** Null also without an active server. */
-    private fun serverPassword(): String? = runCatching {
-        StaticHelper.getDomoticz(this).getUserCredentials(Domoticz.Authentication.PASSWORD)
-    }.getOrNull()
+    private fun serverPasswords(): LockPasswords = runCatching {
+        val servers = StaticHelper.getServerUtil(this)
+        val unreadable = servers.isServerListDamaged || servers.hasUnreadableServers()
+        servers.activeServer?.let {
+            LockPasswords.of(
+                it.localServerPassword,
+                it.remoteServerPassword,
+                it.useOnlyLocal,
+                it.isLocalServerAddressDifferent,
+                unreadable,
+            )
+        } ?: LockPasswords.none(unreadable)
+    }.getOrElse { LockPasswords.none(unreadable = true) }
 
-    private fun render(way: UnlockWay) {
-        findViewById<View>(R.id.lockUnlock).visibility = if (way.biometrics || way.screenLock) View.VISIBLE else View.GONE
+    private fun render(way: UnlockWay, unreadable: Boolean) {
+        val tell = way.letIn && unreadable
+        findViewById<View>(R.id.lockIcon).visibility = if (way.biometrics || way.screenLock) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.lockMessage).visibility = if (tell) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.lockUnlock).visibility =
+            if (way.biometrics || way.screenLock || tell) View.VISIBLE else View.GONE
         findViewById<View>(R.id.lockPassword).visibility = if (way.password) View.VISIBLE else View.GONE
     }
 
@@ -119,14 +141,11 @@ class LockActivity : AppCompatAssistActivity() {
             .setTitle(getString(R.string.app_name_domoticz))
             .setSubtitle(getString(R.string.fingerprint_make_sure))
             .setConfirmationRequired(false)
-        if (way.screenLock) {
-            // no negative button is allowed with the screen lock
-            info.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
-        } else {
-            info.setAllowedAuthenticators(BIOMETRIC_WEAK)
-                .setNegativeButtonText(
-                    getString(if (way.password) R.string.app_lock_use_password else android.R.string.cancel)
-                )
+        info.setAllowedAuthenticators(way.authenticators)
+        if (!way.screenLock) {
+            info.setNegativeButtonText(
+                getString(if (way.password) R.string.app_lock_use_password else android.R.string.cancel)
+            )
         }
         biometricPrompt.authenticate(info.build())
     }
@@ -142,7 +161,7 @@ class LockActivity : AppCompatAssistActivity() {
         dialog.onDismissListener(object : PasswordDialog.DismissListener {
             override fun onDismiss(password: String?) {
                 answered()
-                if (UnlockWay.accepts(password, serverPassword())) unlock() else askPassword(true)
+                if (serverPasswords().accepts(password)) unlock() else askPassword(true)
             }
 
             override fun onCancel() = answered()
@@ -160,12 +179,8 @@ class LockActivity : AppCompatAssistActivity() {
         finish()
     }
 
-    /** Back leaves the app, it never shows what is underneath. */
-    private fun leave() {
-        if (!moveTaskToBack(true)) {
-            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
+    private fun goHome() =
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     private inner class Callback : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -175,16 +190,15 @@ class LockActivity : AppCompatAssistActivity() {
 
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
             authenticating = false
-            when (errorCode) {
-                BiometricPrompt.ERROR_NEGATIVE_BUTTON -> if (!serverPassword().isNullOrEmpty()) askPassword(false)
+            if (errorCode == BiometricPrompt.ERROR_TIMEOUT) timeouts++
+            when {
+                errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON -> if (serverPasswords().isSet) askPassword(false)
                 // the system took the prompt away, such as when the app was left: ask again on the next return
-                BiometricPrompt.ERROR_CANCELED -> prompted = false
+                errorCode == BiometricPrompt.ERROR_CANCELED -> prompted = false
                 // the password or the screen lock takes over
-                BiometricPrompt.ERROR_LOCKOUT, BiometricPrompt.ERROR_LOCKOUT_PERMANENT,
-                BiometricPrompt.ERROR_HW_UNAVAILABLE, BiometricPrompt.ERROR_HW_NOT_PRESENT,
-                BiometricPrompt.ERROR_NO_BIOMETRICS -> {
+                LockRules.biometricsFailed(errorCode, timeouts) -> {
                     biometricsFailed = true
-                    render(way())
+                    render(way(), serverPasswords().unreadable)
                 }
             }
         }
@@ -194,6 +208,7 @@ class LockActivity : AppCompatAssistActivity() {
         const val KEY_PROMPTED = "lock_prompted"
         const val KEY_AUTHENTICATING = "lock_authenticating"
         const val KEY_FAILED = "lock_biometrics_failed"
+        const val KEY_TIMEOUTS = "lock_timeouts"
         const val KEY_ASKING = "lock_asking"
         const val KEY_WRONG = "lock_wrong_code"
     }

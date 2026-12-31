@@ -8,15 +8,14 @@ import nl.hnogames.domoticz.utils.SharedPrefUtil
 /** The one [AppLockState] of the process. */
 object AppLock {
     @Volatile
-    private var app: Context? = null
+    private var settings: SharedPrefUtil? = null
 
     // without a context the setting cannot be read: locked
-    private val state = AppLockState(SystemClock::elapsedRealtime) {
-        app?.let { SharedPrefUtil(it).isStartupSecurityEnabled } ?: true
-    }
+    private val state = AppLockState(SystemClock::elapsedRealtime) { settings?.isStartupSecurityEnabled ?: true }
 
     fun isLocked(context: Context): Boolean {
-        app = context.applicationContext
+        // one instance: making one runs the migrations of the preferences
+        if (settings == null) settings = SharedPrefUtil(context.applicationContext)
         return state.isLocked()
     }
 

@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz.security
 
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,12 +30,9 @@ class UnlockWayTest {
     }
 
     @Test
-    fun onlyTheServerPasswordIsAccepted() {
-        assertTrue(UnlockWay.accepts("secret", "secret"))
-        assertFalse(UnlockWay.accepts("Secret", "secret"))
-        assertFalse(UnlockWay.accepts("", ""))
-        assertFalse(UnlockWay.accepts(null, null))
-        assertFalse(UnlockWay.accepts("secret", null))
+    fun theScreenLockIsAskedOnlyWhenOffered() {
+        assertEquals(BIOMETRIC_WEAK or DEVICE_CREDENTIAL, UnlockWay.of(false, false, true).authenticators)
+        assertEquals(BIOMETRIC_WEAK, UnlockWay.of(true, false, true).authenticators)
     }
 
     @Test

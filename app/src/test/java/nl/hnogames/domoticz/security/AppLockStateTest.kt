@@ -118,6 +118,26 @@ class AppLockStateTest {
     }
 
     @Test
+    fun screenOffStaysLockedAfterAResume() {
+        unlockedInFront()
+        state.screenOff()
+        state.resumed()
+        assertTrue(state.isLocked())
+    }
+
+    @Test
+    fun screenOffDuringATripLocks() {
+        unlockedInFront()
+        state.tripStarted()
+        state.stopped(exempt = false)
+        state.screenOff()
+        time += 1
+        state.started(exempt = false)
+        state.resumed()
+        assertTrue(state.isLocked())
+    }
+
+    @Test
     fun unlockingAfterScreenOffOpensAgain() {
         unlockedInFront()
         state.screenOff()

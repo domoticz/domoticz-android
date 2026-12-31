@@ -47,8 +47,9 @@ public class OnboardingActivity extends AppCompatActivity {
     /** The app lock allows longer for a trip to another app which the app started itself. */
     @Override
     public void startActivityForResult(@NonNull Intent intent, int requestCode, @Nullable Bundle options) {
-        AppLock.startingForResult(this, intent, requestCode);
         super.startActivityForResult(intent, requestCode, options);
+        // after super: a start which failed is no trip
+        AppLock.startingForResult(this, intent, requestCode);
     }
 
     /** Only for the previous screens, which nothing starts any more. */

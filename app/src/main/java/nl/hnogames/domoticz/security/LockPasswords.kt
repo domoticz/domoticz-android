@@ -1,0 +1,43 @@
+package nl.hnogames.domoticz.security
+
+import java.security.MessageDigest
+
+/**
+ * The passwords of the active server which open the lock. They do not depend on the network the phone is on.
+ * No data class: they must not end up in a string.
+ */
+class LockPasswords private constructor(
+    private val passwords: List<String>,
+    /** The stored servers could not be read: there may be a password which is not known here. */
+    val unreadable: Boolean,
+) {
+    val isSet: Boolean get() = passwords.isNotEmpty()
+
+    /** An empty password never matches. */
+    fun accepts(entered: String?): Boolean {
+        if (entered.isNullOrEmpty()) return false
+        val bytes = entered.toByteArray()
+        // each one is compared, in constant time
+        return passwords.fold(false) { found, password -> MessageDigest.isEqual(password.toByteArray(), bytes) or found }
+    }
+
+    companion object {
+        /** The local password counts only when the app uses the local address by itself, the remote one unless it never does. */
+        fun of(
+            local: String?,
+            remote: String?,
+            useOnlyLocal: Boolean,
+            localAddressDifferent: Boolean,
+            unreadable: Boolean = false,
+        ) = LockPasswords(
+            listOfNotNull(
+                local.takeIf { useOnlyLocal || localAddressDifferent },
+                remote.takeIf { !useOnlyLocal },
+            ).filter { it.isNotEmpty() },
+            unreadable,
+        )
+
+        /** No active server, or none which can be read. */
+        fun none(unreadable: Boolean) = LockPasswords(emptyList(), unreadable)
+    }
+}
