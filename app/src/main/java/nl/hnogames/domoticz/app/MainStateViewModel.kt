@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.app
 
 import androidx.lifecycle.ViewModel
+import nl.hnogames.domoticz.ui.connection.StartUp
 import nl.hnogames.domoticz.utils.SettingsSnapshot
 import nl.hnogames.domoticzapi.Containers.ConfigInfo
 
@@ -14,5 +15,7 @@ class MainStateViewModel : ViewModel() {
     var config: ConfigInfo? = null
     /** Startup security was asked and not passed yet: a rotation must not skip it. */
     @Volatile var authPending: Boolean = false
+    /** The start-up, which may not be finished yet. */
+    val startUp = StartUp()
     var settingsSnapshot: SettingsSnapshot? = null
 }

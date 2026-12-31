@@ -73,7 +73,7 @@ public class SerializableManager {
                         new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result));
                     } catch (Exception e) {
                         // If deserialization fails, remove the cache object
-                        removeSerializable(context, fileName);
+                        unreadable(context, fileName, callback);
                     }
                 }));
             } else {
@@ -83,7 +83,7 @@ public class SerializableManager {
                         new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result));
                     } catch (Exception e) {
                         // If deserialization fails, remove the cache object
-                        removeSerializable(context, fileName);
+                        unreadable(context, fileName, callback);
                     }
                 });
             }
@@ -99,7 +99,7 @@ public class SerializableManager {
                         new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result));
                     } catch (Exception e) {
                         // If deserialization fails, remove the cache object
-                        removeSerializable(context, fileName);
+                        unreadable(context, fileName, callback);
                     }
                 }));
             } else {
@@ -109,11 +109,17 @@ public class SerializableManager {
                         new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result));
                     } catch (Exception e) {
                         // If deserialization fails, remove the cache object
-                        removeSerializable(context, fileName);
+                        unreadable(context, fileName, callback);
                     }
                 });
             }
         });
+    }
+
+    /** A cache which cannot be read goes, and the caller hears that there is nothing: it must not wait for ever. */
+    private static <T> void unreadable(Context context, String fileName, JsonCacheCallback<T> callback) {
+        new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(null));
+        removeSerializable(context, fileName);
     }
 
     /** {@link #readSerializedObject} with the time at which the object was saved. */
@@ -141,7 +147,7 @@ public class SerializableManager {
         Set<String> servers = serverKeys(app);
         executor.execute(() -> {
             try {
-                getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables",
+                getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables", "ConfigInfo",
                         "Switches", "Devices", "Plans", "Scenes", "TemperatureDevices", "WeatherDevices", "UtilityDevices"));
                 removeKeys(app, key -> ListCache.INSTANCE.isObsolete(key, servers));
             } catch (Exception e) {

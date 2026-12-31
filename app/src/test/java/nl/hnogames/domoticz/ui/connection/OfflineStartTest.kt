@@ -54,11 +54,96 @@ class OfflineStartTest {
     @Test
     fun theStartUpIsFinishedOnceByTheFirstAnswer() {
         // one run at a time, and the end of it ends the offline start
-        assertTrue(main.contains("if (!startRunning)"))
+        assertTrue(main.contains("if (!mainState.getStartUp().getRunning())"))
         val finished = main.substringAfter("private void FinishedGettingConfig() {").substringBefore("showPausedNotice();")
-        assertTrue(finished.contains("offlineStart = false;"))
-        assertTrue(main.contains("if (offlineStart && !isAppLocked() && !ConnectionMonitor.tells())"))
+        assertTrue(finished.contains("boolean offline = mainState.getStartUp().finished();"))
+        assertTrue(main.contains("if (mainState.getStartUp().changed(ConnectionMonitor.INSTANCE.getState(), isAppLocked()))"))
         // every failure of the start-up goes the same way
         assertEquals(3, Regex("startFailed\\(error, ").findAll(main).count())
+    }
+
+    private val ok = ConnectionState(lastAnswer = 10)
+    private val away = ok.unreached()
+
+    /** A start which failed and opened on the list. */
+    private fun offline() = StartUp().apply {
+        began()
+        failed(away)
+        openedOffline()
+    }
+
+    @Test
+    fun theFirstAnswerRunsTheStartUpAgainOnce() {
+        val start = offline()
+        assertFalse(start.changed(away, false))
+        assertTrue(start.changed(ok.answered(20), false))
+        start.began()
+        assertFalse(start.changed(ok.answered(30), false))
+        assertTrue(start.finished())
+        assertFalse(start.offline)
+        assertFalse(start.changed(ok.answered(40), false))
+    }
+
+    @Test
+    fun aRunWhichTimesOutIsNotRunOverAndOver() {
+        val start = offline()
+        assertTrue(start.changed(ok.answered(20), false))
+        start.began()
+        // the login is answered, the config is not
+        assertFalse(start.changed(ok.answered(30), false))
+        start.failed(ok.answered(30).noAnswer())
+        assertFalse(start.changed(ok.answered(30).noAnswer(), false))
+        assertTrue(start.changed(ok.answered(50), false))
+        // and after the bar told it, an answer counts again
+        start.began()
+        start.failed(away)
+        assertTrue(start.changed(ok, false))
+    }
+
+    @Test
+    fun anotherStartLeavesNothingOfTheOfflineOne() {
+        val start = offline()
+        start.reset()
+        start.began()
+        start.failed(away)
+        assertFalse(start.offline)
+        assertFalse(start.changed(ok.answered(20), false))
+        start.began()
+        assertFalse(start.finished())
+        assertTrue(main.substringAfter("public void initScreen() {").substringBefore("if (mSharedPrefs")
+            .contains("mainState.getStartUp().reset();"))
+        assertTrue(main.substringAfter("private void onLocalNetworkUsable() {").substringBefore("GetDomoticzAuthAndConfig();")
+            .contains("mainState.getStartUp().reset();"))
+    }
+
+    @Test
+    fun anAnswerBehindTheLockFinishesAtTheUnlock() {
+        val start = offline()
+        assertFalse(start.changed(ok.answered(20), true))
+        assertTrue(start.unlocked(ok.answered(20)))
+        assertFalse(start.unlocked(away))
+        assertFalse(StartUp().unlocked(ok))
+        assertEquals(2, Regex("finishAfterUnlock\\(\\);\\s+maybeStartListen").findAll(main).count())
+    }
+
+    @Test
+    fun aRotationKeepsTheStateAndRedoesARunWhichWasCutOff() {
+        val start = offline()
+        assertFalse(start.restored())
+        assertTrue(start.offline)
+        start.began()
+        assertTrue(start.restored())
+        assertFalse(start.running)
+        // the restore never skips the lock
+        assertTrue(main.contains("!localNetworkStartPending && !mainState.getAuthPending()"))
+    }
+
+    @Test
+    fun aRefusedShortcutStartAndAnUnreadableCacheStillShowAPage() {
+        assertEquals(3, Regex("startFailed\\(error, \\(\\) -> addFragment\\(true\\)\\);").findAll(main).count())
+        val cache = File("src/main/java/nl/hnogames/domoticz/utils/SerializableManager.java").readText()
+        assertTrue(cache.contains("callback.onObjectLoaded(null)"))
+        assertTrue(cache.substringAfter("void readSerializedObject(").substringBefore("void unreadable(")
+            .split("unreadable(context, fileName, callback);").size == 5)
     }
 }

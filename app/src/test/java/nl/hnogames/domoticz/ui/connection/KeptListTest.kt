@@ -35,20 +35,20 @@ class KeptListTest {
     @Test
     fun aListOfAServerWhichIsGoneOrChangedIsNotRead() {
         val servers = setOf(ListCache.of("", "home", "1"))
-        assertFalse(ListCache.isObsolete(ListCache.of("Switches", "home", "1"), servers))
-        assertFalse(ListCache.isObsolete(ListCache.of("Plan4", "home", "1"), servers))
-        assertTrue(ListCache.isObsolete(ListCache.of("Plan4", "cabin", "2"), servers))
+        assertFalse(ListCache.isObsolete(ListCache.ofUser("Switches", "admin", "home", "1"), servers))
+        assertFalse(ListCache.isObsolete(ListCache.ofUser("Plan4", "admin", "home", "1"), servers))
+        assertTrue(ListCache.isObsolete(ListCache.ofUser("Plan4", "admin", "cabin", "2"), servers))
         assertTrue(ListCache.isObsolete("Plan4", servers))
         assertFalse(ListCache.isObsolete("ConfigInfo", servers))
         assertFalse(ListCache.isObsolete("spark:a@b:1:v", servers))
         // no server could be read
-        assertFalse(ListCache.isObsolete(ListCache.of("Switches", "home", "1"), emptySet()))
+        assertFalse(ListCache.isObsolete(ListCache.ofUser("Switches", "admin", "home", "1"), emptySet()))
     }
 
     @Test
     fun theListsOfAnEditedServerGo() {
-        assertTrue(ListCache.isOfServer(ListCache.of("Devices", "new name", "1"), "1"))
-        assertFalse(ListCache.isOfServer(ListCache.of("Devices", "home", "12"), "1"))
+        assertTrue(ListCache.isOfServer(ListCache.ofUser("Devices", "admin", "new name", "1"), "1"))
+        assertFalse(ListCache.isOfServer(ListCache.ofUser("Devices", "admin", "home", "12"), "1"))
         assertFalse(ListCache.isOfServer("ConfigInfo", "1"))
     }
 
@@ -64,5 +64,21 @@ class KeptListTest {
         assertNotEquals(ListCache.of("Switches", "home", "1"), ListCache.of("Switches", "cabin", "1"))
         assertNotEquals(ListCache.of("Switches", "home", "1"), ListCache.of("Switches", "home", "2"))
         assertNotEquals("Switches", ListCache.of("Switches", null, null))
+    }
+
+    /** A viewer with a few shared devices must never get the list which an admin was shown. */
+    @Test
+    fun eachUserHasItsOwnCache() {
+        val admin = ListCache.ofUser("Switches", "admin", "home", "1")
+        assertNotEquals(admin, ListCache.ofUser("Switches", "viewer", "home", "1"))
+        assertNotEquals(admin, ListCache.ofUser("Switches", null, "home", "1"))
+        assertFalse(admin, admin.contains("admin"))
+        // goes with the server: at a switch of user, at an edit and when the server is removed
+        assertTrue(ListCache.isOfServer(admin, "1"))
+        assertTrue(ListCache.isOfServer(ListCache.ofUser("ConfigInfo", "admin", "home", "1"), "1"))
+        // a list from before users had their own is of an unknown user
+        val servers = setOf(ListCache.of("", "home", "1"))
+        assertTrue(ListCache.isObsolete(ListCache.of("Switches", "home", "1"), servers))
+        assertFalse(ListCache.isObsolete(admin, servers))
     }
 }

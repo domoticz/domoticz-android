@@ -818,6 +818,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     renderConnectionBar();
                     if (reconnectWaits)
                         reconnect();
+                    finishAfterUnlock();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -861,6 +862,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     renderConnectionBar();
                     if (reconnectWaits)
                         reconnect();
+                    finishAfterUnlock();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -922,9 +924,14 @@ public class MainActivity extends AppCompatAssistActivity {
         else
             setNavSelected(latestFragment.getClass().getName());
         invalidateOptionsMenu();
+        // the start-up which ran for the screen before the rotation ends nowhere
+        if (mainState.getStartUp().restored())
+            finishOfflineStart();
     }
 
     public void initScreen() {
+        // a start from the beginning, as after a switch of user: nothing of an offline one is left
+        mainState.getStartUp().reset();
         if (mSharedPrefs.isWelcomeWizardSuccess()) {
             initTalkBack();
             applyLanguage();
@@ -1016,6 +1023,7 @@ public class MainActivity extends AppCompatAssistActivity {
         localNetworkWasUsable = true;
         if (!mSharedPrefs.isWelcomeWizardSuccess())
             return;
+        mainState.getStartUp().reset();
         configException = null;
         mConfigInfo = null;
         mainState.setConfig(null);
@@ -1055,7 +1063,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void GetDomoticzAuthAndConfig() {
-        startRunning = true;
+        mainState.getStartUp().began();
         // Refresh login token
         StaticHelper.getDomoticz(MainActivity.this, true).checkLogin(new LoginReceiver() {
             @Override
@@ -1081,18 +1089,22 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void FinishedGettingConfig() {
-        startRunning = false;
+        // a screen which a rotation replaced: the new one has its own start-up
+        if (isDestroyed())
+            return;
+        boolean offline = mainState.getStartUp().finished();
         drawNavigationMenu(mConfigInfo);
-        if (offlineStart) {
+        if (offline) {
             // the same page, loaded from the server
-            offlineStart = false;
             fromShortcut = false;
             if (latestFragment != null)
                 restoreFragmentName = latestFragment.getClass().getName();
             addFragment(false);
-        } else if (!fromShortcut)
+        } else if (!fromShortcut || latestFragment instanceof nl.hnogames.domoticz.fragments.Error) {
+            // also the error page of a shortcut start, which a later start replaces
+            fromShortcut = false;
             addFragment(false);
-        else
+        } else
             fromShortcut = false; // shortcut consumed: later reloads (server switch) behave normally
         showPausedNotice();
         setupMobileDevice();
@@ -1107,9 +1119,11 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void GetServerConfig(LoginInfo mLoginInfo) {
-        SerializableManager.readSerializedObject(MainActivity.this, "ConfigInfo", ConfigInfo.class, settings -> {
+        String configKey = ListCache.key(this, "ConfigInfo");
+        SerializableManager.readSerializedObject(MainActivity.this, configKey, ConfigInfo.class, settings -> {
             if (settings != null) {
-                if (offlineStart || MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                // a run which is not finished ends here also with the config which is in use already
+                if (mainState.getStartUp().getRunning() || MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
                         || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                     MainActivity.this.mConfigInfo = settings;
                     if (!fullReload)
@@ -1120,22 +1134,19 @@ public class MainActivity extends AppCompatAssistActivity {
                 UsefulBits.getServerConfigForActiveServer(MainActivity.this, mLoginInfo, new ConfigReceiver() {
                     @Override
                     public void onReceiveConfig(ConfigInfo settings) {
-                        if (offlineStart || MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                        if (mainState.getStartUp().getRunning() || MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
                                 || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                             MainActivity.this.mConfigInfo = settings;
                             if (!fullReload)
                                 mainState.setConfig(settings);
-                            SerializableManager.saveSerializable(MainActivity.this, settings, "ConfigInfo");
+                            SerializableManager.saveSerializable(MainActivity.this, settings, configKey);
                             FinishedGettingConfig();
                         }
                     }
 
                     @Override
                     public void onError(Exception error) {
-                        startFailed(error, () -> {
-                            if (!fromShortcut)
-                                addFragment(true);
-                        });
+                        startFailed(error, () -> addFragment(true));
                     }
                 }, mConfigInfo);
             }
@@ -1665,6 +1676,10 @@ public class MainActivity extends AppCompatAssistActivity {
                     if (md5Pass.equals(user.getPassword())) {
                         StaticHelper.getDomoticz(MainActivity.this).LogOff();
                         StaticHelper.getDomoticz(MainActivity.this).setUserCredentials(user.getUsername(), password);
+                        // what was kept is of the user before, who may see more
+                        ServerInfo server = StaticHelper.getServerUtil(MainActivity.this).getActiveServer();
+                        if (server != null)
+                            SerializableManager.removeListCaches(MainActivity.this, server.getServerUniqueId());
                         initScreen();
                     } else {
                         UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
@@ -1991,7 +2006,7 @@ public class MainActivity extends AppCompatAssistActivity {
         ConnectionMonitor.INSTANCE.watch(this, () -> {
             renderConnectionBar();
             // a request of the page was answered before a new try of the bar
-            if (offlineStart && !isAppLocked() && !ConnectionMonitor.tells())
+            if (mainState.getStartUp().changed(ConnectionMonitor.INSTANCE.getState(), isAppLocked()))
                 finishOfflineStart();
             return Unit.INSTANCE;
         }, () -> {
@@ -2009,21 +2024,22 @@ public class MainActivity extends AppCompatAssistActivity {
         reconnectWaits = isAppLocked();
         if (reconnectWaits)
             return;
-        if (offlineStart)
+        if (mainState.getStartUp().getOffline())
             finishOfflineStart();
         else
             refreshFragment();
     }
 
-    /** The page shows the last known list, as Domoticz was not reached at the start, which is not finished. */
-    private boolean offlineStart;
-    /** The start-up is running. */
-    private boolean startRunning;
-
     /** Runs the start-up again, one at a time. */
     private void finishOfflineStart() {
-        if (!startRunning)
+        if (!mainState.getStartUp().getRunning())
             GetDomoticzAuthAndConfig();
+    }
+
+    /** Domoticz may have answered a page behind the lock, after which nothing changes any more. */
+    private void finishAfterUnlock() {
+        if (mainState.getStartUp().unlocked(ConnectionMonitor.INSTANCE.getState()))
+            finishOfflineStart();
     }
 
     /**
@@ -2031,11 +2047,13 @@ public class MainActivity extends AppCompatAssistActivity {
      * the server; else, and with nothing to show, [otherwise] runs.
      */
     private void startFailed(Exception error, Runnable otherwise) {
+        if (isDestroyed())
+            return;
         configException = error;
-        startRunning = false;
+        mainState.getStartUp().failed(ConnectionMonitor.INSTANCE.getState());
         ServerInfo server = StaticHelper.getServerUtil(this).getActiveServer();
         Runnable errorPage = () -> {
-            offlineStart = false;
+            mainState.getStartUp().errorPage();
             otherwise.run();
             showPausedNotice();
         };
@@ -2045,7 +2063,7 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         }
         // the list is there already, and the user may have gone on to another page
-        if (offlineStart)
+        if (mainState.getStartUp().getOffline())
             return;
         String page = fromShortcut && latestFragment != null ? latestFragment.getClass().getName()
                 : restoreFragmentName != null ? restoreFragmentName : mSharedPrefs.getStartupScreenFragment();
@@ -2064,8 +2082,11 @@ public class MainActivity extends AppCompatAssistActivity {
                         errorPage.run();
                         return;
                     }
-                    offlineStart = true;
+                    mainState.getStartUp().openedOffline();
                     mConfigInfo = config;
+                    // a rotation keeps the list, behind the lock it starts over
+                    if (!fullReload)
+                        mainState.setConfig(config);
                     drawNavigationMenu(config);
                     if (!fromShortcut) {
                         restoreFragmentName = null;
