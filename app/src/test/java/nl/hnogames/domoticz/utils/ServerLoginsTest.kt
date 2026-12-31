@@ -355,6 +355,19 @@ class ServerLoginsTest {
         }
     }
 
+    @Test fun aLoginInAnOldAddressNeverMeetsAPortOrAnAddressOfAFile() {
+        for (key in listOf("remote_server_url", "local_server_directory")) {
+            val prefs = device()
+            prefs.map[key] = "admin:url-secret@mine.example"
+            val file = mapOf(
+                "remote_server_port" to "80", "remote_server_secure" to false, "local_server_url" to "other.example",
+            )
+            import(prefs, file)
+            assertEquals("admin:url-secret@mine.example", prefs.map[key])
+            for (name in file.keys) assertNull(name, prefs.map[name])
+        }
+    }
+
     @Test fun oldSettingsOfAFileComeToAPhoneWithoutAnOldPassword() {
         val prefs = Prefs()
         import(prefs, mapOf("remote_server_url" to "file.example"))

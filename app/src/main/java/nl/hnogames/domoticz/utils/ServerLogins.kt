@@ -98,12 +98,11 @@ object ServerLogins {
         // next to a damaged list the server in use still has its login
         val candidates = entries.ifEmpty { listOfNotNull(phoneActive) }
         val result = LinkedHashMap(file)
-        // an old password goes to the server the old settings of this phone name, so a file must not change those
-        if (OLD_PASSWORD_KEYS.any { !(device[it] as? String).isNullOrEmpty() }) result.keys.removeAll { isOldSetting(it) }
-        // an address which the file holds as an export does keeps the login this phone has in it
-        result.keys.removeAll { key ->
-            isOldSetting(key) && device[key]?.let { forExport(key, it) != it && forExport(key, it) == result[key] } == true
-        }
+        // an old password, or a login inside an old address, goes to the server the old settings of this phone name, so a
+        // file must not change those
+        val oldLogin = OLD_PASSWORD_KEYS.any { !(device[it] as? String).isNullOrEmpty() } ||
+            device.any { (key, value) -> isOldSetting(key) && value != null && forExport(key, value) != value }
+        if (oldLogin) result.keys.removeAll { isOldSetting(it) }
         val damaged = storedList != null && !ServerUtil.isReadableServerList(storedList)
         val passwordless = LinkedHashSet<String>()
 
