@@ -63,6 +63,7 @@ class DeviceCardView @JvmOverloads constructor(
     private lateinit var valueView: TextView
     private lateinit var badgeOffline: View
     private lateinit var cellBackground: MaterialShapeDrawable
+    private lateinit var takenCheck: TakenCheck
 
     private val tracker = FillDragTracker(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
     private var dragging = false
@@ -152,6 +153,8 @@ class DeviceCardView @JvmOverloads constructor(
             ShapeAppearanceModel.builder(context, R.style.ShapeAppearance_Dz_IconCell, 0).build()
         )
         iconCell.background = cellBackground
+        val taken = findViewById<View>(R.id.dz_taken)
+        takenCheck = TakenCheck(this) { taken.visibility = visible(it) }
 
         setOnClickListener { model?.let { m -> callbacks?.onBody(m) } }
     }
@@ -193,6 +196,7 @@ class DeviceCardView @JvmOverloads constructor(
         model = null
         state = null
         callbacks = null
+        takenCheck.key = null
         nameView.text = ""
         statusView.text = ""
         badgeLock.visibility = View.GONE
@@ -564,6 +568,7 @@ class DeviceCardView @JvmOverloads constructor(
         valueView.text = value
         valueView.visibility = visible(value.isNotEmpty())
         iconCell.visibility = View.VISIBLE
+        takenCheck.key = model.key
         badgeLock.visibility = visible(s.showLock)
         badgeBattery.visibility = visible(s.showLowBattery)
         badgeOffline.visibility = visible(offline)

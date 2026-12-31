@@ -146,15 +146,22 @@ class ColorCommands(
             val reason = if (refused) failure.reason else CommandFailures.text(context, failure)
             if (outcome == null || !outcome.onResult(false, reason)) {
                 if (!refused) tell(failure)
-                else if (reason.isEmpty()) message(if (brightness) R.string.error_brightness else R.string.error_color)
-                else UsefulBits.showSnackbar(
-                    context, anchor(),
-                    context.getString(if (brightness) R.string.error_brightness_reason else R.string.error_color_reason, reason),
-                    Snackbar.LENGTH_SHORT
-                )
+                else tellRefused(reason, brightness)
             }
         }
         CommandFailures.reread(sync(), device, failure)
+    }
+
+    /** A refusal with no sheet open to show it. */
+    private fun tellRefused(reason: String, brightness: Boolean) {
+        val text = if (reason.isEmpty()) {
+            context.getString(if (brightness) R.string.error_brightness else R.string.error_color)
+        } else {
+            context.getString(if (brightness) R.string.error_brightness_reason else R.string.error_color_reason, reason)
+        }
+        UsefulBits.showSnackbar(context, anchor(), text, Snackbar.LENGTH_SHORT)
+        Haptics.reject(anchor())
+        CommandFailures.speak(activity(), context, text)
     }
 
     private fun tell(failure: CommandFailure) = CommandFailures.tell(activity(), context, anchor(), failure)

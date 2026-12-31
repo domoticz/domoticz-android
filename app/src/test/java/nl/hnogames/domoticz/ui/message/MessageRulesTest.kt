@@ -82,4 +82,14 @@ class MessageRulesTest {
         assertEquals(Replace.TOAST, MessageRules.replace(message(), null, true))
         assertEquals(Replace.SHOW, MessageRules.replace(message(), null, false))
     }
+
+    /** Speech says no more than the bar: no address, and no words of the server over the app lock. */
+    @Test
+    fun whatIsSaidAloudIsWhatABarWouldShow() {
+        val told = "Domoticz: see http://192.168.1.10:8080"
+        assertEquals("general", MessageRules.spoken(false, told, emptyList(), "general"))
+        assertEquals("general", MessageRules.spoken(false, "Domoticz: ask myhost.lan", listOf("myhost.lan"), "general"))
+        assertEquals("Domoticz: busy", MessageRules.spoken(false, "Domoticz: busy", emptyList(), "general"))
+        assertEquals("general", MessageRules.spoken(true, "Domoticz: Kitchen is busy", emptyList(), "general"))
+    }
 }

@@ -41,6 +41,10 @@ object MessageRules {
     fun text(locked: Boolean, fixed: Boolean, text: String, generic: String?): String =
         if (locked && !fixed) generic ?: text else text
 
+    /** What is said aloud of a text which may hold words of the server: as a bar, never more. */
+    fun spoken(locked: Boolean, text: String, hosts: Collection<String>, generic: String): String =
+        text(locked, false, MessageText.safe(text, hosts, generic), generic)
+
     /**
      * [current] is the message of this kind of bar which still shows. [offer] says that some bar on the screen has a
      * button, such as Undo: news without one does not take its place, and is told beside it.

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.device.card.controls
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import com.google.android.material.button.MaterialButton
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
@@ -16,5 +17,6 @@ object ActivateBinder : ControlBinder<DeviceControl.Activate> {
     override fun bind(view: View, control: DeviceControl.Activate, model: DeviceUiModel, send: (DeviceControl, Int) -> Unit) {
         view.setOnClickListener(null)
         view.setOnClickListener { send(control, DeviceCardCallbacks.ARG_ON) }
+        TakenButton.bind(view as MaterialButton, model.key)
     }
 }

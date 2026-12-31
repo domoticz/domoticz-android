@@ -26,6 +26,7 @@ import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.ui.Haptics;
+import nl.hnogames.domoticz.ui.device.card.TakenMarks;
 import nl.hnogames.domoticz.ui.message.CommandAnswer;
 import nl.hnogames.domoticz.ui.message.CommandFailure;
 import nl.hnogames.domoticz.ui.message.CommandFailures;
@@ -523,6 +524,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             @Override
             protected void taken(String result) {
                 Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off), mContext.getString(checked ? R.string.announce_on : R.string.announce_off));
+                TakenMarks.taken(DeviceCardModels.keyOf(clickedSwitch));
                 successHandling(result, false);
                 if (isScene)
                         DeviceStateUpdater.applySwitch(clickedSwitch, checked);
@@ -780,6 +782,8 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             @Override
             protected void taken(String result) {
                 Haptics.taken(getActivity(), frameLayout, mContext.getString(messageRes), mContext.getString(announceRes));
+                if (BlindActions.isStop(jsonAction))
+                    TakenMarks.taken(DeviceCardModels.keyOf(clickedSwitch));
                 successHandling(result, false);
                 refreshCard(clickedSwitch);
             }

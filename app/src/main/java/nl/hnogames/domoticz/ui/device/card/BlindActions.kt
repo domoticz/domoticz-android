@@ -13,6 +13,9 @@ object BlindActions {
     @JvmStatic
     fun isDown(action: Int): Boolean = action == Action.DOWN || action == Action.ON || action == Action.CLOSE
 
+    @JvmStatic
+    fun isStop(action: Int): Boolean = !isUp(action) && !isDown(action)
+
     /** The status the blind is going to have; anything else is a stop. */
     @JvmStatic
     fun stateAfter(action: Int): String = when {

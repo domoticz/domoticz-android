@@ -21,6 +21,10 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 class CommandFailureTest {
     private fun kind(error: Throwable?) = CommandFailure.ofError(error).kind
@@ -56,7 +60,12 @@ class CommandFailureTest {
         assertEquals(Kind.NOT_SENT, kind(NoConnectionError(UnknownHostException("x"))))
         assertEquals(Kind.NOT_SENT, kind(NoConnectionError(ConnectException("Connection refused"))))
         assertEquals(Kind.NOT_SENT, kind(NetworkError(NoRouteToHostException())))
-        assertEquals(Kind.NOT_SENT, kind(NetworkError(PlainHttpRefusedException())))
+        assertEquals(Kind.UNENCRYPTED, kind(NetworkError(PlainHttpRefusedException())))
+        assertEquals(Kind.NOT_SENT, kind(NoConnectionError(SSLHandshakeException("x"))))
+        assertEquals(Kind.NOT_SENT, kind(NetworkError(SSLPeerUnverifiedException("x"))))
+        assertEquals(Kind.NOT_SENT, kind(NetworkError(CertificateException("x"))))
+        // broken off while it was under way
+        assertEquals(Kind.NO_ANSWER, kind(NoConnectionError(SSLException("Connection reset"))))
         assertEquals(Kind.NO_ANSWER, kind(NoConnectionError(EOFException())))
         assertEquals(Kind.NO_ANSWER, kind(NoConnectionError()))
     }
@@ -65,7 +74,7 @@ class CommandFailureTest {
     fun aRefusalOfTheServer() {
         assertEquals(Kind.NO_RIGHTS, kind(AuthFailureError()))
         assertEquals(Kind.NO_RIGHTS, kind(AuthFailureError(response(403))))
-        assertEquals(Kind.REFUSED, kind(SignInNeededException()))
+        assertEquals(Kind.SIGN_IN, kind(SignInNeededException()))
         assertEquals(Kind.REFUSED, kind(ServerError(response(404))))
         assertEquals(CommandFailure(Kind.REFUSED, "busy"), CommandFailure.ofError(Exception("Domoticz returned ERR: busy")))
         assertEquals(Kind.WRONG_CODE, kind(Exception("Domoticz returned ERR: WRONG CODE")))

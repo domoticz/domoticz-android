@@ -1000,6 +1000,18 @@ class SensorRunTest {
     }
 
     @Test
+    fun anOldSwitchOfTheCarIsNotSetBackWhenItWasTappedOnTheServer() {
+        car[PhoneSensor.CAR_LOW_ENERGY] = 0
+        only(PhoneSensor.CAR_LOW_ENERGY)
+        run()
+        server.device(PhoneSensor.CAR_LOW_ENERGY).status = "On"
+        server.updates.clear()
+        now += 60_000
+        run()
+        assertTrue(server.updates.isEmpty())
+    }
+
+    @Test
     fun sendNowRepeatsNumbersButNeverASwitchOrAText() {
         run()
         server.updates.clear()

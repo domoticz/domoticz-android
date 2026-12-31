@@ -65,6 +65,18 @@
                     android:layout_height="24dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no" />
+
+                <!-- Over the icon for a moment after a scene, push button or blind stop was taken -->
+                <ImageView
+                    android:id="@+id/dz_taken"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/dz_taken_background"
+                    android:importantForAccessibility="no"
+                    android:scaleType="center"
+                    android:src="@drawable/check_24px"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnPrimary" />
             </FrameLayout>
 
             <!-- Top end: lock, low battery and offline, 16dp each. No favourite star on a tile. -->

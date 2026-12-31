@@ -16,7 +16,9 @@ class MessageWiringTest {
             .substringAfter("void FallbackSecurity(boolean wrongCode)").substringBefore("public void initTalkBack")
         assertTrue(lock.contains("passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null)"))
         assertTrue(lock.contains("FallbackSecurity(true)"))
-        assertFalse(lock.contains("showSnackbar") || lock.contains("AppMessages.show"))
+        assertFalse(lock.contains("showSnackbar"))
+        val calls = Regex("""AppMessages\.(\w+)""").findAll(lock).map { it.groupValues[1] }.toSet()
+        assertEquals(setOf("unlocked"), calls)
     }
 
     @Test
@@ -69,17 +71,31 @@ class MessageWiringTest {
         assertTrue(Regex("""if \(last\.owner !== sheet\) return\s+shown = null""").containsMatchIn(messages))
     }
 
+    @Test
+    fun speechOfAFailedCommandIsFiltered() {
+        val failures = source("ui/message/CommandFailures.kt")
+        assertTrue(failures.contains("host.Talk(AppMessages.spoken(context, text))"))
+        assertEquals(1, Regex("""Talk\(""").findAll(failures).count())
+        val colors = source("ui/device/color/ColorCommands.kt")
+        val refused = colors.substringAfter("private fun tellRefused(").substringBefore("private fun tell(")
+        assertTrue(refused.contains("Haptics.reject(anchor())"))
+        assertTrue(refused.contains("CommandFailures.speak(activity(), context, text)"))
+    }
+
     /** A command which worked is shown by its card and felt, not told in a message ahead of the answer. */
     @Test
     fun noCommandIsEchoedInAMessage() {
-        val echo = Regex("R\\.string\\.(switch_on|switch_off|blind_|set_level_switch|favorite_added|favorite_removed|state_set)")
+        // the call and its string may be on different lines
+        val echo = Regex(
+            "showSnackbar\\([^;]*?R\\.string\\.(switch_on|switch_off|blind_|set_level_switch|favorite_added|favorite_removed|state_set)"
+        )
         val pages = listOf(
             "fragments/Switches.java", "fragments/Dashboard.java", "fragments/Plan.java", "fragments/Scenes.java",
             "fragments/SensorCardsFragment.kt", "ui/device/color/ColorCommands.kt"
         )
         for (page in pages) {
             val source = source(page)
-            val told = source.lines().filter { it.contains("showSnackbar(") && echo.containsMatchIn(it) }
+            val told = echo.findAll(source).map { it.value }.toList()
             assertTrue("$page $told", told.isEmpty())
             assertTrue(page, source.contains("Haptics."))
         }

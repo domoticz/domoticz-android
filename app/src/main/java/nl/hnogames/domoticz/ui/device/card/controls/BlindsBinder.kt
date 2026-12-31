@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.device.card.controls
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import com.google.android.material.button.MaterialButton
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.device.DeviceControl
 import nl.hnogames.domoticz.ui.device.DeviceUiModel
@@ -27,5 +28,6 @@ object BlindsBinder : ControlBinder<DeviceControl.Blinds> {
         up.setOnClickListener { send(control, Action.OPEN) }
         stop.setOnClickListener { send(control, Action.STOP) }
         down.setOnClickListener { send(control, Action.CLOSE) }
+        TakenButton.bind(stop as MaterialButton, model.key, nl.hnogames.domoticzapi.R.drawable.dz_stop)
     }
 }

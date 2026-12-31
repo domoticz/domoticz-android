@@ -267,6 +267,12 @@ object AppMessages {
         shown = Shown(bar, message, owner, duration, SystemClock.elapsedRealtime(), text, callback != null)
     }
 
+    /** What may be said aloud of [text]: the same as a bar would show of it now. */
+    internal fun spoken(context: Context, text: String): String {
+        val app = context.applicationContext
+        return MessageRules.spoken(isLocked(), text, hosts(app), app.getString(R.string.server_error_no_message))
+    }
+
     /** The app lock of the screen in front, or of the main screen while there is none. */
     internal fun isLocked(): Boolean {
         val resumed = screen.get()

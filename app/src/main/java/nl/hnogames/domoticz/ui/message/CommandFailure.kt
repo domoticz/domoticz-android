@@ -12,10 +12,13 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** Why a command did not succeed. [reason] is what Domoticz itself said, often empty. */
 data class CommandFailure(val kind: Kind, val reason: String = "") {
-    enum class Kind { WRONG_CODE, NO_RIGHTS, REFUSED, NOT_SENT, NO_ANSWER }
+    enum class Kind { WRONG_CODE, NO_RIGHTS, REFUSED, SIGN_IN, UNENCRYPTED, NOT_SENT, NO_ANSWER }
 
     /** The command may have run, so the device is read again before its card is believed. */
     val mayHaveRun: Boolean get() = kind == Kind.NO_ANSWER
@@ -33,7 +36,7 @@ data class CommandFailure(val kind: Kind, val reason: String = "") {
 
         /**
          * The failure of a command without a reply. "Not sent" is only said when that is certain: no route, an unknown
-         * host or a refused connection. A timeout and everything unclear is "no answer".
+         * host, a refused connection or one which was not trusted. A timeout and everything unclear is "no answer".
          */
         @JvmStatic
         fun ofError(error: Throwable?): CommandFailure {
@@ -44,14 +47,16 @@ data class CommandFailure(val kind: Kind, val reason: String = "") {
             }
             val status = (error as? VolleyError)?.networkResponse?.statusCode ?: 0
             val kind = when {
-                causes.any { it is SignInNeededException } -> Kind.REFUSED
+                causes.any { it is SignInNeededException } -> Kind.SIGN_IN
                 causes.any {
                     it is AuthFailureError || it.message?.contains("authentication challenge") == true
                 } -> Kind.NO_RIGHTS
                 causes.any { it is TimeoutError || it is SocketTimeoutException || isTimedOut(it) } -> Kind.NO_ANSWER
+                causes.any { it is PlainHttpRefusedException } -> Kind.UNENCRYPTED
+                // a failed handshake or certificate check ends the connection before the request goes out
                 causes.any {
                     it is UnknownHostException || it is ConnectException || it is NoRouteToHostException ||
-                        it is PlainHttpRefusedException
+                        it is SSLHandshakeException || it is SSLPeerUnverifiedException || it is CertificateException
                 } -> Kind.NOT_SENT
                 // 408 is a timeout, and after a 5xx (a proxy's gateway timeout too) the command may have run
                 status in 400..499 && status != 408 -> Kind.REFUSED

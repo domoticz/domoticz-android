@@ -24,6 +24,8 @@ object CommandFailures {
         CommandFailure.Kind.REFUSED ->
             if (failure.reason.isEmpty() && refused != 0) context.getString(refused)
             else ServerErrors.text(context, failure.reason)
+        CommandFailure.Kind.SIGN_IN -> context.getString(nl.hnogames.domoticzapi.R.string.sign_in_needed)
+        CommandFailure.Kind.UNENCRYPTED -> context.getString(nl.hnogames.domoticzapi.R.string.error_plain_http)
         CommandFailure.Kind.NOT_SENT -> context.getString(R.string.command_not_sent)
         CommandFailure.Kind.NO_ANSWER -> context.getString(R.string.command_no_answer)
     }
@@ -38,7 +40,12 @@ object CommandFailures {
         )
         AppMessages.show(context, message, anchor)
         Haptics.reject(anchor)
-        if (host is MainActivity) host.Talk(text)
+        speak(host, context, text)
+    }
+
+    /** With the app's speech option on, says [text] as far as the bar would show it: no address, locked no reason. */
+    fun speak(host: Activity?, context: Context, text: String) {
+        if (host is MainActivity) host.Talk(AppMessages.spoken(context, text))
     }
 
     /**

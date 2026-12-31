@@ -371,7 +371,8 @@ class SensorRun(
             noteUnchangedAddress(context, sensor, device.sent, value)
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
-            val wrong = on != null && on != (value.nvalue == 1)
+            // not for the car: what the phone says of it can be hours old
+            val wrong = !sensor.car && on != null && on != (value.nvalue == 1)
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
                 ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
                 ?: SendPlan.forced(sensor, force)

@@ -27,6 +27,9 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.ui.Haptics;
+import nl.hnogames.domoticz.ui.device.DeviceKey;
+import nl.hnogames.domoticz.ui.device.KeySource;
+import nl.hnogames.domoticz.ui.device.card.TakenMarks;
 import nl.hnogames.domoticz.ui.message.CommandAnswer;
 import nl.hnogames.domoticz.ui.message.CommandFailure;
 import nl.hnogames.domoticz.ui.message.CommandFailures;
@@ -380,6 +383,9 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
             @Override
             protected void taken(String result) {
                 Haptics.taken(getActivity(), frameLayout, mContext.getString(action ? R.string.switch_on : R.string.switch_off), mContext.getString(action ? R.string.announce_on : R.string.announce_off));
+                // a group shows its state on its card
+                if (!DomoticzValues.Scene.Type.GROUP.equalsIgnoreCase(clickedScene.getType()))
+                    TakenMarks.taken(new DeviceKey(KeySource.SCENE, clickedScene.getIdx()));
                 processScenes();
             }
 
