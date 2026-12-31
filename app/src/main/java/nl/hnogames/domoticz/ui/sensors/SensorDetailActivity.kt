@@ -83,13 +83,13 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         findViewById<View>(R.id.remove).setOnClickListener { removal.start(sensor) }
         findViewById<RadioGroup>(R.id.change_group).setOnCheckedChangeListener { _, checked ->
             val factor = factors[checked] ?: return@setOnCheckedChangeListener
-            val options = store.state()?.options(sensor) ?: return@setOnCheckedChangeListener
-            if (options.factor != factor) store.setOptions(sensor, options.copy(factor = factor))
+            val state = store.state() ?: return@setOnCheckedChangeListener
+            SensorsModel.factorChange(state, sensor, factor)?.let { store.setOptions(sensor, it) }
         }
         findViewById<MaterialSwitch>(R.id.wifi_only).setOnCheckedChangeListener { _, on ->
-            val options = store.state()?.options(sensor) ?: return@setOnCheckedChangeListener
-            if (options.wifiOnly == on) return@setOnCheckedChangeListener
-            store.setOptions(sensor, options.copy(wifiOnly = on))
+            val state = store.state() ?: return@setOnCheckedChangeListener
+            val options = SensorsModel.wifiChange(state, sensor, on) ?: return@setOnCheckedChangeListener
+            store.setOptions(sensor, options)
             // what was held back goes now
             if (!on && store.state()?.on == true) SensorScheduler.runNow(this)
         }
@@ -130,6 +130,10 @@ class SensorDetailActivity : AppCompatAssistActivity() {
 
         readings.openHealth(SensorsModel.openHealth(state, SensorsModel.serverToUse(state.server, servers), servers))
         val seen = readings.seen(sensor)
+        val partner = sensor.partner
+        val partnerDevice = partner?.let { other ->
+            SensorsModel.target(state.server, servers)?.let { store.record(it, servers) }?.devices?.get(other)
+        }
         val value = SensorsModel.shown(sensor, seen?.value, device?.sent)
         text(
             R.id.value_now,
@@ -168,6 +172,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
             R.id.value_sent,
             if (SensorsModel.waitsForWifi(
                     state, sensor, device, seen?.value, SensorWorker.onWifi(this), System.currentTimeMillis(),
+                    partnerDevice, partner?.let { readings.seen(it)?.value },
                 )
             ) {
                 getString(R.string.sensors_waiting_wifi)
@@ -182,10 +187,10 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         factors.entries.firstOrNull { it.value == options.factor }?.let {
             findViewById<RadioGroup>(R.id.change_group).check(it.key)
         }
-        findViewById<MaterialSwitch>(R.id.wifi_only).isChecked = options.wifiOnly
+        findViewById<MaterialSwitch>(R.id.wifi_only).isChecked = state.wifiOnly(sensor)
         showBlock()
         if (sensor.health != null) showNote()
-        readings.want(listOf(sensor))
+        readings.want(listOfNotNull(sensor, partner))
     }
 
     /** The sensor's note, with what its history keeps and how this phone reads it. */

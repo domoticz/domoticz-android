@@ -37,6 +37,33 @@ class PendingMessageTest {
     }
 
     @Test
+    fun behindAScreenItsTimeStartsWhenThatIsGone() {
+        pending.put(message, left, behind = true)
+        now += PendingMessage.BEHIND_MS - 1
+        pending.uncovered()
+        now += PendingMessage.LIFE_MS - 1
+        // a second screen which comes to the front does not start it over
+        pending.uncovered()
+        assertSame(message, pending.take(next, false))
+
+        pending.put(message, left, behind = true)
+        pending.uncovered()
+        now += PendingMessage.LIFE_MS
+        assertNull(pending.take(next, false))
+    }
+
+    @Test
+    fun behindAScreenItDoesNotWaitForEver() {
+        pending.put(message, left, behind = true)
+        now += PendingMessage.BEHIND_MS
+        pending.uncovered()
+        assertNull(pending.take(next, false))
+        pending.put(message, left, behind = true)
+        now += PendingMessage.BEHIND_MS
+        assertNull(pending.take(next, false))
+    }
+
+    @Test
     fun aNewerOneTakesItsPlace() {
         val newer = AppMessage("Removed")
         pending.put(message, left)

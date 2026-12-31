@@ -81,7 +81,11 @@ sealed class SensorReading {
     class Moment(val text: String, val instant: String?) : SensorReading()
 
     /** A number without decimals. */
-    class Whole(val value: Long) : SensorReading()
+    class Whole(
+        val value: Long,
+        /** When it was measured, for the numbers which have to be of one measurement. */
+        val measuredAt: String? = null,
+    ) : SensorReading()
 
     /**
      * A text as the phone gives it: without control characters, trimmed and cut at [MAX] characters. It can name
@@ -112,7 +116,10 @@ class SensorValue(
     val accuracy: Float = 0f,
     /** Gives way to what was sent before. Not stored. */
     val unsure: Boolean = false,
-    /** Where this address was looked up, or which moment a time tells, kept with what was sent. */
+    /**
+     * Where this address was looked up, which moment a time tells, or when a number of a pair was measured; kept with
+     * what was sent.
+     */
     val addressAt: String? = null,
 ) {
     /** What a threshold looks at; an svalue can hold more than the number, as "1013.2;1" does. */
@@ -141,7 +148,7 @@ object SensorEncoder {
         DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
             // the battery gives power or takes it, and a signal in dBm is below zero
             ?.takeIf { BigDecimal(it).signum() >= 0 || sensor in MAY_BE_NEGATIVE }
-            ?.let { SensorValue(0, it) }
+            ?.let { SensorValue(0, it, addressAt = (reading as? SensorReading.Whole)?.measuredAt) }
         DeviceShape.LUX -> whole(reading)?.takeIf { !it.startsWith("-") }?.let { SensorValue(0, it) }
         // the forecast which Domoticz wants behind the pressure is not told
         DeviceShape.BAROMETER -> decimal(reading)?.takeIf { BigDecimal(it).signum() > 0 }?.let { SensorValue(0, "$it;1") }

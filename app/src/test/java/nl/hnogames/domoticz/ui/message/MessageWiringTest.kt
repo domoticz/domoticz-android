@@ -64,10 +64,21 @@ class MessageWiringTest {
         assertTrue(resumed.indexOf("return") < resumed.indexOf("screen = WeakReference(activity)"))
         // bars and toasts both end in these two places
         val deliver = messages.substringAfter("private fun deliver(").substringBefore("internal fun spoken(")
-        assertTrue(deliver.indexOf("if (aside.get() != null) return") in 0 until deliver.indexOf("toast("))
+        val held = "asideInFront()?.let { return hold("
+        assertTrue(deliver.indexOf(held) in 0 until deliver.indexOf("toast("))
         val stopped = messages.substringAfter("fun stopped(activity").substringBefore("fun sheetShown(")
-        assertTrue(stopped.indexOf("if (aside.get() != null) return") in 0 until stopped.indexOf("toast("))
-        assertTrue(stopped.contains("if (aside.get() === activity) aside.clear()"))
+        assertTrue(stopped.indexOf(held) in 0 until stopped.indexOf("toast("))
+        assertTrue(Regex("""if \(aside\.get\(\) === activity\) \{\s+aside\.clear\(\)""").containsMatchIn(stopped))
+        // what waits lives on from when the screen is gone, and keeps its callback
+        assertTrue(stopped.contains("if (!activity.isChangingConfigurations) pending.uncovered()"))
+        assertTrue(Regex("""aside\.clear\(\)\s+pending\.uncovered\(\)""").containsMatchIn(resumed))
+        assertTrue(deliver.contains("hold(message, it, callback)"))
+        val flush = messages.substringAfter("private fun flush()").substringBefore("fun offer(")
+        assertTrue(flush.contains("deliver(activity.applicationContext, message, null, callback,"))
+        // split screen: a screen of the app can have the focus while the other one was resumed last
+        val front = messages.substringAfter("private fun asideInFront()").substringBefore("private fun hold(")
+        assertTrue(front.contains("screen.get()?.hasWindowFocus() == true"))
+        assertTrue(front.contains("lockable.get()?.hasWindowFocus() == true"))
     }
 
     @Test

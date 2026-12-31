@@ -308,7 +308,7 @@ class SensorRun(
 
     /** Whether the user's choice keeps the value back on this connection. It stays due. */
     private fun waitsForWifi(state: SensorState, sensor: PhoneSensor) =
-        sensor.mayWaitForWifi && state.options(sensor).wifiOnly && !onWifi()
+        sensor.mayWaitForWifi && state.wifiOnly(sensor) && !onWifi()
 
     /** What the gate says, and the address which it looked at: the only one the value may then go to. */
     private class Passage(val block: SensorBlock?, val origin: String? = null)
@@ -386,7 +386,7 @@ class SensorRun(
             // not for the car, as what the phone says of it can be hours old, nor for the watch
             val wrong = !sensor.neverRepeated && on != null && on != (value.nvalue == 1)
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
-                ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
+                ?: dueByValue(state, devices, sensor, value, now)
                 ?: SendPlan.forced(sensor, force)
                 ?: return@mapNotNull null
             Pending(sensor, ref, value, due, device)
@@ -396,6 +396,19 @@ class SensorRun(
         val probe = probe(context, verified)
         if (probe == null) settle(context)
         return listOfNotNull(probe)
+    }
+
+    /** [SendPlan.due], and [SendPlan.dueWithPartner] while the partner may go out too. */
+    private fun dueByValue(
+        state: SensorState, devices: Map<PhoneSensor, StoredDevice>, sensor: PhoneSensor, value: SensorValue, now: Long,
+    ): SendPlan.Due? {
+        val sent = devices[sensor]?.sent
+        SendPlan.due(sensor, sent, value, now, state.options(sensor).factor)?.let { return it }
+        val partner = sensor.partner?.takeIf { it in open } ?: return null
+        val other = devices[partner] ?: return null
+        return SendPlan.dueWithPartner(sent, value, other.sent) {
+            value(partner, other.sent)?.let { SendPlan.due(partner, other.sent, it, now, state.options(partner).factor) }
+        }
     }
 
     /**
@@ -433,7 +446,7 @@ class SensorRun(
         val waiting = context.record().devices.any { (sensor, device) ->
             sensor in open && device.refusals > 0 && device.problem != DeviceProblem.FORBIDDEN &&
                 value(sensor, device.sent)?.let {
-                    SendPlan.due(sensor, device.sent, SendPlan.settled(it, device.sent), now, state.options(sensor).factor)
+                    dueByValue(state, context.record().devices, sensor, SendPlan.settled(it, device.sent), now)
                 } == SendPlan.Due.CHANGED
         }
         if (!waiting) context.save { it.heardAgain() }
@@ -465,6 +478,7 @@ class SensorRun(
         var probed = false
         var accepted = false
         var redirected = false
+        val taken = HashSet<PhoneSensor>()
         val queue = ArrayDeque(order)
         try {
             while (true) {
@@ -483,7 +497,11 @@ class SensorRun(
                 val sensor = next.sensor
                 val ref = next.ref
                 val value = next.value
-                if (left == 0 || context.outOfTime()) break
+                if (left == 0 || context.outOfTime()) {
+                    // the run ends between the two numbers of one measurement: the other one goes at once
+                    if ((queue + next).any { it.sensor.partner in taken }) followUp()
+                    break
+                }
                 if (!context.sends(sensor)) continue
                 val state = context.state()
                 if (waitsForWifi(state, sensor)) continue
@@ -548,6 +566,7 @@ class SensorRun(
                 }
                 errorsInRow = 0
                 accepted = true
+                taken += sensor
                 sent++
                 // a device which the server answered with an error gets through again: the others need not wait either
                 val recovered = next.device.refusals > 0 && context.record().silent

@@ -15,6 +15,14 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.HealthGroup
 import nl.hnogames.domoticz.ui.sheet.AppBottomSheet
 
+/** What a warning for [group] says is sent. */
+internal fun healthData(group: HealthGroup): Int = when (group) {
+    HealthGroup.ACTIVITY -> R.string.sensors_health_data_activity
+    HealthGroup.SLEEP -> R.string.sensors_health_data_sleep
+    HealthGroup.BODY -> R.string.sensors_health_data_body
+    HealthGroup.MEDICAL -> R.string.sensors_health_data_medical
+}
+
 /**
  * The warning before health data goes to a server: what is sent, to which server, who sees it and how it is removed.
  * Only the button counts as yes. Health Connect's own question comes after it.
@@ -34,7 +42,7 @@ class HealthWarningSheet : AppBottomSheet() {
         view.findViewById<TextView>(R.id.permission_why).text =
             getString(
                 R.string.sensors_health_warning_text, requireArguments().getString(ARG_NAME),
-                getString(data()),
+                getString(healthData(group())),
             )
         view.findViewById<TextView>(R.id.permission_denied).visibility = View.GONE
         view.findViewById<TextView>(R.id.permission_positive).apply {
@@ -47,12 +55,9 @@ class HealthWarningSheet : AppBottomSheet() {
         }
     }
 
-    /** What the group of this warning sends. */
-    private fun data(): Int = when (requireArguments().getString(ARG_GROUP)) {
-        HealthGroup.SLEEP.id -> R.string.sensors_health_data_sleep
-        HealthGroup.BODY.id -> R.string.sensors_health_data_body
-        HealthGroup.MEDICAL.id -> R.string.sensors_health_data_medical
-        else -> R.string.sensors_health_data_activity
+    private fun group(): HealthGroup {
+        val id = requireArguments().getString(ARG_GROUP)
+        return HealthGroup.values().first { it.id == id }
     }
 
     override fun onCancel(dialog: DialogInterface) {

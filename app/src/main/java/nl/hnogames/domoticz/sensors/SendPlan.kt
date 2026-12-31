@@ -53,6 +53,17 @@ object SendPlan {
         return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
     }
 
+    /**
+     * For a number with a [partner][PhoneSensor.partner] which is not [due] by itself: also due when its device holds
+     * another measurement than [value] and either the two devices differ, which is a half which did not get through,
+     * or the partner is due.
+     */
+    fun dueWithPartner(sent: Sent?, value: SensorValue, partnerSent: Sent?, partnerDue: () -> Due?): Due? {
+        if (sent == null || sent.addressAt == value.addressAt) return null
+        if (partnerSent != null && partnerSent.addressAt != sent.addressAt) return Due.CHANGED
+        return partnerDue()
+    }
+
     /** A forced run also sends a number which did not move, but never one of the car or the watch. */
     fun forced(sensor: PhoneSensor, force: Boolean): Due? =
         Due.HEARTBEAT.takeIf { force && sensor.threshold != null && !sensor.neverRepeated }

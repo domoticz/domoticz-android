@@ -55,6 +55,9 @@ object AppMessages {
     private val sheets = ArrayList<WeakReference<DialogFragment>>()
     private var shown: Shown? = null
     private val pending = PendingMessage(SystemClock::elapsedRealtime)
+
+    /** The bar's callback of a message which waits behind a [NotTheApp] screen. */
+    private var heldCallback: Pair<AppMessage, Snackbar.Callback?>? = null
     private var focusWatch: Pair<View, ViewTreeObserver.OnWindowFocusChangeListener>? = null
 
     /**
@@ -127,9 +130,13 @@ object AppMessages {
             focusWatch = view to listener
             return
         }
-        val message = pending.take(activity, isLocked()) ?: return
+        val message = pending.take(activity, isLocked())
+        val callback = heldCallback?.takeIf { it.first === message }?.second
+        // taken or expired
+        if (pending.isEmpty) heldCallback = null
+        if (message == null) return
         try {
-            deliver(activity.applicationContext, message, null, null, MessageRules.duration(message))
+            deliver(activity.applicationContext, message, null, callback, MessageRules.duration(message))
         } catch (e: RuntimeException) {
             Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
         }
@@ -177,6 +184,7 @@ object AppMessages {
             return
         }
         aside.clear()
+        pending.uncovered()
         screen = WeakReference(activity)
         if (activity is MainActivity) lockable = WeakReference(activity)
         flush()
@@ -189,13 +197,17 @@ object AppMessages {
 
     /** The screen is covered or closed: a message it could hardly show is told again as a toast. */
     fun stopped(activity: Activity) {
-        if (aside.get() === activity) aside.clear()
+        if (aside.get() === activity) {
+            aside.clear()
+            // one which is being made again is still in the way
+            if (!activity.isChangingConfigurations) pending.uncovered()
+        }
         val last = shown ?: return
         if (last.owner !== activity) return
         shown = null
         if (!last.bar.isShownOrQueued || SystemClock.elapsedRealtime() - last.at >= UNREAD_MS) return
         // nor as a toast over a screen which others can open
-        if (aside.get() != null) return
+        asideInFront()?.let { return hold(last.message, it) }
         toast(activity.applicationContext, last.text, last.duration)
     }
 
@@ -235,8 +247,8 @@ object AppMessages {
         app: Context, message: AppMessage, near: View?, callback: Snackbar.Callback?, duration: Int,
         asToast: Boolean = false,
     ) {
-        // not even a toast, which would lie over it
-        if (aside.get() != null) return
+        // not even a toast, which would lie over it: it waits for a screen of the app
+        asideInFront()?.let { return hold(message, it, callback) }
         var text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
         if (text.isBlank()) return
         val activity = screen.get()?.takeUnless { it.isFinishing || it.isDestroyed }
@@ -296,6 +308,20 @@ object AppMessages {
     internal fun isLocked(): Boolean {
         val resumed = screen.get()
         return (if (resumed != null) resumed as? MainActivity else lockable.get())?.isAppLocked == true
+    }
+
+    /**
+     * The [NotTheApp] screen which is in front. In split screen a screen of the app can get the focus back without
+     * being resumed, so that counts too.
+     */
+    private fun asideInFront(): Activity? = aside.get()?.takeUnless {
+        screen.get()?.hasWindowFocus() == true || lockable.get()?.hasWindowFocus() == true
+    }
+
+    private fun hold(message: AppMessage, front: Activity, callback: Snackbar.Callback? = null) {
+        heldCallback = message to callback
+        pending.put(message, front, behind = true)
+        flush()
     }
 
     private fun toast(app: Context, text: String, duration: Int) {

@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.sensors.source.BatteryRaw
 import nl.hnogames.domoticz.sensors.source.NetworkRaw
 import nl.hnogames.domoticz.sensors.source.PhoneSource
 import nl.hnogames.domoticz.sensors.source.FakeWatch
+import nl.hnogames.domoticz.sensors.source.HealthSource
 import nl.hnogames.domoticz.sensors.source.RunWatch
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.WatchStatus
@@ -24,6 +25,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import nl.hnogames.domoticz.ui.sensors.SensorsModel
+import org.json.JSONObject
 import org.junit.Before
 import org.junit.Test
 import java.util.Random
@@ -210,7 +213,174 @@ class SensorRunTest {
             override fun event(sensor: PhoneSensor) = car[sensor]
         },
         watch = RunWatch(watch) {},
+        health = object : HealthSource {
+            override fun reading(kind: HealthKind): SensorReading? = when (kind) {
+                HealthKind.SYSTOLIC_PRESSURE -> systolic
+                HealthKind.DIASTOLIC_PRESSURE -> diastolic
+                else -> null
+            }?.let { SensorReading.Whole(it, measuredAt) }
+        },
     )
+
+    private var systolic: Long? = null
+    private var diastolic: Long? = null
+    private var measuredAt = "first"
+
+    private val systolicSensor = PhoneSensor.LAST_SYSTOLIC_PRESSURE
+    private val diastolicSensor = PhoneSensor.LAST_DIASTOLIC_PRESSURE
+
+    private fun measure(upper: Long, lower: Long, at: String) {
+        systolic = upper
+        diastolic = lower
+        measuredAt = at
+        now += 60_000
+        server.updates.clear()
+    }
+
+    /** Only the two pressures, 120 over 80 sent. */
+    private fun pressure() {
+        PhoneSensor.values().forEach { store.setChoice(it, it == systolicSensor || it == diastolicSensor) }
+        needs = { SensorNeeds() }
+        measure(120, 80, "first")
+        run()
+        assertEquals(setOf("0|120", "0|80"), pressures())
+    }
+
+    private fun pressures() = server.updates.map { it.second }.toSet()
+
+    @Test
+    fun bothPressuresGoWhenOnlyOneMovedEnough() {
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5))
+        pressure()
+        measure(130, 81, "second")
+        run()
+        assertEquals(setOf("0|130", "0|81"), pressures())
+        now += 60_000
+        server.updates.clear()
+        run()
+        assertTrue(server.updates.isEmpty())
+    }
+
+    @Test
+    fun aNewMeasurementWhichMovedNeitherSendsNothing() {
+        store.setOptions(systolicSensor, SensorOptions(factor = 5))
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5))
+        pressure()
+        measure(121, 81, "second")
+        run()
+        assertTrue(server.updates.isEmpty())
+    }
+
+    @Test
+    fun aPressureWhichDidNotGetThroughFollowsAlsoWhenItBarelyMoved() {
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5))
+        pressure()
+        measure(130, 81, "second")
+        server.redirected = idx(diastolicSensor)
+        run()
+        assertEquals(setOf("0|130"), pressures())
+        server.redirected = null
+        now += 60_000
+        server.updates.clear()
+        run()
+        assertEquals(setOf("0|81"), pressures())
+    }
+
+    @Test
+    fun aSplitPairIsSentAgainAsOneWithALaterMeasurement() {
+        store.setOptions(systolicSensor, SensorOptions(factor = 5))
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5))
+        pressure()
+        measure(130, 87, "second")
+        server.redirected = idx(diastolicSensor)
+        run()
+        server.redirected = null
+        measure(131, 82, "third")
+        run()
+        assertEquals(setOf("0|131", "0|82"), pressures())
+    }
+
+    @Test
+    fun wiFiOnlyOfOnePressureHoldsBoth() {
+        pressure()
+        store.setOptions(diastolicSensor, SensorOptions(wifiOnly = true))
+        assertTrue(store.state()!!.options(systolicSensor).wifiOnly)
+        wifi = false
+        measure(130, 85, "second")
+        run()
+        assertTrue(server.updates.isEmpty())
+        wifi = true
+        now += 60_000
+        run()
+        assertEquals(setOf("0|130", "0|85"), pressures())
+    }
+
+    @Test
+    fun theLimitOfARunLeavesNoPressureBehind() {
+        pressure()
+        limits = RunLimits(updates = 1)
+        measure(130, 85, "second")
+        run()
+        assertEquals(1, server.updates.size)
+        assertEquals(1, followUps)
+        run()
+        assertEquals(setOf("0|130", "0|85"), pressures())
+        assertEquals(1, followUps)
+    }
+
+    /** As stored before the two shared "Only on Wi-Fi": only the diastolic one holds it. */
+    private fun wifiOnlyOfDiastolicAlone() {
+        pressure()
+        store.setOptions(diastolicSensor, SensorOptions(wifiOnly = true))
+        val stored = JSONObject(prefs.value!!)
+        stored.getJSONObject("options").getJSONObject(systolicSensor.id).put("wifiOnly", false)
+        prefs.value = stored.toString()
+        assertFalse(store.state()!!.options(systolicSensor).wifiOnly)
+    }
+
+    @Test
+    fun theSwitchOfTheOtherPressureTurnsWiFiOnlyOff() {
+        wifiOnlyOfDiastolicAlone()
+        val state = store.state()!!
+        assertNull(SensorsModel.wifiChange(state, systolicSensor, true))
+        store.setOptions(systolicSensor, SensorsModel.wifiChange(state, systolicSensor, false)!!)
+        assertFalse(store.state()!!.wifiOnly(systolicSensor))
+        assertFalse(store.state()!!.wifiOnly(diastolicSensor))
+    }
+
+    @Test
+    fun aFactorOfTheOtherPressureKeepsWiFiOnly() {
+        wifiOnlyOfDiastolicAlone()
+        store.setOptions(systolicSensor, SensorsModel.factorChange(store.state()!!, systolicSensor, 5)!!)
+        assertTrue(store.state()!!.options(systolicSensor).wifiOnly)
+        assertTrue(store.state()!!.options(diastolicSensor).wifiOnly)
+        assertEquals(5, store.state()!!.options(systolicSensor).factor)
+    }
+
+    @Test
+    fun aPressureDueOnlyByItsPartnerIsSaidToWaitForWiFi() {
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5))
+        pressure()
+        store.setOptions(diastolicSensor, SensorOptions(factor = 5, wifiOnly = true))
+        val devices = record().devices
+        fun waits(upper: String) = SensorsModel.waitsForWifi(
+            store.state()!!, diastolicSensor, devices[diastolicSensor], SensorValue(0, "81", addressAt = "second"),
+            false, now, devices[systolicSensor], SensorValue(0, upper, addressAt = "second"),
+        )
+        assertTrue(waits("130"))
+        // neither moved enough
+        store.setOptions(systolicSensor, SensorOptions(factor = 5, wifiOnly = true))
+        assertFalse(waits("121"))
+    }
+
+    @Test
+    fun aPressureWithoutItsPartnerGoesOnItsOwn() {
+        pressure()
+        store.setChoice(diastolicSensor, false)
+        measure(130, 85, "second")
+        run()
+        assertEquals(setOf("0|130"), pressures())
+    }
 
     private val watch = FakeWatch()
 

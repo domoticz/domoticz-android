@@ -15,6 +15,7 @@ import nl.hnogames.domoticz.sensors.source.HealthProblem
 import nl.hnogames.domoticz.sensors.SensorBackoff
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorIdentity
+import nl.hnogames.domoticz.sensors.SensorOptions
 import nl.hnogames.domoticz.sensors.SensorPolicy
 import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.Moment
@@ -301,7 +302,10 @@ object SensorsModel {
                 // one which is off may lack its permission only
                 seen != null && seen.value == null && !sensor.location && !sensor.kept && !sensor.watch && sensor.health == null && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
-                chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
+                chosen && waitsForWifi(
+                    state, sensor, device, seen?.value, onWifi, now,
+                    sensor.partner?.let { known.devices[it] }, sensor.partner?.let { read(it)?.value },
+                ) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && sensor in state.notListening -> SensorStatus.NOT_LISTENING
                 state.on && chosen && sensor.needsHome && state.noHome -> SensorStatus.NO_HOME
                 state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
@@ -466,16 +470,33 @@ object SensorsModel {
 
     /**
      * Whether "Only on Wi-Fi" keeps back a value which would be sent now, or the device which it would go to, as none
-     * is made while the value may not go.
+     * is made while the value may not go. [partnerDevice] and [partnerValue] are of the
+     * [partner][PhoneSensor.partner], which can make a value due.
      */
     fun waitsForWifi(
         state: SensorState, sensor: PhoneSensor, device: StoredDevice?, value: SensorValue?, onWifi: Boolean, now: Long,
+        partnerDevice: StoredDevice? = null, partnerValue: SensorValue? = null,
     ): Boolean {
-        if (onWifi || !state.on || !sensor.mayWaitForWifi || !state.options(sensor).wifiOnly) return false
+        if (onWifi || !state.on || !sensor.mayWaitForWifi || !state.wifiOnly(sensor)) return false
         if (device?.ref == null) return true
         val next = value ?: return false
-        return SendPlan.due(sensor, device.sent, next, now, state.options(sensor).factor) != null
+        if (SendPlan.due(sensor, device.sent, next, now, state.options(sensor).factor) != null) return true
+        val partner = sensor.partner?.takeIf { state.chosen(it) && partnerDevice?.ref != null } ?: return false
+        return SendPlan.dueWithPartner(device.sent, next, partnerDevice?.sent) {
+            partnerValue?.let {
+                SendPlan.due(partner, partnerDevice?.sent, it, now, state.options(partner).factor)
+            }
+        } != null
     }
+
+    /** What a page stores for a chosen [factor], null when nothing changes. Wi-Fi stays as the switch shows it. */
+    fun factorChange(state: SensorState, sensor: PhoneSensor, factor: Int): SensorOptions? =
+        state.options(sensor).takeIf { it.factor != factor }
+            ?.copy(factor = factor, wifiOnly = state.wifiOnly(sensor))
+
+    /** The same for the "Only on Wi-Fi" switch, which also shows what the partner holds. */
+    fun wifiChange(state: SensorState, sensor: PhoneSensor, on: Boolean): SensorOptions? =
+        if (state.wifiOnly(sensor) == on) null else state.options(sensor).copy(wifiOnly = on)
 
     private fun banner(
         state: SensorState, record: ServerRecord, serverGone: Boolean, paused: Boolean, late: Boolean, held: Boolean,

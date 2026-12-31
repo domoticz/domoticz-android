@@ -280,6 +280,18 @@ enum class PhoneSensor(
     /** The free sensors are on once the feature is; the others only when chosen. */
     val defaultOn: Boolean get() = !premium
 
+    /**
+     * The other number of the same measurement. One which is sent takes the other along when that holds an older
+     * measurement, and "Only on Wi-Fi" of either holds both back. A refusal of the server or a wait after an error can
+     * still leave one of them behind for a while.
+     */
+    val partner: PhoneSensor?
+        get() = when (this) {
+            LAST_SYSTOLIC_PRESSURE -> LAST_DIASTOLIC_PRESSURE
+            LAST_DIASTOLIC_PRESSURE -> LAST_SYSTOLIC_PRESSURE
+            else -> null
+        }
+
     /** Not for what tells about the connection: held back away from Wi-Fi it would never say that Wi-Fi is gone. */
     val mayWaitForWifi: Boolean
         get() = when (this) {

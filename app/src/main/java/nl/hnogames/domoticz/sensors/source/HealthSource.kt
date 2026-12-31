@@ -139,6 +139,10 @@ fun lastReading(kind: HealthKind, value: Double): SensorReading? = when {
     else -> SensorReading.Decimal(value)
 }
 
+/** A number of a blood pressure, with the moment which tells that both are of one measurement. */
+private fun pressureReading(kind: HealthKind, value: Double, at: Instant): SensorReading? =
+    (lastReading(kind, value) as? SensorReading.Whole)?.let { SensorReading.Whole(it.value, at.toString()) }
+
 /** A value of the last night, in the unit of its sensor; null when the night does not tell it. */
 fun sleepReading(kind: HealthKind, sleep: SleepSums, zone: ZoneId): SensorReading? {
     fun minutes(value: Long?) = value?.let { SensorReading.Whole(it) }
@@ -221,7 +225,7 @@ class LinkHealth(
         if (kind.pressure) {
             return pressure(link).then { record ->
                 val value = if (kind == HealthKind.SYSTOLIC_PRESSURE) record.value else record.diastolic
-                value?.let { lastReading(kind, it) }
+                value?.let { pressureReading(kind, it, record.at) }
             }
         }
         if (kind.lastReading) return newest(link, kind).then { lastReading(kind, it.value) }
