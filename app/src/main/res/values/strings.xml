@@ -551,6 +551,8 @@
     <string name="connection_connecting">Connecting to Domoticz</string>
     <string name="connection_last_update">Last update %1$s</string>
     <string name="connection_last_answer">Domoticz last answered %1$s</string>
+    <string name="connection_list_stale">This list is not up to date</string>
+    <string name="connection_age_unknown">Time of the last update unknown</string>
     <string name="app_lock_unreadable">Not all saved servers can be read and this phone has no screen lock. Tap Unlock to open the app.</string>
     <plurals name="app_lock_wait_seconds">
         <item quantity="one">Too many wrong codes. Try again in %1$d second.</item>

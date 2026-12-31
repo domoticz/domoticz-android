@@ -22,6 +22,7 @@ import com.rubengees.easyheaderfooteradapter.EasyHeaderFooterAdapter;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
@@ -266,9 +267,9 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         }
     }
 
-    private void processDevices(ArrayList<DevicesInfo> devicesInfos) {
+    private List<DevicesInfo> processDevices(ArrayList<DevicesInfo> devicesInfos) {
         try {
-            processDevicesInner(devicesInfos);
+            return processDevicesInner(devicesInfos);
         } catch (Exception ex) {
             Log.e("Devices", "processDevices failed", ex);
             busy = false;
@@ -276,10 +277,12 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 mSwipeRefreshLayout.setRefreshing(false);
             if (getView() != null)
                 super.showSpinner(false);
+            return Collections.emptyList();
         }
     }
 
-    private void processDevicesInner(ArrayList<DevicesInfo> devicesInfos) {
+    /** The rows which the page now shows, without the ad. */
+    private List<DevicesInfo> processDevicesInner(ArrayList<DevicesInfo> devicesInfos) {
         extendedStatusSwitches = new ArrayList<>();
         for (DevicesInfo switchInfo : devicesInfos) {
             successHandling(switchInfo.toString(), false);
@@ -300,6 +303,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             super.showSpinner(false);
             if (stale && getView() != null)
                 processDashboard();
+            return Collections.emptyList();
         } else {
             final ArrayList<DevicesInfo> supportedSwitches = new ArrayList<>();
             final List<Integer> appSupportedSwitchesValues = StaticHelper.getDomoticz(mContext).getSupportedSwitchesValues();
@@ -354,6 +358,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             } else {
                 hideSunChip();
             }
+            return supportedSwitches;
         }
     }
 
@@ -998,16 +1003,15 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         SerializableManager.readSerializedWithAge(mContext, cacheKey, new TypeToken<ArrayList<DevicesInfo>>() {
         }.getType(), (SerializableManager.AgedCallback<ArrayList<DevicesInfo>>) (devices, savedAt) -> {
             if (devices != null) {
-                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, devices, savedAt);
-                processDevices(devices);
+                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, processDevices(devices), savedAt);
             }
             try {
                 StaticHelper.getDomoticz(mContext).getDevices(new DevicesReceiver() {
                     @Override
                     public void onReceiveDevices(ArrayList<DevicesInfo> devices1) {
                         SerializableManager.saveSerializable(mContext, devices1, cacheKey);
-                        nl.hnogames.domoticz.ui.connection.KeptList.fresh(Dashboard.this, devices1);
-                        processDevices(devices1);
+                        // the rows on screen count, not the devices: an emptied list must not come back
+                        nl.hnogames.domoticz.ui.connection.KeptList.fresh(Dashboard.this, processDevices(devices1));
                     }
 
                     @Override

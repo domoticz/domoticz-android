@@ -4,6 +4,7 @@ import nl.hnogames.domoticz.utils.ServerErrors
 import nl.hnogames.domoticzapi.Containers.EnergyBalanceInfo
 import nl.hnogames.domoticzapi.Containers.EnergyDashboardInfo
 import nl.hnogames.domoticzapi.Utils.DomoticzStatusException
+import nl.hnogames.domoticzapi.Utils.RequestRules
 
 /** Where the energy screen gets its data. Callbacks arrive on the thread the loader is used on (the main thread). */
 interface EnergySource {
@@ -51,6 +52,8 @@ class EnergyLoader(
     private var lastBalanceAt = 0L
     private val seq = IntArray(Kind.entries.size)
     private val failed = BooleanArray(Kind.entries.size)
+    /** Of the [failed] ones, those which got no answer. */
+    private val silent = BooleanArray(Kind.entries.size)
     private val pastDays = object : LinkedHashMap<String, EnergyBalanceInfo>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, EnergyBalanceInfo>?) = size > PAST_DAYS
     }
@@ -224,6 +227,7 @@ class EnergyLoader(
                 // ERR means the server has no such balance: show the counter estimate. Anything else keeps the old one.
                 val err = e is DomoticzStatusException
                 failed[Kind.BALANCE.ordinal] = !err
+                silent[Kind.BALANCE.ordinal] = RequestRules.wasAnswered(e) == false
                 if (err || day != null) setBalance(null)
             }
             finishChain(token)
@@ -238,6 +242,7 @@ class EnergyLoader(
 
     private fun fail(kind: Kind, e: Throwable, token: Int) {
         failed[kind.ordinal] = true
+        silent[kind.ordinal] = RequestRules.wasAnswered(e) == false
         finishChain(token)
         if (hasData()) publish() else emit(EnergyScreenState.Error(e.message.orEmpty(), ServerErrors.serverMessage(e)))
     }
@@ -265,6 +270,7 @@ class EnergyLoader(
                 cards = cards,
                 refreshing = chainActive || dayLoading,
                 transientError = failed.any { it },
+                unreached = failed.indices.any { failed[it] && silent[it] },
                 day = day,
                 stack = stack,
             )

@@ -7,6 +7,7 @@ import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.sensors.SensorSignIn
+import nl.hnogames.domoticz.utils.SerializableManager
 import nl.hnogames.domoticz.widgets.WidgetUpdateHelper
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -71,6 +72,7 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
     private fun forgetOld(after: ServerInfo) {
         // what was fetched is of the old address or login
         after.setConfigInfo(app, null)
+        SerializableManager.removeListCaches(app, after.serverUniqueId)
         val active = StaticHelper.getServerUtil(app).activeServer
         if (active?.serverUniqueId == after.serverUniqueId) SessionUtil(app).clearSessionCookie()
         WidgetUpdateHelper.requestImmediateReload(app)

@@ -26,6 +26,9 @@ public interface JsonCacheDao {
     @Query("DELETE FROM json_cache WHERE `key` IN (:keys)")
     void deleteKeys(List<String> keys);
 
+    @Query("SELECT `key` FROM json_cache")
+    List<String> keys();
+
     @Query("DELETE FROM json_cache")
     void deleteAll();
 

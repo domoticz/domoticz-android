@@ -44,4 +44,12 @@ class ConnectionWiringTest {
             assertTrue(it, page.contains("if (frameLayout != null && !barTells()) {"))
         }
     }
+
+    @Test
+    fun anEditedServerLosesItsCachedListsAndTheRoomScreenLoadsAgain() {
+        assertTrue(source("ui/servers/ServerEditorViewModel.kt").contains("removeListCaches(app, after.serverUniqueId)"))
+        val room = source("PlanActivity.java")
+        assertTrue(room.contains("ConnectionMonitor.INSTANCE.watch(this,"))
+        assertTrue(room.contains("ConnectionMonitor.INSTANCE.unwatch(this);"))
+    }
 }

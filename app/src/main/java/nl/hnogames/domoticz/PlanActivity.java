@@ -13,9 +13,11 @@ import androidx.fragment.app.FragmentTransaction;
 import java.util.Timer;
 import java.util.TimerTask;
 
+import kotlin.Unit;
 import nl.hnogames.domoticz.app.AppCompatAssistActivity;
 import nl.hnogames.domoticz.fragments.Plan;
 import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticz.ui.connection.ConnectionMonitor;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
 import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.ConfigInfo;
@@ -117,6 +119,23 @@ public class PlanActivity extends AppCompatAssistActivity {
                 return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // no bar here: the page is only loaded again once Domoticz answers
+        ConnectionMonitor.INSTANCE.watch(this, () -> Unit.INSTANCE, () -> {
+            if (dash != null)
+                dash.refreshFragment();
+            return Unit.INSTANCE;
+        });
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        ConnectionMonitor.INSTANCE.unwatch(this);
     }
 
     @Override

@@ -7,8 +7,11 @@ import java.util.WeakHashMap
  * reached ("stale"). [inView] tells the page the user looks at. Main thread only.
  */
 class ShownLists<P : Any>(private val inView: (P) -> Boolean) {
-    /** [at] must not hold on to the page. */
-    private class Entry(var at: () -> Long?) {
+    /** What a page does with an error of its list: tell it, or keep the list, for the first time or again. */
+    enum class Failure { TELL, KEPT, KEPT_BEFORE }
+
+    /** [at] must not hold on to the page. [server] is the one the list is of. */
+    private class Entry(var at: () -> Long?, var server: String) {
         var stale = false
         var tried = false
     }
@@ -19,14 +22,15 @@ class ShownLists<P : Any>(private val inView: (P) -> Boolean) {
     var onChange: (() -> Unit)? = null
 
     /**
-     * The page shows [count] rows of the time [at]. Only an answer of the server ([fromServer]) ends a stale state; a
-     * list from the cache does not.
+     * The page shows [count] rows of [server] of the time [at], 0 for an unknown one. Only an answer of the server
+     * ([fromServer]) ends a stale state; a list from the cache does not.
      */
-    fun shown(page: P, count: Int, fromServer: Boolean, at: () -> Long?) {
+    fun shown(page: P, count: Int, fromServer: Boolean, server: String, at: () -> Long?) {
         if (count <= 0) return gone(page)
-        val entry = pages[page] ?: Entry(at).also { pages[page] = it }
+        val entry = pages[page] ?: Entry(at, server).also { pages[page] = it }
         entry.at = at
-        if (fromServer) {
+        if (fromServer || entry.server != server) {
+            entry.server = server
             entry.stale = false
             entry.tried = false
         }
@@ -34,6 +38,21 @@ class ShownLists<P : Any>(private val inView: (P) -> Boolean) {
     }
 
     fun has(page: P): Boolean = pages.containsKey(page)
+
+    /** The list of the page got [error]. It stays when [KeptList.stays] and it is a list of [server]. */
+    fun failed(page: P, error: Throwable?, online: Boolean, hasList: Boolean, server: String): Failure {
+        val entry = pages[page]
+        if (entry == null || entry.server != server || !KeptList.stays(error, online, hasList)) {
+            gone(page)
+            return Failure.TELL
+        }
+        val before = entry.stale
+        kept(page)
+        return if (before) Failure.KEPT_BEFORE else Failure.KEPT
+    }
+
+    /** Whether the list in view is one which stayed. */
+    fun staleInView(): Boolean = entryInView()?.stale == true
 
     fun kept(page: P) {
         val entry = pages[page] ?: return

@@ -181,4 +181,13 @@ class ConnectionStateTest {
         assertEquals(ConnectionBarModel(R.string.connection_unreachable, false, 9), bar)
         assertEquals(true, ConnectionBarModel.of(unreachable.retry(), locked = false, errorPage = false)?.busy)
     }
+
+    @Test
+    fun theBarStaysOverAListWhichIsStillOld() {
+        val ok = ConnectionState()
+        assertNull(ConnectionBarModel.of(ok, locked = false, errorPage = false, listAt = 3))
+        val old = ConnectionBarModel.of(ok, locked = false, errorPage = false, listAt = 3, stale = true)
+        assertEquals(ConnectionBarModel(R.string.connection_list_stale, false, 3, true), old)
+        assertNull(ConnectionBarModel.of(ok, locked = true, errorPage = false, listAt = 3, stale = true))
+    }
 }

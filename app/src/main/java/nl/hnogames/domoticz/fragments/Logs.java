@@ -26,6 +26,8 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
     private String filter = "";
     private boolean itemDecorationAdded = false;
     private int LogLevel;
+    /** The level of the rows on screen. */
+    private int shownLevel;
 
     @Override
     public void onConnectionFailed() {
@@ -144,23 +146,31 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
             if (getSort().equals(getString(R.string.filter_error)))
                 LogLevel = DomoticzValues.Log.LOGLEVEL.ERROR;
 
+            final int level = LogLevel;
             StaticHelper.getDomoticz(mContext).getLogs(new LogsReceiver() {
                 @Override
                 public void onReceiveLogs(ArrayList<LogInfo> mLogInfos) {
+                    shownLevel = level;
                     nl.hnogames.domoticz.ui.connection.KeptList.fresh(Logs.this, mLogInfos);
                     createListView(mLogInfos);
                 }
 
                 @Override
                 public void onError(Exception error) {
-                    // no answer says nothing about this level: what is on screen stays
-                    if (LogLevel == DomoticzValues.Log.LOGLEVEL.ALL
-                            || Boolean.FALSE.equals(nl.hnogames.domoticzapi.Utils.RequestRules.wasAnswered(error)))
+                    // no answer says nothing about this level: what is on screen of it stays
+                    if (Boolean.FALSE.equals(nl.hnogames.domoticzapi.Utils.RequestRules.wasAnswered(error))) {
+                        if (level != shownLevel && adapter != null) {
+                            // the rows of another level must not stand under this chip
+                            createListView(new ArrayList<LogInfo>());
+                            nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages().gone(Logs.this);
+                        }
+                        errorHandling(error);
+                    } else if (level == DomoticzValues.Log.LOGLEVEL.ALL)
                         errorHandling(error);
                     else
                         createListView(new ArrayList<LogInfo>());
                 }
-            }, LogLevel);
+            }, level);
         }
     }
 }

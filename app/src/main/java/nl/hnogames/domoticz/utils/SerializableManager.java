@@ -10,11 +10,19 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 import nl.hnogames.domoticz.cache.JsonCacheManager;
+import nl.hnogames.domoticz.helpers.StaticHelper;
+import nl.hnogames.domoticzapi.Containers.ServerInfo;
+import nl.hnogames.domoticzapi.Utils.ServerUtil;
 
 public class SerializableManager {
     private static final Executor executor = Executors.newSingleThreadExecutor();
@@ -114,7 +122,7 @@ public class SerializableManager {
             try {
                 JsonCacheManager.Aged aged = getJsonCacheManager(context).getJsonWithAge(fileName);
                 T result = aged == null ? null : new Gson().fromJson(aged.json, typeOfT);
-                long savedAt = aged == null ? 0 : System.currentTimeMillis() - aged.ageMs;
+                long savedAt = aged == null ? 0 : ListCache.savedAt(aged.savedAt, System.currentTimeMillis());
                 new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result, savedAt));
             } catch (Exception e) {
                 removeSerializable(context, fileName);
@@ -126,18 +134,55 @@ public class SerializableManager {
         void onObjectLoaded(T object, long savedAt);
     }
 
-    /** Deletes what earlier versions cached of the logs, events and user variables; nothing ever read it, and the lists
-     * which were not kept per server, see {@link ListCache}. */
+    /** Deletes what earlier versions cached of the logs, events and user variables; nothing ever read it, the lists
+     * which were not kept per server and those of removed servers, see {@link ListCache}. */
     public static void removeUnreadCaches(Context context) {
         Context app = context.getApplicationContext();
+        Set<String> servers = serverKeys(app);
         executor.execute(() -> {
             try {
                 getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables",
                         "Switches", "Devices", "Plans", "Scenes", "TemperatureDevices", "WeatherDevices", "UtilityDevices"));
+                removeKeys(app, key -> ListCache.INSTANCE.isObsolete(key, servers));
             } catch (Exception e) {
                 Log.w("SerializableManager", "Removing old caches failed: " + e.getClass().getSimpleName());
             }
         });
+    }
+
+    /** Deletes the cached lists of a server, as what they hold is of another address or login. */
+    public static void removeListCaches(Context context, String serverId) {
+        Context app = context.getApplicationContext();
+        executor.execute(() -> {
+            try {
+                removeKeys(app, key -> ListCache.INSTANCE.isOfServer(key, serverId));
+            } catch (Exception e) {
+                Log.w("SerializableManager", "Removing list caches failed: " + e.getClass().getSimpleName());
+            }
+        });
+    }
+
+    private static void removeKeys(Context app, Predicate<String> which) {
+        List<String> keys = new ArrayList<>(getJsonCacheManager(app).keys());
+        keys.removeIf(which.negate());
+        for (int from = 0; from < keys.size(); from += 500)
+            getJsonCacheManager(app).removeCaches(keys.subList(from, Math.min(from + 500, keys.size())));
+    }
+
+    /** {@link ListCache} keys of an empty base for every server; empty when they cannot be read. */
+    private static Set<String> serverKeys(Context app) {
+        Set<String> keys = new HashSet<>();
+        try {
+            ServerUtil servers = StaticHelper.getServerUtil(app);
+            List<ServerInfo> all = new ArrayList<>(servers.getServerList());
+            all.add(servers.getActiveServer());
+            for (ServerInfo server : all)
+                if (server != null)
+                    keys.add(ListCache.INSTANCE.of("", server.getServerName(), server.getServerUniqueId()));
+        } catch (Exception e) {
+            keys.clear();
+        }
+        return keys;
     }
 
     public static void removeSerializable(Context context, String filename) {

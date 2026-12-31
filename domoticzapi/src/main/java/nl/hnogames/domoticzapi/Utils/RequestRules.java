@@ -70,7 +70,8 @@ public final class RequestRules {
     }
 
     /**
-     * Whether a failed request says that the server answered: TRUE with any reply, also a refusal or an error, FALSE
+     * Whether a failed request says that the server answered: TRUE with any reply, also a refusal or an error (also the
+     * 401 which Volley reports as no connection, see {@link #isAuthFailure}), FALSE
      * when nothing came back or a proxy said that nothing did (502, 503, 504), null when it says neither, as when the
      * certificate was not trusted.
      */
@@ -78,7 +79,7 @@ public final class RequestRules {
         if (!(error instanceof VolleyError) || isCertificateError(error)) return null;
         NetworkResponse reply = ((VolleyError) error).networkResponse;
         if (reply != null) return reply.statusCode < 502 || reply.statusCode > 504;
-        if (error instanceof ParseError) return true;
+        if (error instanceof ParseError || isAuthFailure(error)) return true;
         if (error instanceof TimeoutError || error instanceof NetworkError) return false;
         return null;
     }

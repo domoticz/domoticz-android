@@ -1,6 +1,5 @@
 package nl.hnogames.domoticz.ui.connection
 
-import android.text.format.DateUtils
 import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.RecyclerView
@@ -10,8 +9,8 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.AppMessages
 import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.utils.ListCache
 import nl.hnogames.domoticzapi.Utils.RequestRules
-import java.text.DateFormat
 
 /** A list page keeps its list, with the time of it, while Domoticz cannot be reached. */
 object KeptList {
@@ -28,25 +27,27 @@ object KeptList {
     /** Keeps the list on screen; false when the page has to tell [error] itself. */
     @JvmStatic
     fun keep(page: Fragment, list: RecyclerView?, swipe: SwipeRefreshLayout?, error: Throwable?, online: Boolean): Boolean {
-        if (list?.adapter == null || !stays(error, online, pages.has(page))) {
-            pages.gone(page)
-            return false
-        }
+        val failure = pages.failed(page, error, online, list?.adapter != null, server(page))
+        if (list == null || failure == ShownLists.Failure.TELL) return false
         swipe?.isRefreshing = false
         hideError(page)
         list.visibility = View.VISIBLE
-        pages.kept(page)
+        ConnectionMonitor.listKept()
         val activity = page.activity
-        if (activity is MainActivity) ConnectionMonitor.listKept()
-        else if (activity != null) {
-            // no bar on this screen
+        // no bar on this screen: told once, not on every refresh
+        if (failure == ShownLists.Failure.KEPT && activity != null && activity !is MainActivity) {
             val at = pages.ageInView() ?: return true
-            val time = DateUtils.formatSameDayTime(at, System.currentTimeMillis(), DateFormat.MEDIUM, DateFormat.SHORT)
             val text = activity.getString(R.string.connection_unreachable) + "\n" +
-                activity.getString(R.string.connection_last_update, time)
+                ConnectionBar.age(activity, at, true)
             AppMessages.show(activity, AppMessage(text, MessageKind.INFO, true))
         }
         return true
+    }
+
+    /** For a page which keeps its list by itself, when its load got no answer. */
+    fun unanswered(page: Fragment) {
+        pages.kept(page)
+        ConnectionMonitor.listKept()
     }
 
     /** The page shows [rows] from the cache, saved at [savedAt]. */
@@ -63,8 +64,10 @@ object KeptList {
     /** For a page which knows the age of its list itself; [at] must not hold on to the page. */
     fun show(page: Fragment, count: Int, fromServer: Boolean, at: () -> Long?) {
         if (count > 0) hideError(page)
-        pages.shown(page, count, fromServer, at)
+        pages.shown(page, count, fromServer, server(page), at)
     }
+
+    private fun server(page: Fragment): String = page.context?.let { ListCache.key(it, "") }.orEmpty()
 
     private fun hideError(page: Fragment) {
         page.view?.findViewById<View>(R.id.errorLayout)?.visibility = View.GONE

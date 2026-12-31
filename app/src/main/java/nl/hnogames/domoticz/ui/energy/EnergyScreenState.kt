@@ -16,7 +16,8 @@ sealed interface EnergyScreenState {
     /**
      * [refreshing] is true while a full or day refresh is in flight, [transientError] when the last refresh failed
      * but the data shown is still the previous one. [day] is the day of the balance (null when the server's day is
-     * unknown) and [stack] its 5 minute chart, null when the server has none.
+     * unknown) and [stack] its 5 minute chart, null when the server has none. [unreached] says that a failed request
+     * of the last refresh got no answer at all.
      */
     data class Ready(
         val cards: List<EnergyCard>,
@@ -24,6 +25,7 @@ sealed interface EnergyScreenState {
         val transientError: Boolean,
         val day: EnergyDay? = null,
         val stack: EnergyStack? = null,
+        val unreached: Boolean = false,
     ) : EnergyScreenState
 }
 

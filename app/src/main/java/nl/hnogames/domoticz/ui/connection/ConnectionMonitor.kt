@@ -17,6 +17,7 @@ object ConnectionMonitor {
 
     private val main = Handler(Looper.getMainLooper())
     private var callback: ConnectivityManager.NetworkCallback? = null
+    private var reload: (() -> Unit)? = null
     private val timedOut: Runnable = Runnable { tracker.gaveUp() }
 
     private val tracker: ConnectionTracker = ConnectionTracker(
@@ -46,6 +47,7 @@ object ConnectionMonitor {
 
     /** For the screen which shows the bar, while it is started. The network is only watched then. */
     fun watch(context: Context, onChange: () -> Unit, onReconnect: () -> Unit) {
+        reload = onReconnect
         tracker.watch(context, {
             onChange()
             // Domoticz answers again without a new try: a list which stayed is still old
@@ -79,9 +81,14 @@ object ConnectionMonitor {
         callback?.let { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
         callback = null
         KeptList.pages.onChange = null
+        reload = null
     }
 
-    fun retry() = tracker.retry()
+    /** Also for a list which is still old while Domoticz answers again: it is loaded anew. */
+    fun retry() {
+        if (state.phase == ConnectionState.Phase.OK && KeptList.pages.staleInView()) reload?.invoke()
+        else tracker.retry()
+    }
 
     fun listKept() = tracker.unreached()
 
