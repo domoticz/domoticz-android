@@ -429,6 +429,21 @@ class SensorStoreTest {
     }
 
     @Test
+    fun theWatchKeptByARunDoesNotReplaceAChoiceAndGoesWithTheInstall() {
+        val memory = store.watchMemory
+        memory.used("node-1")
+        memory.keep("node-1")
+        memory.keep("node-2")
+        assertEquals("node-1", SensorStore(prefs).watchNode())
+        store.chooseWatch("node-2")
+        assertEquals("node-2", memory.chosen())
+        assertEquals("node-1", memory.lastUsed())
+        store.forgetInstall()
+        assertEquals(null, memory.chosen())
+        assertEquals(null, memory.lastUsed())
+    }
+
+    @Test
     fun aSensorTurnedOffDuringARunIsNotNotedAsWithoutAPosition() {
         val located = PhoneSensor.values().filter { it.location }.take(2)
         store.setOn(true)

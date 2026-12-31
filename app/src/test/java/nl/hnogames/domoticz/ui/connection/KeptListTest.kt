@@ -5,6 +5,7 @@ import com.android.volley.NoConnectionError
 import com.android.volley.ServerError
 import com.android.volley.TimeoutError
 import nl.hnogames.domoticz.utils.ListCache
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -43,6 +44,15 @@ class KeptListTest {
         assertFalse(ListCache.isObsolete("spark:a@b:1:v", servers))
         // no server could be read
         assertFalse(ListCache.isObsolete(ListCache.ofUser("Switches", "admin", "home", "1"), emptySet()))
+    }
+
+    @Test
+    fun aServerListWhichWasNotFullyReadRemovesNoList() {
+        val read = listOf(ServerInfo().apply { serverName = "home"; serverUniqueId = "1" }, null)
+        assertEquals(setOf(ListCache.of("", "home", "1")), ListCache.serverKeys(read, false))
+        assertEquals(emptySet<String>(), ListCache.serverKeys(read, true))
+        val wiring = java.io.File("src/main/java/nl/hnogames/domoticz/utils/SerializableManager.java").readText()
+        assertTrue("servers.isServerListDamaged() || servers.hasUnreadableServers()" in wiring)
     }
 
     @Test

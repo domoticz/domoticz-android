@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunHome
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticz.sensors.source.LastRunWatch
+import nl.hnogames.domoticz.sensors.source.WatchMemory
 import nl.hnogames.domoticz.sensors.source.WatchStatus
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -363,6 +364,23 @@ class SensorStore(
         return write { it.put(WATCH_NODE, node).remove(WATCH) }
     }
 
+    /** For the choice between watches, see [WatchChoice.keeps]. */
+    val watchMemory: WatchMemory = object : WatchMemory {
+        override fun chosen() = watchNode()
+
+        override fun lastUsed(): String? =
+            synchronized(LOCK) { load()?.optString(WATCH_LAST)?.takeIf { it.isNotEmpty() } }
+
+        // in one step, so that a choice which the user made meanwhile stays
+        override fun keep(node: String) {
+            synchronized(LOCK) { if (watchNode() == null) write { it.put(WATCH_NODE, node) } }
+        }
+
+        override fun used(node: String) {
+            synchronized(LOCK) { if (lastUsed() != node) write { it.put(WATCH_LAST, node) } }
+        }
+    }
+
     fun addressLookup(outcome: AddressLookup): Boolean = write {
         val state = state(it)
         if (outcome == AddressLookup.FOUND || !state.on || !state.chosen(PhoneSensor.ADDRESS)) {
@@ -418,7 +436,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE, WATCH_LAST).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -859,6 +877,7 @@ class SensorStore(
         private const val NO_HOME = "noHome"
         private const val WATCH = "watch"
         private const val WATCH_NODE = "watchNode"
+        private const val WATCH_LAST = "watchLast"
         private const val EVENTS = "events"
         private const val EVENT_VALUE = "value"
         private const val CLEARED = "cleared"

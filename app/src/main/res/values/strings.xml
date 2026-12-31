@@ -2405,7 +2405,7 @@
     <string name="sensors_watch_looking">Looking for watches…</string>
     <string name="sensors_watch_none">No watch found</string>
     <string name="sensors_watch_failed">Could not look for watches</string>
-    <string name="sensors_watch_note">Choose the watch whose values are sent.</string>
+    <string name="sensors_watch_note">Choose the watch whose values are sent. With more than one, the watch in use stays in use until you choose another.</string>
     <string name="sensors_watch_no_app">The app was not found on this watch</string>
     <string name="sensors_status_no_address">This phone could not look up an address</string>
     <string name="sensors_status_no_home_location">Set the location in the settings of Domoticz</string>

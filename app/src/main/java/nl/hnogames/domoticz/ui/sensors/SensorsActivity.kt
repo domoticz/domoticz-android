@@ -219,9 +219,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         refresh()
     }
 
-    /** Whether a sensor of the watch is on; only then are the watches looked for. */
     private fun usesWatch(state: SensorState?): Boolean =
-        state != null && PhoneSensor.values().any { it.watch && supported(it) && state.chosen(it) }
+        SensorsModel.looksForWatches(state, EntitlementRepository.isPremium(), ::supported)
 
     private fun watchLine(state: SensorState?): String? {
         if (!usesWatch(state)) return null

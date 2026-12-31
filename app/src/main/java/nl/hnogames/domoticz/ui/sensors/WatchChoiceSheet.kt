@@ -49,9 +49,13 @@ class WatchChoiceSheet : AppBottomSheet() {
             },
         )
         val list = view.findViewById<RadioGroup>(R.id.watch_list)
-        list.removeAllViews()
         val selected = WatchChoice.selected(chosen, found)
         val names = WatchChoice.names(found, getString(R.string.sensors_watch))
+        // building the same list again would move the focus of TalkBack
+        val shown = names.map { (id, name) -> listOf(id, name, found.first { it.id == id }.hasApp, id == selected) }
+        if (list.tag == shown) return
+        list.tag = shown
+        list.removeAllViews()
         for ((id, name) in names) {
             val button = layoutInflater.inflate(R.layout.row_watch_choice, list, false) as MaterialRadioButton
             button.id = View.generateViewId()

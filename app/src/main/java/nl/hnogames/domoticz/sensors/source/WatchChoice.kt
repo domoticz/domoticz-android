@@ -38,10 +38,20 @@ sealed class WatchLine {
 object WatchChoice {
     /**
      * The watch to ask: the [chosen] one and no other, so that the values of two watches never end up on one device.
-     * Without a choice the one with the lowest id among the [connected] ones with the app.
+     * Without a choice the one with the lowest id among the [connected] ones with the app, which is the only one then:
+     * with more, [keeps] makes it the choice first.
      */
     fun node(chosen: String?, connected: Set<String>, capable: Set<String>): String? =
         connected.filter { it in capable && (chosen == null || it == chosen) }.minOrNull()
+
+    /**
+     * The watch to store as the chosen one, or null. That is once more than one is connected and none is chosen: the
+     * one used before, so that one which joins does not take over, else the one [node] gives. From then on another is
+     * only used when the user chooses it. A single watch is used without that, so that a new one which replaces the
+     * old one is just used.
+     */
+    fun keeps(chosen: String?, lastUsed: String?, connected: Set<String>, capable: Set<String>): String? =
+        if (chosen != null || connected.size < 2) null else lastUsed ?: node(null, connected, capable)
 
     /** Null when there is nothing to choose: at most one watch, and no choice of another one. */
     fun line(chosen: String?, search: WatchSearch?): WatchLine? {

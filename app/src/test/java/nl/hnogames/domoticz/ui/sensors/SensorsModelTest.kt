@@ -29,6 +29,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SensorsModelTest {
+    @Test
+    fun watchesAreOnlyLookedForWhenAWatchValueCanBeSent() {
+        var stored: String? = null
+        val store = SensorStore(object : SensorPrefs {
+            override fun get(key: String) = stored
+            override fun put(key: String, value: String): Boolean {
+                stored = value
+                return true
+            }
+        })
+        val watch = PhoneSensor.values().first { it.watch }
+        store.setOn(true)
+        assertFalse(SensorsModel.looksForWatches(store.state(), true) { true })
+        store.setChoice(watch, true)
+        assertTrue(SensorsModel.looksForWatches(store.state(), true) { true })
+        assertFalse(SensorsModel.looksForWatches(store.state(), false) { true })
+        assertFalse(SensorsModel.looksForWatches(store.state(), true) { false })
+        store.setOn(false)
+        assertFalse(SensorsModel.looksForWatches(store.state(), true) { true })
+    }
+
     private var stored: String? = null
     private var moment = Moment(0)
     private val store = SensorStore(moment = { moment }, prefs = object : SensorPrefs {

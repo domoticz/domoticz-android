@@ -30,13 +30,27 @@ interface WatchLink {
     fun ask(node: String): ByteArray?
 }
 
+/** What is kept of which watch is used. */
+fun interface WatchMemory {
+    /** The chosen watch, or null. */
+    fun chosen(): String?
+
+    /** The watch which was asked last. */
+    fun lastUsed(): String? = null
+
+    /** Makes [node] the chosen watch, if there is none. */
+    fun keep(node: String) {}
+
+    fun used(node: String) {}
+}
+
 /**
  * The watch of one run: the watches are looked for once, and one is asked once, both only when a sensor of the list
  * needs it. [WatchChoice.node] says which one; "connected" is about the [chosen] watch when there is one.
  */
 class RunWatch(
     private val link: WatchLink,
-    private val chosen: () -> String? = { null },
+    private val memory: WatchMemory = WatchMemory { null },
     private val keep: (WatchState) -> Unit,
 ) : WatchSource {
     private var state: WatchState? = null
@@ -53,17 +67,18 @@ class RunWatch(
             now = ask()
         }
         state = now
-        if (chosen() == choice) keep(now)
+        if (memory.chosen() == choice) keep(now)
     }
 
     /** Nothing once another watch was chosen: what this run heard is of the one before. */
-    override fun state(): WatchState? = state?.takeIf { chosen() == choice }
+    override fun state(): WatchState? = state?.takeIf { memory.chosen() == choice }
 
     private fun look(): WatchState {
-        val mine = chosen()
-        choice = mine
+        choice = memory.chosen()
         // a failed look says nothing about whether there is a watch
         val found = link.connected() ?: return WatchState(status = WatchStatus.NO_REPLY)
+        choose(found, emptySet())
+        val mine = choice
         nodes = if (mine == null) found else found.filter { it == mine }.toSet()
         return when {
             found.isEmpty() -> WatchState(false, WatchStatus.NO_WATCH)
@@ -74,12 +89,22 @@ class RunWatch(
 
     private fun ask(): WatchState {
         val capable = link.withApp() ?: return WatchState(true, WatchStatus.NO_REPLY)
+        choose(nodes, capable)
         val node = WatchChoice.node(choice, nodes, capable) ?: return WatchState(true, WatchStatus.NO_APP)
+        memory.used(node)
         val reply = link.ask(node) ?: return WatchState(true, WatchStatus.NO_REPLY)
         val answer = WatchAnswer.decode(reply) ?: return WatchState(
             true, if (WatchAnswer.isNewer(reply)) WatchStatus.PHONE_OLD else WatchStatus.NO_APP,
         )
         return WatchState(true, WatchStatus.NO_WRIST.takeIf { answer.onWrist == null }, answer)
+    }
+
+    /** A choice which could not be stored leaves [choice] apart from the stored one: nothing is kept or sent then. */
+    private fun choose(connected: Set<String>, capable: Set<String>) {
+        WatchChoice.keeps(choice, memory.lastUsed(), connected, capable)?.let {
+            memory.keep(it)
+            choice = it
+        }
     }
 }
 

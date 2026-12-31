@@ -88,7 +88,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     context,
                     RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
                     addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
-                    watch = RunWatch(AndroidWatchLink(context), store::watchNode, LastRunWatch::keep),
+                    watch = RunWatch(AndroidWatchLink(context), store.watchMemory, LastRunWatch::keep),
                 ),
                 home = { of, ask ->
                     server = of

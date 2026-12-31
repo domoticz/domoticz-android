@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.utils
 
 import android.content.Context
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Domoticz
 import nl.hnogames.domoticzapi.Utils.UsefulBits
 
@@ -31,6 +32,14 @@ object ListCache {
         '#' !in key.substringBefore('@') -> true
         else -> servers.isNotEmpty() && key.substring(key.indexOf('@')) !in servers
     }
+
+    /**
+     * The keys of an empty base of [servers], for [isObsolete]. None when the list was not read [partly]: the lists of
+     * the servers which could not be read would go.
+     */
+    fun serverKeys(servers: List<ServerInfo?>, partly: Boolean): Set<String> =
+        if (partly) emptySet()
+        else servers.filterNotNull().map { of("", it.serverName, it.serverUniqueId) }.toSet()
 
     /** The time [saved] of a cached list, 0 when the clock has moved back since and its age is unknown. */
     @JvmStatic

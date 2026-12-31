@@ -135,6 +135,11 @@ sealed class SensorsRow {
 
 /** The page as a list of rows. */
 object SensorsModel {
+    /** Whether the page looks for watches: only when a watch value can be sent at all. */
+    fun looksForWatches(state: SensorState?, premium: Boolean, supported: (PhoneSensor) -> Boolean): Boolean =
+        premium && state != null && state.on &&
+            PhoneSensor.values().any { it.watch && supported(it) && state.chosen(it) }
+
     /** An entry without any address is the blank one of a new install: nothing can be set up on it. */
     fun isConfigured(server: ServerInfo): Boolean =
         !server.remoteServerUrl.isNullOrBlank() || !server.localServerUrl.isNullOrBlank()

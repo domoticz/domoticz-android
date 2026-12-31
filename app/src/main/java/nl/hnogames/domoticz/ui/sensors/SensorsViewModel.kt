@@ -13,8 +13,10 @@ import nl.hnogames.domoticz.sensors.HomeConnection
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SafeAddress
 import nl.hnogames.domoticz.sensors.SensorEncoder
+import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.source.AndroidWatchLink
 import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticz.sensors.source.WatchChoice
 import nl.hnogames.domoticz.sensors.source.WatchSearch
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import java.util.concurrent.Executors
@@ -46,9 +48,18 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
             val found = AndroidWatchLink(getApplication()).search()
             main.post {
                 searching = false
+                if (found is WatchSearch.Found) keepChoice(found)
                 search.value = found
             }
         }
+    }
+
+    /** With several watches the page stores the one in use, as a run does. */
+    private fun keepChoice(found: WatchSearch.Found) {
+        val memory = SensorStore.of(getApplication()).watchMemory
+        val ids = found.watches.map { it.id }.toSet()
+        val withApp = found.watches.filter { it.hasApp }.map { it.id }.toSet()
+        WatchChoice.keeps(memory.chosen(), memory.lastUsed(), ids, withApp)?.let(memory::keep)
     }
 
     /** Told when readings arrived. */

@@ -177,16 +177,15 @@ public class SerializableManager {
             getJsonCacheManager(app).removeCaches(keys.subList(from, Math.min(from + 500, keys.size())));
     }
 
-    /** {@link ListCache} keys of an empty base for every server; empty when they cannot be read. */
+    /** {@link ListCache} keys of an empty base for every server; empty when they cannot all be read. */
     private static Set<String> serverKeys(Context app) {
         Set<String> keys = new HashSet<>();
         try {
             ServerUtil servers = new ServerUtil(app);
             List<ServerInfo> all = new ArrayList<>(servers.getServerList());
             all.add(servers.getActiveServer());
-            for (ServerInfo server : all)
-                if (server != null)
-                    keys.add(ListCache.INSTANCE.of("", server.getServerName(), server.getServerUniqueId()));
+            keys.addAll(ListCache.INSTANCE.serverKeys(all,
+                    servers.isServerListDamaged() || servers.hasUnreadableServers()));
         } catch (Exception e) {
             keys.clear();
         }
