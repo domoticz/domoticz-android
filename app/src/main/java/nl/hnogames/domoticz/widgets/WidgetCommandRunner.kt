@@ -61,7 +61,7 @@ object WidgetCommandRunner {
             WidgetStore.postMain(finish)
             return
         }
-        when (WidgetActions.tapPlan(device, entity.password, entity.cachedAt, System.currentTimeMillis())) {
+        when (WidgetActions.tapPlan(device, WidgetCodes.open(entity.password), entity.cachedAt, System.currentTimeMillis())) {
             WidgetTapPlan.OPEN_APP -> openAppInstead(app, widgetId, finish)
             // a stop, open or close does not depend on the direction, so it never waits for a fetch; neither does a tap with no
             // time left for one (the direction then comes from the cache)
@@ -105,7 +105,7 @@ object WidgetCommandRunner {
                     }
                 }
                 // the fresh device may be protected where the old one was not
-                if (WidgetActions.needsApp(device, entity.password)) openAppInstead(app, entity.widgetId, finish)
+                if (WidgetActions.needsApp(device, WidgetCodes.open(entity.password))) openAppInstead(app, entity.widgetId, finish)
                 else send(app, entity, json, device, server, WidgetCommandKind.TOGGLE, deadline, finish)
             }
         }
@@ -154,6 +154,8 @@ object WidgetCommandRunner {
             WidgetRefresher.drawDevice(app, widgetId, next, null)
         }
 
+        // read here, on the store thread
+        val code = WidgetCodes.open(entity.password)?.takeIf { it.isNotEmpty() }
         WidgetStore.postMain {
             val once = AtomicBoolean(false)
             fun failed(noticeRes: Int) {
@@ -192,7 +194,7 @@ object WidgetCommandRunner {
             }
             try {
                 WidgetDomoticz.forServer(app, server)
-                    .setAction(device.idx, command.jsonUrl, command.jsonAction, 0, entity.password?.takeIf { it.isNotEmpty() }, receiver)
+                    .setAction(device.idx, command.jsonUrl, command.jsonAction, 0, code, receiver)
                 main.postDelayed({ failed(R.string.widget_command_failed) }, sendTimeout)
             } catch (e: Exception) {
                 Log.e(TAG, "Command for ${device.name} failed to start", e)

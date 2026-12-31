@@ -315,7 +315,7 @@ class WidgetConfigActivity : AppCompatActivity() {
             val pos = WidgetConfigModel.preselect(built, current.entityIdx, current.isScene)
             if (pos >= 0) {
                 selected = pos
-                password = current.password?.takeIf { !graphMode && built[pos].isProtected && it.isNotEmpty() }
+                password = WidgetCodes.open(current.password)?.takeIf { !graphMode && built[pos].isProtected && it.isNotEmpty() }
                 save.isEnabled = true
                 updateRangeButton()
             }
@@ -357,10 +357,9 @@ class WidgetConfigActivity : AppCompatActivity() {
         // The widget's stored passcode still applies to the entity it was typed for
         val current = existing
         if (pos == selected && !password.isNullOrEmpty()) return
-        if (current != null && current.entityIdx == item.idx && current.isScene == item.isScene &&
-            target === initialServer && storedPickApplies && !current.password.isNullOrEmpty()
-        ) {
-            choose(pos, current.password)
+        val stored = current?.takeIf { sameTarget(it, item, target) }?.let { WidgetCodes.open(it.password) }
+        if (!stored.isNullOrEmpty()) {
+            choose(pos, stored)
             return
         }
         val dialog = PasswordDialog(this, null)
@@ -374,6 +373,10 @@ class WidgetConfigActivity : AppCompatActivity() {
             override fun onCancel() {}
         })
     }
+
+    /** Whether [item] on [target] is what the widget already shows, so its stored passcode applies. */
+    private fun sameTarget(current: WidgetEntity, item: ConfigItem, target: ServerInfo?) =
+        current.entityIdx == item.idx && current.isScene == item.isScene && target === initialServer && storedPickApplies
 
     private fun choose(pos: Int, pass: String?) {
         selected = pos
@@ -434,7 +437,11 @@ class WidgetConfigActivity : AppCompatActivity() {
             Log.d(TAG, "Saving widget $widgetId: ${pick.entityName} (idx ${pick.entityIdx}, scene ${pick.isScene}) on ${pick.serverName}")
             entity = WidgetEntity(
                 widgetId, pick.entityIdx, pick.entityName, pick.entityType, pick.isScene,
-                previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now, pick.password,
+                previous?.layoutStyle ?: "auto", previous?.themeStyle ?: "auto", now,
+                WidgetCodes.toStore(
+                    pick.password, previous?.password,
+                    item.isProtected && previous != null && sameTarget(previous, item, target)
+                ),
                 WidgetConfigModel.keptCustomValue(previous, pick, OldPin.of(target))
             )
             entity.serverId = pick.serverId

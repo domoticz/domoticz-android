@@ -172,7 +172,7 @@ object WidgetRenderer {
         val kind = WidgetActions.buttonKind(device)
         // protected and no stored passcode: nothing can be sent from here, so the icon opens the app (decided now,
         // because the receiver cannot start an activity from the background)
-        val needsApp = WidgetActions.needsApp(device, entity.password)
+        val needsApp = WidgetActions.needsApp(device, WidgetCodes.open(entity.password))
 
         // the notice (stale, offline, command) leads the extras; tiny and compact have no room for either
         val warning = listOfNotNull(notice, footerText(context, state, entity)).joinToString(" • ").ifEmpty { null }

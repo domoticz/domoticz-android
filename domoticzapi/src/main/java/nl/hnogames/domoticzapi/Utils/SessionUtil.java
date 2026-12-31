@@ -147,7 +147,7 @@ public class SessionUtil {
 
     /** Takes over the session of [serverName]'s own scope when this one has none. */
     public final void adoptSession(String serverName) {
-        String cookie = prefs.getString(DEFAULT_PREF_SESSION_COOKIE + "_" + serverScope(serverName), "");
+        String cookie = readCookie(DEFAULT_PREF_SESSION_COOKIE + "_" + serverScope(serverName));
         if (getSessionCookie().isEmpty() && !cookie.isEmpty()) putSessionCookie(cookie);
     }
 
@@ -216,6 +216,17 @@ public class SessionUtil {
      * Get session cookie to headers if exists.
      */
     public final String getSessionCookie() {
-        return prefs.getString(PREF_SESSION_COOKIE, "");
+        return readCookie(PREF_SESSION_COOKIE);
+    }
+
+    /** A sealed cookie which cannot be read counts as none; it is left as it is, and the app signs in again. */
+    private String readCookie(String key) {
+        String stored = prefs.getString(key, "");
+        if (!stored.matches("v[0-9]+:.*"))
+            return stored;
+        LoginVault.Opened opened = LoginVaults.get().open("cookie:" + key, stored);
+        if (opened.status != LoginVault.Status.OPENED || opened.logins.token == null)
+            return "";
+        return opened.logins.token;
     }
 }
