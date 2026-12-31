@@ -10,7 +10,8 @@ import nl.hnogames.domoticz.sensors.WatchAnswer
 import java.util.concurrent.TimeUnit
 
 /** Why there is nothing from the watch. */
-enum class WatchStatus { NO_WATCH, NO_APP, NO_REPLY }
+/** [PHONE_OLD] is an answer in a newer format, [NO_WRIST] one which does not say whether the watch is worn. */
+enum class WatchStatus { NO_WATCH, NO_APP, NO_REPLY, PHONE_OLD, NO_WRIST }
 
 /** What one run learned. [connected] is null when the phone could not tell. */
 class WatchState(val connected: Boolean? = null, val status: WatchStatus? = null, val answer: WatchAnswer? = null) {
@@ -53,7 +54,8 @@ class RunWatch(private val link: WatchLink, private val keep: (WatchState) -> Un
     override fun state(): WatchState? = state
 
     private fun look(): WatchState {
-        val found = link.connected() ?: return WatchState(status = WatchStatus.NO_WATCH)
+        // a failed look says nothing about whether there is a watch
+        val found = link.connected() ?: return WatchState(status = WatchStatus.NO_REPLY)
         nodes = found
         return if (found.isEmpty()) WatchState(false, WatchStatus.NO_WATCH) else WatchState(true)
     }
@@ -62,9 +64,10 @@ class RunWatch(private val link: WatchLink, private val keep: (WatchState) -> Un
         val capable = link.withApp() ?: return WatchState(true, WatchStatus.NO_REPLY)
         val node = nodes.filter { it in capable }.minOrNull() ?: return WatchState(true, WatchStatus.NO_APP)
         val reply = link.ask(node) ?: return WatchState(true, WatchStatus.NO_REPLY)
-        // an answer of another version
-        val answer = WatchAnswer.decode(reply) ?: return WatchState(true, WatchStatus.NO_APP)
-        return WatchState(true, answer = answer)
+        val answer = WatchAnswer.decode(reply) ?: return WatchState(
+            true, if (WatchAnswer.isNewer(reply)) WatchStatus.PHONE_OLD else WatchStatus.NO_APP,
+        )
+        return WatchState(true, WatchStatus.NO_WRIST.takeIf { answer.onWrist == null }, answer)
     }
 }
 

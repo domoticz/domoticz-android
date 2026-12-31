@@ -34,8 +34,11 @@ data class WatchAnswer(val battery: Int? = null, val charging: Boolean? = null, 
         private const val KEY_CHARGING = "charging"
         private const val KEY_ON_WRIST = "onWrist"
 
+        /** Far more than an answer needs. Deep nesting in a larger one would overflow the stack of the parser. */
+        const val MAX_BYTES = 1024
+
         /** Null for bytes which are no answer of this version. */
-        fun decode(bytes: ByteArray): WatchAnswer? = try {
+        fun decode(bytes: ByteArray): WatchAnswer? = if (bytes.size > MAX_BYTES) null else try {
             val json = JSONObject(String(bytes, Charsets.UTF_8))
             if (json.opt(KEY_VERSION) != VERSION) null
             else WatchAnswer(

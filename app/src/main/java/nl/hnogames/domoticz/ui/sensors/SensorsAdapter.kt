@@ -316,6 +316,8 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.NO_WATCH -> context.getString(R.string.sensors_status_no_watch)
             SensorStatus.WATCH_APP -> context.getString(R.string.sensors_status_watch_app)
             SensorStatus.WATCH_UNREACHABLE -> context.getString(R.string.sensors_status_watch_unreachable)
+            SensorStatus.PHONE_APP -> context.getString(R.string.sensors_status_phone_app)
+            SensorStatus.NO_WRIST -> context.getString(R.string.sensors_status_no_wrist)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

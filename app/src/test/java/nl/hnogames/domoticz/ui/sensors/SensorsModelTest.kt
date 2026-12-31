@@ -73,12 +73,20 @@ class SensorsModelTest {
             WatchStatus.NO_WATCH to SensorStatus.NO_WATCH,
             WatchStatus.NO_APP to SensorStatus.WATCH_APP,
             WatchStatus.NO_REPLY to SensorStatus.WATCH_UNREACHABLE,
+            WatchStatus.PHONE_OLD to SensorStatus.PHONE_APP,
         )
         for ((watch, shown) in expected) {
             store.watch(watch)
             assertEquals(shown, status(PhoneSensor.WATCH_BATTERY_LEVEL))
             assertEquals(SensorStatus.NONE, status(PhoneSensor.WATCH_CONNECTED))
         }
+        // only whether it is worn is missing
+        store.setChoice(PhoneSensor.WATCH_ON_WRIST, true)
+        store.watch(WatchStatus.NO_WRIST)
+        assertEquals(SensorStatus.NONE, status(PhoneSensor.WATCH_BATTERY_LEVEL))
+        assertEquals(SensorStatus.NO_WRIST, status(PhoneSensor.WATCH_ON_WRIST))
+        store.setChoice(PhoneSensor.WATCH_ON_WRIST, false)
+        store.watch(WatchStatus.NO_REPLY)
         // not kept once no watch sensor is on
         store.setChoice(PhoneSensor.WATCH_BATTERY_LEVEL, false)
         assertEquals(WatchStatus.NO_REPLY, store.state()!!.watch)

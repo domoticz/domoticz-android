@@ -140,6 +140,8 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                     when (SensorsModel.watchStatus(state, sensor)) {
                         SensorStatus.NO_WATCH -> R.string.sensors_status_no_watch
                         SensorStatus.WATCH_APP -> R.string.sensors_status_watch_app
+                        SensorStatus.PHONE_APP -> R.string.sensors_status_phone_app
+                        SensorStatus.NO_WRIST -> R.string.sensors_status_no_wrist
                         else -> R.string.sensors_status_watch_unreachable
                     },
                 )

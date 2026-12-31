@@ -43,6 +43,12 @@ class WatchAnswerTest {
     }
 
     @Test
+    fun aLargeInputIsNotParsed() {
+        assertNull(decode("""{"v":1,"x":"${"a".repeat(WatchAnswer.MAX_BYTES)}"}"""))
+        assertNull(decode("""{"v":1,"x":${"[".repeat(100_000)}"""))
+    }
+
+    @Test
     fun theValuesAreNotPrinted() {
         assertFalse(answer.toString().contains("80"))
         assertFalse(answer.toString().contains("true"))

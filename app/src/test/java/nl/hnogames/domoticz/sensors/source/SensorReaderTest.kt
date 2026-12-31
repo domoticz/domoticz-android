@@ -84,11 +84,21 @@ class SensorReaderTest {
         }
         val connected = listOf(null, null, null, "1|")
         assertEquals(listOf(null, null, null, "0|") to WatchStatus.NO_WATCH, told { nodes = emptySet() })
-        assertEquals(listOf(null, null, null, null) to WatchStatus.NO_WATCH, told { nodes = null })
+        // a failed look: it is not known whether there is a watch
+        assertEquals(listOf(null, null, null, null) to WatchStatus.NO_REPLY, told { nodes = null })
         assertEquals(connected to WatchStatus.NO_APP, told { capable = emptySet() })
         assertEquals(connected to WatchStatus.NO_REPLY, told { capable = null })
         assertEquals(connected to WatchStatus.NO_REPLY, told { reply = null })
-        assertEquals(connected to WatchStatus.NO_APP, told { reply = "{\"v\":2}".toByteArray() })
+        assertEquals(connected to WatchStatus.PHONE_OLD, told { reply = "{\"v\":2}".toByteArray() })
+        assertEquals(connected to WatchStatus.NO_APP, told { reply = "x".toByteArray() })
+    }
+
+    @Test
+    fun anAnswerWithoutTheWristSaysSo() {
+        val reader = watched(FakeWatch().apply { reply = """{"v":1,"battery":80}""".toByteArray() })
+        reader.prepare(watchSensors)
+        assertEquals(WatchStatus.NO_WRIST, reader.watchState()!!.status)
+        assertEquals(listOf("0|80", null, null, "1|"), reader.all())
     }
 
     @Test

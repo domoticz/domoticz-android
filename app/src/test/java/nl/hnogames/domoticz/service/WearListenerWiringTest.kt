@@ -14,8 +14,9 @@ class WearListenerWiringTest {
     @Test
     fun theListenerIsStartedByThePathsTheWatchSendsOnly() {
         val watch = File("../wear/src/main/java/nl/hnogames/domoticz")
-        val sent = listOf("app/DomoticzActivity.java", "SendActivity.java")
-            .flatMap { Regex("sendMessage\\((\\w+),").findAll(File(watch, it).readText()).map { m -> m.groupValues[1] } }
+        val sent = watch.walkTopDown().filter { it.extension == "java" || it.extension == "kt" }
+            .flatMap { Regex("sendMessage\\((\\w+),").findAll(it.readText()).map { m -> m.groupValues[1] } }
+            .toList()
         assertEquals(setOf("RECEIVE_DATA", "SEND_SWITCH"), sent.toSet())
 
         listOf("main", "free", "paid").forEach { source ->

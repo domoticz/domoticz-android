@@ -47,7 +47,7 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
-    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE }
+    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE, PHONE_APP, NO_WRIST }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
 
@@ -344,6 +344,8 @@ object SensorsModel {
                 WatchStatus.NO_WATCH -> SensorStatus.NO_WATCH
                 WatchStatus.NO_APP -> SensorStatus.WATCH_APP
                 WatchStatus.NO_REPLY -> SensorStatus.WATCH_UNREACHABLE
+                WatchStatus.PHONE_OLD -> SensorStatus.PHONE_APP
+                WatchStatus.NO_WRIST -> SensorStatus.NO_WRIST.takeIf { _ -> sensor == PhoneSensor.WATCH_ON_WRIST }
             }
         }
 

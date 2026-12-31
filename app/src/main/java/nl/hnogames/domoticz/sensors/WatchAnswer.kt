@@ -15,15 +15,25 @@ data class WatchAnswer(val battery: Int? = null, val charging: Boolean? = null, 
         const val REQUEST_PATH = "/sensors/request"
         const val CAPABILITY = "domoticz_sensors"
 
+        /** Far more than an answer needs. Deep nesting in a larger one would overflow the stack of the parser. */
+        const val MAX_BYTES = 1024
+
         /** Null for what is not an answer of this version. */
-        fun decode(bytes: ByteArray): WatchAnswer? = try {
-            val json = JSONObject(String(bytes, Charsets.UTF_8))
-            if (json.opt("v") != VERSION) null
-            else WatchAnswer(
+        fun decode(bytes: ByteArray): WatchAnswer? {
+            val json = parse(bytes) ?: return null
+            if (json.opt("v") != VERSION) return null
+            return WatchAnswer(
                 (json.opt("battery") as? Int)?.takeIf { it in 0..100 },
                 json.opt("charging") as? Boolean,
                 json.opt("onWrist") as? Boolean,
             )
+        }
+
+        /** Whether [bytes] are an answer of a later version, which only a newer app on the phone reads. */
+        fun isNewer(bytes: ByteArray): Boolean = ((parse(bytes)?.opt("v") as? Int) ?: VERSION) > VERSION
+
+        private fun parse(bytes: ByteArray): JSONObject? = if (bytes.size > MAX_BYTES) null else try {
+            JSONObject(String(bytes, Charsets.UTF_8))
         } catch (e: JSONException) {
             null
         }
