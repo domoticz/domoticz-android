@@ -50,7 +50,7 @@ class HealthWiringTest {
         assertEquals(
             listOf(
                 "READ_STEPS", "READ_DISTANCE", "READ_FLOORS_CLIMBED", "READ_ELEVATION_GAINED",
-                "READ_TOTAL_CALORIES_BURNED", "READ_ACTIVE_CALORIES_BURNED", "READ_HYDRATION",
+                "READ_TOTAL_CALORIES_BURNED", "READ_ACTIVE_CALORIES_BURNED", "READ_HYDRATION", "READ_SLEEP",
                 "READ_HEALTH_DATA_IN_BACKGROUND",
             ).map { "android.permission.health.$it" },
             declared,

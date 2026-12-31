@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, HEALTH_SLEEP, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -202,6 +202,20 @@ enum class PhoneSensor(
         10.0, SensorCategory.HEALTH, minApi = 28),
     HYDRATION_TODAY("hydration_today", true, SensorDeviceType.custom("L"), "Hydration today", 0.1,
         SensorCategory.HEALTH, minApi = 28),
+    LAST_SLEEP_DURATION("last_sleep_duration", true, SensorDeviceType.custom("min"), "Last sleep duration", 1.0,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_DEEP_SLEEP("last_deep_sleep", true, SensorDeviceType.custom("min"), "Last deep sleep", 1.0,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_LIGHT_SLEEP("last_light_sleep", true, SensorDeviceType.custom("min"), "Last light sleep", 1.0,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_REM_SLEEP("last_rem_sleep", true, SensorDeviceType.custom("min"), "Last REM sleep", 1.0,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_AWAKE_TIME("last_awake_time", true, SensorDeviceType.custom("min"), "Last awake time", 1.0,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_FELL_ASLEEP("last_fell_asleep", true, SensorDeviceType.TEXT, "Last fell asleep", null,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_WOKE_UP("last_woke_up", true, SensorDeviceType.TEXT, "Last woke up", null,
+        SensorCategory.HEALTH_SLEEP, minApi = 28),
     // the watch is asked when the phone sends, see WatchSource
     WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
         SensorCategory.WATCH),

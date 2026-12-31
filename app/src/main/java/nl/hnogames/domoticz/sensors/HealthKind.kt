@@ -37,5 +37,12 @@ val PhoneSensor.health: HealthKind?
         PhoneSensor.TOTAL_CALORIES_TODAY -> HealthKind.TOTAL_CALORIES
         PhoneSensor.ACTIVE_CALORIES_TODAY -> HealthKind.ACTIVE_CALORIES
         PhoneSensor.HYDRATION_TODAY -> HealthKind.HYDRATION
+        PhoneSensor.LAST_SLEEP_DURATION -> HealthKind.SLEEP_DURATION
+        PhoneSensor.LAST_DEEP_SLEEP -> HealthKind.DEEP_SLEEP
+        PhoneSensor.LAST_LIGHT_SLEEP -> HealthKind.LIGHT_SLEEP
+        PhoneSensor.LAST_REM_SLEEP -> HealthKind.REM_SLEEP
+        PhoneSensor.LAST_AWAKE_TIME -> HealthKind.AWAKE_IN_SLEEP
+        PhoneSensor.LAST_FELL_ASLEEP -> HealthKind.FELL_ASLEEP
+        PhoneSensor.LAST_WOKE_UP -> HealthKind.WOKE_UP
         else -> null
     }

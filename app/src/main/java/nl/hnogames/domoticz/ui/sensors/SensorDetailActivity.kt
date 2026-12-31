@@ -151,7 +151,11 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                 )
                 state.on && state.chosen(sensor) && SensorsModel.healthStatus(state, sensor) != null -> getString(
                     when (SensorsModel.healthStatus(state, sensor)) {
-                        SensorStatus.HEALTH_NO_DATA -> R.string.sensors_health_no_data
+                        SensorStatus.HEALTH_NO_DATA -> if (sensor.health?.lastReading == true) {
+                            R.string.sensors_health_no_reading
+                        } else {
+                            R.string.sensors_health_no_data
+                        }
                         SensorStatus.HEALTH_REFUSED -> R.string.sensors_health_refused
                         else -> R.string.sensors_health_failed
                     },

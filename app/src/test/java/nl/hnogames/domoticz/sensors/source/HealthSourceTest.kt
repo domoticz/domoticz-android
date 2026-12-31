@@ -2,10 +2,12 @@ package nl.hnogames.domoticz.sensors.source
 
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
+import nl.hnogames.domoticz.sensors.HealthGroup
 import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SendPlan
 import nl.hnogames.domoticz.sensors.Sent
+import nl.hnogames.domoticz.sensors.SleepSession
 import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.SensorNeeds
 import nl.hnogames.domoticz.sensors.health
@@ -35,6 +37,14 @@ class HealthSourceTest {
             asked += kind to (from to to)
             limits += timeoutMs
             return answer(kind)
+        }
+
+        var sessions: HealthAnswer<List<SleepSession>> = HealthAnswer.Value(emptyList())
+        val sleepAsked = ArrayList<Pair<Instant, Instant>>()
+        override fun sleep(from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<SleepSession>> {
+            sleepAsked += from to to
+            limits += timeoutMs
+            return sessions
         }
 
         override fun permissionContract(): ActivityResultContract<Set<String>, Set<String>> = error("not used")
@@ -90,6 +100,25 @@ class HealthSourceTest {
             it.prepare(listOf(PhoneSensor.ELEVATION_TODAY))
             assertNull(sent(PhoneSensor.ELEVATION_TODAY, it))
         }
+    }
+
+    @Test
+    fun oneReadGivesAllOfTheNightInLocalTime() {
+        val link = Link()
+        val sensors = PhoneSensor.values().filter { it.health?.group == HealthGroup.SLEEP }
+        val start = Instant.parse("2026-03-28T22:00:00Z")
+        link.sessions = HealthAnswer.Value(listOf(SleepSession(start, start.plusSeconds(8 * 3600))))
+        val source = source(link)
+        source.prepare(sensors.take(1))
+        source.prepare(sensors)
+        assertEquals(1, link.sleepAsked.size)
+        assertEquals(7, sensors.size)
+        // the clock was put forward that night; without stages only the duration and the times are known
+        assertEquals(
+            listOf("480", null, null, null, null, "2026-03-28 23:00", "2026-03-29 08:00"),
+            sensors.map { sent(it, source) },
+        )
+        assertEquals(HealthProblem.NO_DATA, problems.last()[HealthKind.DEEP_SLEEP])
     }
 
     @Test

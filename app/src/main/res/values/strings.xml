@@ -2388,7 +2388,8 @@
     <string name="sensors_warning_title">Send your location?</string>
     <string name="sensors_warning_text">Domoticz collects location data to send your address, coordinates, distance to home and the names of your places to %1$s, even when the app is closed or not in use. It is kept in the history of that server, and other users of it may see it. To find the address, your position may also be sent to Google. You can turn this off at any time.</string>
     <string name="sensors_warning_agree">Agree</string>
-    <string name="sensors_group_health">Health Connect</string>
+    <string name="sensors_group_health">Health Connect: activity</string>
+    <string name="sensors_group_health_sleep">Health Connect: sleep</string>
     <string name="sensors_name_steps_today">Steps today</string>
     <string name="sensors_name_distance_today">Distance today</string>
     <string name="sensors_name_floors_today">Floors today</string>
@@ -2397,9 +2398,18 @@
     <string name="sensors_name_active_calories_today">Active calories today</string>
     <string name="sensors_name_hydration_today">Hydration today</string>
     <string name="sensors_note_steps_today">Counted by Health Connect since midnight.</string>
+    <string name="sensors_name_last_sleep_duration">Last sleep duration</string>
+    <string name="sensors_name_last_deep_sleep">Last deep sleep</string>
+    <string name="sensors_name_last_light_sleep">Last light sleep</string>
+    <string name="sensors_name_last_rem_sleep">Last REM sleep</string>
+    <string name="sensors_name_last_awake_time">Last awake time</string>
+    <string name="sensors_name_last_fell_asleep">Last fell asleep</string>
+    <string name="sensors_name_last_woke_up">Last woke up</string>
+    <string name="sensors_note_last_sleep">Of the last sleep in Health Connect.</string>
     <string name="sensors_health_warning_title">Send health data?</string>
     <string name="sensors_health_warning_text">Domoticz Premium reads %2$s from Health Connect and sends it to %1$s, also while the app is closed or not in use. The values are stored with their history on that server, and everyone with access there can see them. Turning a sensor off does not delete that history; removing the device from Domoticz does. A reverse proxy in front of the server may log the values, as they travel in the address. You can turn this off at any time.</string>
     <string name="sensors_health_data_activity">your activity data (steps, distance, floors climbed, elevation gained, calories burned and water intake)</string>
+    <string name="sensors_health_data_sleep">your sleep data (when you fell asleep and woke up, and the time you were asleep, awake and in each sleep stage)</string>
     <string name="sensors_health_confirm">Confirm sending health data</string>
     <string name="sensors_health_app">Health Connect is not installed or out of date</string>
     <string name="sensors_health_get">Get Health Connect</string>
@@ -2407,6 +2417,7 @@
     <string name="sensors_health_background">Health Connect access in the background is off</string>
     <string name="sensors_health_failed">Health Connect could not be read</string>
     <string name="sensors_health_no_data">Nothing recorded today</string>
+    <string name="sensors_health_no_reading">No recent reading in Health Connect</string>
     <string name="sensors_health_refused">Health Connect refused the reading. Open the app to try again.</string>
     <string name="sensors_health_open_only">This phone reads Health Connect only while the app is open.</string>
     <string name="sensors_health_refused_offer">Health Connect did not allow access. You can allow it in its settings.</string>

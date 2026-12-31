@@ -12,14 +12,19 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Volume
 import nl.hnogames.domoticz.sensors.HealthKind
+import nl.hnogames.domoticz.sensors.SleepPhase
+import nl.hnogames.domoticz.sensors.SleepSession
+import nl.hnogames.domoticz.sensors.SleepStage
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
@@ -45,6 +50,21 @@ object HealthConnect {
         is Energy -> total.inKilocalories
         is Volume -> total.inLiters
         else -> null
+    }
+
+    internal fun session(record: SleepSessionRecord) = SleepSession(
+        record.startTime, record.endTime,
+        record.stages.map { SleepStage(phase(it.stage), it.startTime, it.endTime) },
+    )
+
+    private fun phase(stage: Int) = when (stage) {
+        SleepSessionRecord.STAGE_TYPE_DEEP -> SleepPhase.DEEP
+        SleepSessionRecord.STAGE_TYPE_LIGHT -> SleepPhase.LIGHT
+        SleepSessionRecord.STAGE_TYPE_REM -> SleepPhase.REM
+        SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED,
+        SleepSessionRecord.STAGE_TYPE_OUT_OF_BED,
+        -> SleepPhase.AWAKE
+        else -> SleepPhase.OTHER
     }
 
     private class Client(private val context: Context) : HealthLink {
@@ -90,6 +110,18 @@ object HealthConnect {
                             val request = AggregateRequest(setOf(metric), TimeRangeFilter.between(from, to))
                             number(kind, client.aggregate(request)[metric])
                         }
+                    }
+                }
+            }
+
+        override fun sleep(from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<SleepSession>> =
+            healthAnswer {
+                runBlocking {
+                    withTimeout(timeoutMs) {
+                        val request = ReadRecordsRequest(
+                            SleepSessionRecord::class, TimeRangeFilter.between(from, to), ascendingOrder = false,
+                        )
+                        client.readRecords(request).records.map(::session)
                     }
                 }
             }

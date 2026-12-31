@@ -94,6 +94,58 @@ class HealthRulesTest {
         return SleepSession(start, start.plus(Duration.ofHours(8)), made)
     }
 
+    private fun sleep(from: String, to: String, vararg stages: SleepStage) =
+        SleepSession(at(from), at(to), stages.toList())
+
+    private fun stage(phase: SleepPhase, from: String, to: String) = SleepStage(phase, at(from), at(to))
+
+    @Test
+    fun aNapDoesNotReplaceTheNight() {
+        val night = sleep("2026-06-09T22:00:00Z", "2026-06-10T06:00:00Z")
+        val nap = sleep("2026-06-10T13:00:00Z", "2026-06-10T13:30:00Z")
+        assertSame(night, HealthRules.lastSleep(listOf(nap, night), at("2026-06-10T18:00:00Z")))
+        // a shorter night after it is the last one, though the longer one is less than a day older
+        val next = sleep("2026-06-11T01:00:00Z", "2026-06-11T05:00:00Z")
+        assertSame(next, HealthRules.lastSleep(listOf(next, nap, night), at("2026-06-11T05:30:00Z")))
+        // with no night the newest nap
+        assertSame(nap, HealthRules.lastSleep(listOf(nap), at("2026-06-10T18:00:00Z")))
+    }
+
+    @Test
+    fun ofOverlappingSessionsTheOneWithStagesCounts() {
+        val plain = sleep("2026-06-09T21:00:00Z", "2026-06-10T07:00:00Z")
+        val staged = sleep(
+            "2026-06-09T22:00:00Z", "2026-06-10T06:00:00Z",
+            stage(SleepPhase.DEEP, "2026-06-09T22:00:00Z", "2026-06-10T01:00:00Z"),
+        )
+        val awake = sleep(
+            "2026-06-09T22:00:00Z", "2026-06-10T06:30:00Z",
+            stage(SleepPhase.AWAKE, "2026-06-09T22:00:00Z", "2026-06-09T22:10:00Z"),
+        )
+        val now = at("2026-06-10T12:00:00Z")
+        assertSame(staged, HealthRules.lastSleep(listOf(plain, awake, staged), now))
+        assertSame(awake, HealthRules.lastSleep(listOf(plain, awake), now))
+        assertNull(HealthRules.lastSleep(listOf(sleep("2026-06-10T07:00:00Z", "2026-06-10T07:00:00Z")), now))
+    }
+
+    @Test
+    fun timeAwakeIsNoSleep() {
+        val sums = HealthRules.sums(
+            sleep(
+                "2026-06-09T22:00:00Z", "2026-06-10T06:00:00Z",
+                stage(SleepPhase.AWAKE, "2026-06-09T22:00:00Z", "2026-06-09T22:20:00Z"),
+                stage(SleepPhase.LIGHT, "2026-06-09T22:20:00Z", "2026-06-10T05:45:00Z"),
+                stage(SleepPhase.AWAKE, "2026-06-10T05:45:00Z", "2026-06-10T06:10:00Z"),
+            ),
+        )
+        assertEquals(listOf(445L, 0L, 445L, 0L, 35L), values(sums))
+        assertEquals(at("2026-06-09T22:20:00Z"), sums.fellAsleep)
+        assertEquals(at("2026-06-10T05:45:00Z"), sums.wokeUp)
+        val plain = HealthRules.sums(sleep("2026-06-09T22:00:00Z", "2026-06-10T06:00:00Z"))
+        assertEquals(at("2026-06-09T22:00:00Z"), plain.fellAsleep)
+        assertEquals(at("2026-06-10T06:00:00Z"), plain.wokeUp)
+    }
+
     private fun values(sums: SleepSums) = listOf(sums.duration, sums.deep, sums.light, sums.rem, sums.awake)
 
     @Test
@@ -104,14 +156,14 @@ class HealthRulesTest {
                 SleepPhase.OTHER to 10,
             ),
         )
-        assertEquals(listOf(480L, 45L, 90L, 0L, 5L), values(sums))
+        assertEquals(listOf(475L, 45L, 90L, 0L, 5L), values(sums))
     }
 
     @Test
     fun aPhaseWhichASessionDoesNotTellIsNotZero() {
         assertEquals(listOf(480L, null, null, null, null), values(HealthRules.sums(session())))
         assertEquals(listOf(480L, null, null, null, null), values(HealthRules.sums(session(SleepPhase.OTHER to 400))))
-        assertEquals(listOf(480L, null, null, null, 20L), values(HealthRules.sums(session(SleepPhase.AWAKE to 20))))
+        assertEquals(listOf(460L, null, null, null, 20L), values(HealthRules.sums(session(SleepPhase.AWAKE to 20))))
     }
 
     @Test

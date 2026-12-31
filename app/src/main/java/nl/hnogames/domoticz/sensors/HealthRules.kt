@@ -19,8 +19,13 @@ class SleepSession(val start: Instant, val end: Instant, val stages: List<SleepS
     override fun toString() = "SleepSession"
 }
 
-/** Minutes of one session. A phase is null when the session does not tell it. */
-class SleepSums(val duration: Long, val deep: Long?, val light: Long?, val rem: Long?, val awake: Long?) {
+/**
+ * Of one session, in minutes. [duration] is the time asleep. A phase is null when the session does not tell it.
+ */
+class SleepSums(
+    val duration: Long, val deep: Long?, val light: Long?, val rem: Long?, val awake: Long?,
+    val fellAsleep: Instant, val wokeUp: Instant,
+) {
     override fun toString() = "SleepSums"
 }
 
@@ -34,7 +39,13 @@ object HealthRules {
         now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
 
     /** How far a writer's clock may be ahead of ours. */
-    private val SLACK = Duration.ofMinutes(5)
+    val SLACK: Duration = Duration.ofMinutes(5)
+
+    /** How far back a session can begin which still counts. */
+    val SLEEP_READ_BACK: Duration = MAX_AGE.plusDays(1)
+
+    /** A night stays the last sleep for this long after it, however many naps follow. */
+    private val SAME_DAY = Duration.ofHours(16)
 
     /** A time in the future is of a clock which was wrong, and would stay the newest for as long as it is ahead. */
     private fun recent(at: Instant, now: Instant) = !at.isBefore(now.minus(MAX_AGE)) && !at.isAfter(now.plus(SLACK))
@@ -42,25 +53,54 @@ object HealthRules {
     fun newest(records: List<HealthRecord>, now: Instant): HealthRecord? =
         records.filter { recent(it.at, now) }.maxByOrNull { it.at }
 
-    /** The session which ended last. */
-    fun lastSleep(sessions: List<SleepSession>, now: Instant): SleepSession? =
-        sessions.filter { recent(it.end, now) }.maxByOrNull { it.end }
+    /**
+     * The last night. Of sessions which overlap, as several apps write the same night, only those which tell most
+     * about it count. Then it is the longest sleep of those which ended within 16 hours before the newest end.
+     */
+    fun lastSleep(sessions: List<SleepSession>, now: Instant): SleepSession? {
+        val valid = sessions.filter { it.end.isAfter(it.start) && recent(it.end, now) }
+        val best = valid.filter { session -> valid.none { detail(it) > detail(session) && overlap(it, session) } }
+        val from = best.maxOfOrNull { it.end }?.minus(SAME_DAY) ?: return null
+        return best.filter { !it.end.isBefore(from) }
+            .maxWithOrNull(compareBy<SleepSession> { asleep(it) }.thenBy { it.end })
+    }
+
+    private fun overlap(a: SleepSession, b: SleepSession) = a.start.isBefore(b.end) && b.start.isBefore(a.end)
+
+    private fun depth(phase: SleepPhase) =
+        phase == SleepPhase.DEEP || phase == SleepPhase.LIGHT || phase == SleepPhase.REM
+
+    /** Sleep depths tell more than other stages, and those more than none. */
+    private fun detail(session: SleepSession) = when {
+        session.stages.any { depth(it.phase) } -> 2
+        session.stages.isNotEmpty() -> 1
+        else -> 0
+    }
+
+    /** The time of the stages of a phase, as far as it lies within the session. */
+    private fun time(session: SleepSession, phase: SleepPhase): Duration = session.stages.filter { it.phase == phase }
+        .fold(Duration.ZERO) { sum, stage ->
+            val part = Duration.between(maxOf(stage.start, session.start), minOf(stage.end, session.end))
+            if (part.isNegative) sum else sum.plus(part)
+        }
+
+    private fun asleep(session: SleepSession): Duration =
+        Duration.between(session.start, session.end).minus(time(session, SleepPhase.AWAKE))
 
     fun sums(session: SleepSession): SleepSums {
         // without any sleep depth, no depth is known; with one, a missing one took no time
-        val depths = session.stages.any {
-            it.phase == SleepPhase.DEEP || it.phase == SleepPhase.LIGHT || it.phase == SleepPhase.REM
-        }
+        val depths = session.stages.any { depth(it.phase) }
         val awakeKnown = depths || session.stages.any { it.phase == SleepPhase.AWAKE }
-        fun minutes(phase: SleepPhase) = session.stages.filter { it.phase == phase }
-            .fold(Duration.ZERO) { sum, stage -> sum.plus(Duration.between(stage.start, stage.end)) }
-            .toMinutes()
+        fun minutes(phase: SleepPhase) = time(session, phase).toMinutes()
+        val sleeping = session.stages.filter { it.phase != SleepPhase.AWAKE }
         return SleepSums(
-            Duration.between(session.start, session.end).toMinutes(),
+            asleep(session).toMinutes(),
             minutes(SleepPhase.DEEP).takeIf { depths },
             minutes(SleepPhase.LIGHT).takeIf { depths },
             minutes(SleepPhase.REM).takeIf { depths },
             minutes(SleepPhase.AWAKE).takeIf { awakeKnown },
+            sleeping.minOfOrNull { it.start } ?: session.start,
+            sleeping.maxOfOrNull { it.end } ?: session.end,
         )
     }
 }

@@ -34,7 +34,7 @@ class HealthWarningSheet : AppBottomSheet() {
         view.findViewById<TextView>(R.id.permission_why).text =
             getString(
                 R.string.sensors_health_warning_text, requireArguments().getString(ARG_NAME),
-                getString(R.string.sensors_health_data_activity),
+                getString(data()),
             )
         view.findViewById<TextView>(R.id.permission_denied).visibility = View.GONE
         view.findViewById<TextView>(R.id.permission_positive).apply {
@@ -45,6 +45,12 @@ class HealthWarningSheet : AppBottomSheet() {
             setText(R.string.perm_not_now)
             setOnClickListener { answer(false) }
         }
+    }
+
+    /** What the group of this warning sends. */
+    private fun data(): Int = when (requireArguments().getString(ARG_GROUP)) {
+        HealthGroup.SLEEP.id -> R.string.sensors_health_data_sleep
+        else -> R.string.sensors_health_data_activity
     }
 
     override fun onCancel(dialog: DialogInterface) {

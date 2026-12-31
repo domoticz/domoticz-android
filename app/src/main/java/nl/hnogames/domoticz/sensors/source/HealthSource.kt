@@ -2,13 +2,18 @@ package nl.hnogames.domoticz.sensors.source
 
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
+import nl.hnogames.domoticz.sensors.HealthGroup
 import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.HealthRules
 import nl.hnogames.domoticz.sensors.PhoneFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.SensorReading
+import nl.hnogames.domoticz.sensors.SleepSession
+import nl.hnogames.domoticz.sensors.SleepSums
 import nl.hnogames.domoticz.sensors.health
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.math.roundToLong
 
@@ -44,6 +49,9 @@ interface HealthLink {
 
     /** The total of a kind of the activity group, in the unit of its sensor. Takes at most [timeoutMs]. */
     fun total(kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<Double>
+
+    /** The sleep sessions of that time, the newest first. Takes at most [timeoutMs]. */
+    fun sleep(from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<SleepSession>>
 
     fun permissionContract(): ActivityResultContract<Set<String>, Set<String>>
 
@@ -116,6 +124,22 @@ fun totalReading(kind: HealthKind, total: Double): SensorReading? = when {
     else -> SensorReading.Whole(total.roundToLong())
 }
 
+/** A value of the last night, in the unit of its sensor; null when the night does not tell it. */
+fun sleepReading(kind: HealthKind, sleep: SleepSums, zone: ZoneId): SensorReading? {
+    fun minutes(value: Long?) = value?.let { SensorReading.Whole(it) }
+    fun time(at: Instant) = SensorReading.Words.of(LocalDateTime.ofInstant(at, zone).format(SensorEncoder.TIME))
+    return when (kind) {
+        HealthKind.SLEEP_DURATION -> minutes(sleep.duration)
+        HealthKind.DEEP_SLEEP -> minutes(sleep.deep)
+        HealthKind.LIGHT_SLEEP -> minutes(sleep.light)
+        HealthKind.REM_SLEEP -> minutes(sleep.rem)
+        HealthKind.AWAKE_IN_SLEEP -> minutes(sleep.awake)
+        HealthKind.FELL_ASLEEP -> time(sleep.fellAsleep)
+        HealthKind.WOKE_UP -> time(sleep.wokeUp)
+        else -> null
+    }
+}
+
 /** The health values for [SensorReader]. */
 interface HealthSource {
     fun prepare(sensors: Collection<PhoneSensor>) {}
@@ -137,6 +161,7 @@ class LinkHealth(
 ) : HealthSource {
     private val values = HashMap<HealthKind, SensorReading?>()
     private var spent = 0L
+    private var night: HealthAnswer<SleepSums>? = null
 
     override fun prepare(sensors: Collection<PhoneSensor>) {
         val link = link ?: return
@@ -157,10 +182,18 @@ class LinkHealth(
     }
 
     private fun read(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
+        if (kind.group == HealthGroup.SLEEP) return night(link).then { sleepReading(kind, it, zone()) }
         val at = now()
         val total = timed { link.total(kind, HealthRules.dayStart(at, zone()), at, it) }
         return total.then { totalReading(kind, it) }
     }
+
+    /** One read for all sensors of the night. */
+    private fun night(link: HealthLink): HealthAnswer<SleepSums> = night ?: run {
+        val at = now()
+        timed { link.sleep(at.minus(HealthRules.SLEEP_READ_BACK), at.plus(HealthRules.SLACK), it) }
+            .then { sessions -> HealthRules.lastSleep(sessions, at)?.let(HealthRules::sums) }
+    }.also { night = it }
 
     /** A call with its share of the time which is left for all of them. */
     private fun <T> timed(call: (Long) -> HealthAnswer<T>): HealthAnswer<T> {

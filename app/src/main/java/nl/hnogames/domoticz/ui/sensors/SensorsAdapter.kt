@@ -19,6 +19,7 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorCategory
+import nl.hnogames.domoticz.sensors.health
 
 /** What the page does when something is tapped. */
 interface SensorsClicks {
@@ -174,6 +175,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         SensorCategory.WATCH -> R.string.sensors_group_watch
         SensorCategory.MOVEMENT -> R.string.sensors_group_movement
         SensorCategory.HEALTH -> R.string.sensors_group_health
+        SensorCategory.HEALTH_SLEEP -> R.string.sensors_group_health_sleep
         SensorCategory.LOCATION -> R.string.sensors_group_location
     }
 
@@ -328,7 +330,13 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.HEALTH_PERMISSION -> context.getString(R.string.sensors_health_permission)
             SensorStatus.HEALTH_BACKGROUND -> context.getString(R.string.sensors_health_background)
             SensorStatus.HEALTH_FAILED -> context.getString(R.string.sensors_health_failed)
-            SensorStatus.HEALTH_NO_DATA -> context.getString(R.string.sensors_health_no_data)
+            SensorStatus.HEALTH_NO_DATA -> context.getString(
+                if (row.sensor.health?.lastReading == true) {
+                    R.string.sensors_health_no_reading
+                } else {
+                    R.string.sensors_health_no_data
+                },
+            )
             SensorStatus.HEALTH_REFUSED -> context.getString(R.string.sensors_health_refused)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT

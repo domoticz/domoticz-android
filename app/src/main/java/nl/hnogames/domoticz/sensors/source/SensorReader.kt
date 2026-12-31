@@ -221,7 +221,9 @@ class SensorReader(
             PhoneSensor.STEPS -> motion.value(Motion.STEPS)?.let(NetworkMapping::steps)
             PhoneSensor.STEPS_TODAY, PhoneSensor.DISTANCE_TODAY, PhoneSensor.FLOORS_TODAY,
             PhoneSensor.ELEVATION_TODAY, PhoneSensor.TOTAL_CALORIES_TODAY, PhoneSensor.ACTIVE_CALORIES_TODAY,
-            PhoneSensor.HYDRATION_TODAY,
+            PhoneSensor.HYDRATION_TODAY, PhoneSensor.LAST_SLEEP_DURATION, PhoneSensor.LAST_DEEP_SLEEP,
+            PhoneSensor.LAST_LIGHT_SLEEP, PhoneSensor.LAST_REM_SLEEP, PhoneSensor.LAST_AWAKE_TIME,
+            PhoneSensor.LAST_FELL_ASLEEP, PhoneSensor.LAST_WOKE_UP,
             -> sensor.health?.let(health::reading)
             PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }
