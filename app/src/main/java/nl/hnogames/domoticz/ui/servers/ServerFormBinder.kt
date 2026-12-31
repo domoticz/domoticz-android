@@ -212,7 +212,8 @@ class ServerFormBinder(
         val status = when (view) {
             PasswordView.SAVED -> R.string.server_editor_password_saved
             PasswordView.REMOVED -> R.string.server_editor_password_removed
-            PasswordView.RETYPE -> R.string.server_editor_enter_password
+            PasswordView.RETYPE ->
+                if (editor.asksAgain(side)) R.string.server_editor_enter_password else R.string.server_editor_type_password
             PasswordView.FIELD -> null
         }
         v.passwordStatus.isVisible = status != null

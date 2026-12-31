@@ -290,6 +290,37 @@ class ServerEditorControllerTest {
         refused(editor)
     }
 
+    @Test fun keepingIsNotOfferedWhereASaveWouldAskAgain() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setAddress(remote, "other.example.org")
+        env.stored = server().apply { setLocalSameAddressAsRemote() }
+        refused(editor)
+        assertFalse(editor.offersKeep(remote))
+        assertTrue(editor.asksAgain(remote))
+
+        // back at the old address there is something to keep
+        editor.setAddress(remote, editor.baseline.remote.url)
+        assertTrue(editor.offersKeep(remote))
+    }
+
+    @Test fun keepingIsNotOfferedForAChangedUserNameOverAnUnreadableLogin() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setPassword(remote, "new")
+        assertTrue(editor.offersKeep(remote))
+        editor.setUsername(remote, "other")
+        assertFalse(editor.offersKeep(remote))
+    }
+
+    @Test fun onlyAPasswordWhichWasThereIsAskedAgain() {
+        env.stored = server().apply { remoteServerPassword = "" }
+        assertFalse(editing().asksAgain(remote))
+        state.map.clear()
+        env.stored = sealedServer()
+        assertTrue(editing().asksAgain(remote))
+    }
+
     @Test fun aServerAddedAgainKeepsTheTextOnlyWhereItWas() {
         env.stored = sealedServer()
         val editor = editing()

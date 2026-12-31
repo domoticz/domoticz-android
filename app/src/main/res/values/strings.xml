@@ -2016,6 +2016,7 @@
     <string name="server_editor_password_saved">Password saved</string>
     <string name="server_editor_password_removed">The saved password is removed when you save.</string>
     <string name="server_editor_enter_password">Enter the password again</string>
+    <string name="server_editor_type_password">Enter the password</string>
     <string name="server_editor_password_moves">The saved password will be sent to the new address.</string>
     <string name="server_editor_change">Change</string>
     <string name="server_editor_keep_password">Keep saved password</string>

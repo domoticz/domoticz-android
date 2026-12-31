@@ -119,7 +119,6 @@ object SignIn {
         intent?.getStringExtra(EXTRA_PASSWORD)?.let {
             intent.removeExtra(EXTRA_PASSWORD)
             wantedPassword = it
-            desk.enteringPassword()
         }
         val name = intent?.getStringExtra(EXTRA_SERVER) ?: return
         intent.removeExtra(EXTRA_SERVER)
@@ -147,6 +146,8 @@ object SignIn {
     /** Opens the editor of a server whose saved password cannot be read. */
     fun enterPassword(context: Context, name: String) {
         val server = server(context, name)?.takeIf { it.hasUnreadableLogin() } ?: return
+        // only now: any app can open the main screen with a name of its own, which must not silence the notice
+        desk.enteringPassword()
         context.startActivity(ServerEditorActivity.intent(context, server))
     }
 

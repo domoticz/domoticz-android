@@ -11,6 +11,9 @@ import nl.hnogames.domoticz.routines.engine.RoutineEntry
 import nl.hnogames.domoticz.routines.engine.RoutineFixtures.routine
 import nl.hnogames.domoticz.routines.engine.RoutineImport
 import nl.hnogames.domoticz.routines.engine.RoutineJson
+import nl.hnogames.domoticzapi.Utils.LoginVault
+import nl.hnogames.domoticzapi.Utils.LoginVaults
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -238,6 +241,52 @@ class ServerLoginsTest {
         for (written in listOf(prefs.map["remote_servers"], prefs.map["active_server"])) {
             assertFalse("LOGIN_" in written as String)
         }
+    }
+
+    /** A phone whose key is gone: nothing opens. [passes] milliseconds go by between two looks at the sealed text. */
+    private fun lostKey(passes: Long) {
+        var now = 0L
+        val vault = LoginVault(object : LoginVault.Cipher {
+            override fun newestKey() = 0
+            override fun hasKey(number: Int) = false
+            override fun createKey(number: Int) = error("no key")
+            override fun encrypt(number: Int, plain: ByteArray, boundTo: ByteArray): LoginVault.Box = error("no key")
+            override fun decrypt(number: Int, box: LoginVault.Box, boundTo: ByteArray): ByteArray = error("no key")
+        }) { now }
+        LoginVaults.use(vault)
+        vault.open("login:login-id", "v1:1:00:sealed-text")
+        now = passes
+    }
+
+    @After fun usualVault() = LoginVaults.use(null)
+
+    private fun importOver(entry: JsonObject, theirs: JsonObject): JsonObject {
+        val prefs = device(entry)
+        import(prefs, mapOf("remote_servers" to list(theirs), "active_server" to theirs.toString()))
+        return only(prefs)
+    }
+
+    @Test fun aPasswordOfAFileReplacesALastinglyUnreadableOne() {
+        lostKey(passes = 31_000)
+        val written = importOver(sealed(), server())
+        assertEquals("remote-secret", written.get("REMOTE_SERVER_PASSWORD").asString)
+        assertNull(written.get("LOGIN_SEALED"))
+    }
+
+    @Test fun aBrieflyUnreadableLoginStays() {
+        lostKey(passes = 1_000)
+        assertEquals("v1:1:00:sealed-text", importOver(sealed(), server()).get("LOGIN_SEALED").asString)
+    }
+
+    @Test fun aReadableLoginStaysOverAPasswordOfAFile() {
+        val theirs = server { addProperty("REMOTE_SERVER_PASSWORD", "file-secret") }
+        assertEquals("remote-secret", importOver(server(), theirs).get("REMOTE_SERVER_PASSWORD").asString)
+    }
+
+    @Test fun aFileWithoutEveryPasswordDoesNotReplaceTheLostLogin() {
+        lostKey(passes = 31_000)
+        val half = server { remove("LOCAL_SERVER_PASSWORD") }
+        assertEquals("v1:1:00:sealed-text", importOver(sealed(), half).get("LOGIN_SEALED").asString)
     }
 
     @Test fun anEntryWhichCannotBeReadStaysOnThePhone() {

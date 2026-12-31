@@ -13,8 +13,10 @@ data class ServerRow(
     val address: String,
     val active: Boolean,
     val enabled: Boolean,
-    /** The password has to be entered again. */
+    /** A password has to be entered. */
     val needsPassword: Boolean = false,
+    /** It was saved and cannot be read: it is entered again. */
+    val unreadable: Boolean = false,
 ) {
     override fun toString() = "ServerRow(active=$active, enabled=$enabled)"
 }
@@ -45,16 +47,20 @@ object ServerListModel {
             active = active != null && same(it, active.serverUniqueId, active.serverName),
             enabled = it.isEnabled,
             needsPassword = needsPassword(it),
+            unreadable = it.hasUnreadableLogin(),
         )
     }
 
-    /** A saved password cannot be read, or an address in use has a user name without a password. */
+    /**
+     * A saved password cannot be read, or an address in use has a user name without a password. Only the sides the
+     * editor shows: the one used at home is there only when it differs.
+     */
     fun needsPassword(server: ServerInfo): Boolean {
         fun lacks(username: String?, password: String?) = !username.isNullOrEmpty() && password.isNullOrEmpty()
+        val differs = server.isLocalServerAddressDifferent
         return server.hasUnreadableLogin() ||
-            !server.useOnlyLocal && lacks(server.remoteServerUsername, server.remoteServerPassword) ||
-            (server.useOnlyLocal || server.isLocalServerAddressDifferent) &&
-            lacks(server.localServerUsername, server.localServerPassword)
+            !(server.useOnlyLocal && differs) && lacks(server.remoteServerUsername, server.remoteServerPassword) ||
+            differs && lacks(server.localServerUsername, server.localServerPassword)
     }
 
     /** The host; port and folder too when another server has the same one. */

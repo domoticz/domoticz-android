@@ -82,7 +82,11 @@ internal class ServerCardAdapter(private val listener: Listener) : RecyclerView.
         view.findViewById<TextView>(R.id.server_card_name).text = name
         view.findViewById<TextView>(R.id.server_card_address).text = row.address
         view.findViewById<View>(R.id.server_card_active).isVisible = row.active
-        view.findViewById<View>(R.id.server_card_password).isVisible = row.needsPassword
+        val password = view.findViewById<TextView>(R.id.server_card_password)
+        password.isVisible = row.needsPassword
+        password.setText(
+            if (row.unreadable) R.string.server_editor_enter_password else R.string.server_editor_type_password
+        )
         view.setOnClickListener { listener.edit(row) }
         view.isClickable = writable
 

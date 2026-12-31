@@ -321,7 +321,23 @@ class ServerEditorController(
 
     /** Whether "keep the saved password" leads back to something. */
     fun offersKeep(side: TestedAddress): Boolean =
-        hasStoredPassword(side) || unreadable && endpoint(side).password != Password.Keep
+        (hasStoredPassword(side) || unreadable && endpoint(side).password != Password.Keep) && !keptStaysAsked(side)
+
+    /**
+     * Whether a save would ask for the password again after keeping: a login which was unreadable never follows a
+     * changed address or user name by itself.
+     */
+    private fun keptStaysAsked(side: TestedAddress): Boolean {
+        val base = original?.takeIf { wasUnreadable } ?: return false
+        var kept = endpoint(side).copy(password = Password.Keep)
+        // keeping brings the stored user name back
+        if (side in stale) kept = kept.copy(username = endpoint(baseline, side).username)
+        val form = if (side == TestedAddress.REMOTE) draft.copy(remote = kept) else draft.copy(local = kept)
+        return movesLogin(base, form.applyTo(ServerUtil.copyOf(base)))
+    }
+
+    /** Whether the password which is waited for was there before: one which was never entered is not asked "again". */
+    fun asksAgain(side: TestedAddress): Boolean = needsRetype(side) || wasUnreadable
 
     /** Whether there is a password, saved or waited for, to remove. */
     fun offersRemove(side: TestedAddress): Boolean = when (passwordView(side)) {

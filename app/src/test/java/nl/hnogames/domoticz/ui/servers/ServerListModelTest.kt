@@ -39,7 +39,22 @@ class ServerListModelTest {
         assertFalse(needs { remoteServerUsername = "me"; remoteServerPassword = "pw" })
         assertFalse(needs { localServerUsername = "me" })
         assertTrue(needs { localServerUsername = "me"; setIsLocalServerAddressDifferent(true) })
-        assertTrue(needs { localServerUsername = "me"; useOnlyLocal = true })
+        assertTrue(needs { localServerUsername = "me"; useOnlyLocal = true; setIsLocalServerAddressDifferent(true) })
+    }
+
+    @Test fun aCardFlagsNoSideWhichTheEditorDoesNotShow() {
+        fun needs(change: ServerInfo.() -> Unit) = ServerListModel.rows(listOf(server("1", "a").apply(change)), null)
+            .single().needsPassword
+        assertFalse(needs { localServerUsername = "me"; useOnlyLocal = true })
+        // the main fields are what the editor shows then
+        assertTrue(needs { remoteServerUsername = "me"; useOnlyLocal = true })
+        assertFalse(needs { remoteServerUsername = "me"; useOnlyLocal = true; setIsLocalServerAddressDifferent(true) })
+    }
+
+    @Test fun onlyAnUnreadablePasswordIsAskedAgain() {
+        fun row(change: ServerInfo.() -> Unit) = ServerListModel.rows(listOf(server("1", "a").apply(change)), null).single()
+        assertTrue(row { setSealedLogin("v1:1:00:00") }.unreadable)
+        assertFalse(row { remoteServerUsername = "me" }.unreadable)
     }
 
     @Test fun aDamagedListCountsOverAnIncompleteOne() {

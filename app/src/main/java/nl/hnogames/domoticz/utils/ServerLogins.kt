@@ -5,6 +5,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import nl.hnogames.domoticzapi.Utils.LoginVault
+import nl.hnogames.domoticzapi.Utils.LoginVaults
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
 /**
@@ -113,16 +115,34 @@ object ServerLogins {
         val result = theirs.deepCopy()
         LOGIN.filterNot { it in PASSWORDS }.forEach { result.remove(it) }
         val mine = match(theirs, phone)?.takeIf { sameConnection(it, theirs) }
-        if (mine != null && (hasLogin(mine) || PASSWORDS.all { text(result, it).isEmpty() })) {
+        if (mine != null && (hasLogin(mine) && !(isLost(mine) && isComplete(result)) ||
+                PASSWORDS.all { text(result, it).isEmpty() })
+        ) {
             LOGIN.forEach { result.remove(it) }
             LOGIN.forEach { name -> mine.get(name)?.let { result.add(name, it) } }
-        } else {
-            val sides = if (text(result, "IS_LOCAL_SERVER_ADDRESS_DIFFERENT").equals("true", true))
-                listOf("REMOTE", "LOCAL") else listOf("REMOTE")
-            if (sides.any { text(result, "${it}_SERVER_USERNAME").isNotBlank() && text(result, "${it}_SERVER_PASSWORD").isEmpty() })
-                passwordless.add(text(result, "SERVER_NAME"))
-        }
+        } else if (lacksPassword(result)) passwordless.add(text(result, "SERVER_NAME"))
         return result
+    }
+
+    /** An address with a user name has no clear password. */
+    private fun lacksPassword(server: JsonObject): Boolean {
+        val sides = if (text(server, "IS_LOCAL_SERVER_ADDRESS_DIFFERENT").equals("true", true))
+            listOf("REMOTE", "LOCAL") else listOf("REMOTE")
+        return sides.any {
+            text(server, "${it}_SERVER_USERNAME").isNotBlank() && text(server, "${it}_SERVER_PASSWORD").isEmpty()
+        }
+    }
+
+    /** The file holds a password, and one for every address which has a user name. */
+    private fun isComplete(theirs: JsonObject) = PASSWORDS.any { text(theirs, it).isNotEmpty() } && !lacksPassword(theirs)
+
+    /** The login of this phone is sealed and stays unreadable: a passing failure does not count. */
+    private fun isLost(mine: JsonObject): Boolean {
+        val sealed = text(mine, SEALED)
+        if (sealed.isEmpty() || PASSWORDS.any { text(mine, it).isNotEmpty() }) return false
+        val bound = "login:" + text(mine, "LOGIN_ID")
+        val vault = LoginVaults.get()
+        return vault.open(bound, sealed).status != LoginVault.Status.OPENED && vault.isLasting(bound, sealed)
     }
 
     /** By id and name, then by an id only one has, then the only one connected in the same way. */
