@@ -109,8 +109,14 @@
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
 
+                <!-- only what the watch sends to this service: any other message must not start it -->
                 <data
                     android:host="*"
+                    android:path="/receive_data"
+                    android:scheme="wear" />
+                <data
+                    android:host="*"
+                    android:path="/send_switch"
                     android:scheme="wear" />
             </intent-filter>
         </service>

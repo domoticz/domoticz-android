@@ -51,7 +51,7 @@ public class WearMessageListenerService extends WearableListenerService implemen
                             mApiClient, node.getId(), path, text.getBytes()).await();
 
                     if (result.getStatus().isSuccess()) {
-                        Log.v(TAG, "Message: {" + "my object" + "} sent to: " + node.getDisplayName());
+                        Log.v(TAG, "Message sent: " + path);
                     } else {
                         Log.v(TAG, "ERROR: failed to send Message");
                     }
@@ -79,7 +79,8 @@ public class WearMessageListenerService extends WearableListenerService implemen
 
     @Override
     public void onMessageReceived(MessageEvent messageEvent) {
-        Log.v(TAG, "onMessageReceived called: " + messageEvent);
+        // not the event: it names the watch
+        Log.v(TAG, "onMessageReceived: " + messageEvent.getPath());
         if (messageEvent.getPath().equalsIgnoreCase(RECEIVE_DATA)) {
             Log.v(TAG, "Get data from Domoticz");
 
