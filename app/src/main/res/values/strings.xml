@@ -530,6 +530,7 @@
     <string name="security_arm_home">Arm home</string>
     <string name="security_arm_away">Arm away</string>
     <string name="security_wrong_code">Wrong code entered!</string>
+    <string name="user_switch_unchecked">The password can\'t be checked now, so the user was not switched. Try again when Domoticz can be reached.</string>
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="command_not_sent">Not sent. Domoticz cannot be reached.</string>
     <string name="command_try_again">Try again</string>

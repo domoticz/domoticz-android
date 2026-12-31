@@ -16,9 +16,11 @@ import nl.hnogames.domoticzapi.Utils.UsefulBits;
 
 public class ServerInfo {
     @SuppressWarnings("FieldCanBeLocal")
+    /** How the file of each server's config starts, in the app's files folder. */
+    public static final String CONFIG_FILE_PREFIX = "configInfo_";
     private final String SERIALIZE_CONFIG_FILE_EXTENSION = ".ser";
     @SuppressWarnings("FieldCanBeLocal")
-    private final String SERIALIZE_CONFIG_FILE_PREFIX = "configInfo_";
+    private final String SERIALIZE_CONFIG_FILE_PREFIX = CONFIG_FILE_PREFIX;
     @SuppressWarnings("FieldCanBeLocal")
     private final String SERIALIZE_UPDATE_FILE_PREFIX = "serverUpdateInfo_";
 

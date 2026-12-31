@@ -31,6 +31,7 @@ import nl.hnogames.domoticzapi.Containers.LoginInfo;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
+import nl.hnogames.domoticzapi.Interfaces.PasswordCheckReceiver;
 import nl.hnogames.domoticzapi.Interfaces.CameraReceiver;
 import nl.hnogames.domoticzapi.Interfaces.ConfigReceiver;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
@@ -763,6 +764,47 @@ public class Domoticz {
         } catch (Exception e) {
             receiver.onError(e);
         }
+    }
+
+    /**
+     * Asks the server whether [username] has [password]. The session and the second factor of the one signed in stay as
+     * they are: no session cookie is sent and none is kept. A server which asks for a second code has found the password
+     * right.
+     */
+    public void checkPassword(String username, String password, PasswordCheckReceiver receiver) {
+        if (UsefulBits.isEmpty(username) || UsefulBits.isEmpty(password)) {
+            receiver.onChecked(PasswordCheckReceiver.Result.WRONG);
+            return;
+        }
+        String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.CHECKLOGIN);
+        Map<String, String> params = new HashMap<>();
+        try {
+            params.put("username", URLEncoder.encode(
+                    userNameEncoder.base64(username.getBytes(StandardCharsets.UTF_8)), "UTF-8"));
+            params.put("password", URLEncoder.encode(UsefulBits.getMd5String(password), "UTF-8"));
+        } catch (UnsupportedEncodingException e) {
+            receiver.onChecked(PasswordCheckReceiver.Result.UNREACHABLE);
+            return;
+        }
+        RequestUtil.makeLoginRequest(new VolleyErrorListener() {
+            @Override
+            public void onDone(JSONObject response) {
+                // no status: whatever answered was not Domoticz
+                if (response == null)
+                    receiver.onChecked(PasswordCheckReceiver.Result.UNREACHABLE);
+                else
+                    receiver.onChecked("OK".equals(response.optString(DomoticzValues.Json.Field.STATUS))
+                            ? PasswordCheckReceiver.Result.CORRECT : PasswordCheckReceiver.Result.WRONG);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                receiver.onChecked(TwoFactor.judgeError(error) == TwoFactor.CodeResult.WRONG
+                        ? PasswordCheckReceiver.Result.WRONG : PasswordCheckReceiver.Result.UNREACHABLE);
+            }
+        }, url, params, mSessionUtil, LoginHeaders.password(username, password).keepingNoSession(), queue, true,
+                () -> {
+                });
     }
 
     public void getSwitchLogs(int idx, SwitchLogReceiver switchesReceiver) {
@@ -1501,8 +1543,9 @@ public class Domoticz {
         UsersParser parser = new UsersParser(receiver);
         String url = mDomoticzUrls.constructGetUrl(DomoticzValues.Json.Url.Request.USERS);
         Log.i("USERS", "url: " + LogRedactor.redactUrl(url));
+        // the reply holds the hash of every user's password: not kept in the request cache
         GetResultRequest(parser,
-                url, true);
+                url, true, true);
     }
 
     public void LogOff() {

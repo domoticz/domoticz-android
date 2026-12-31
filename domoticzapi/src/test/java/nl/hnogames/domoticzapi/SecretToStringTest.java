@@ -12,8 +12,8 @@ import nl.hnogames.domoticzapi.Containers.UserInfo;
 /** toString() ends up in logcat and on the debug screen. */
 public class SecretToStringTest {
     @Test
-    public void userHasNoPassword() {
-        assertFalse(new UserInfo("jan", "s3cret", 2).toString().contains("s3cret"));
+    public void userHasNoPassword() throws Exception {
+        assertFalse(new UserInfo(new JSONObject().put("Username", "jan").put("Password", "s3cret")).toString().contains("s3cret"));
     }
 
     @Test

@@ -9,6 +9,7 @@ import android.util.Log;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import java.io.File;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -166,6 +167,31 @@ public class SerializableManager {
                 removeKeys(app, key -> ListCache.INSTANCE.isOfServer(key, serverId));
             } catch (Exception e) {
                 Log.w("SerializableManager", "Removing list caches failed: " + e.getClass().getSimpleName());
+            }
+        });
+    }
+
+    /**
+     * Takes the password hashes of older versions out of the cached server configs, once: the marker is written when
+     * all are done. Runs before any later read of the cache.
+     */
+    public static void removeCachedUserHashes(Context context) {
+        Context app = context.getApplicationContext();
+        executor.execute(() -> {
+            File marker = new File(app.getNoBackupFilesDir(), "config_cache_hashes_removed");
+            if (marker.exists()) return;
+            try {
+                for (String key : getJsonCacheManager(app).keys()) {
+                    if (!key.startsWith("ConfigInfo")) continue;
+                    String json = getJsonCacheManager(app).getJson(key);
+                    if (json == null) continue;
+                    String clean = StoredHashes.strip(json);
+                    if (!clean.equals(json)) getJsonCacheManager(app).saveJson(key, clean);
+                }
+                marker.createNewFile();
+            } catch (Exception e) {
+                // no marker: again at the next start
+                Log.w("SerializableManager", "Cleaning cached configs failed: " + e.getClass().getSimpleName());
             }
         });
     }

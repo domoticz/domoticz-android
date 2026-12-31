@@ -1099,7 +1099,8 @@ public class SharedPrefUtil {
                         Log.i("PREFS", "Skipped: " + entry.getKey());
                     else {
                         Log.i("PREFS", "Exported: " + entry.getKey());
-                        oSavePrefs.put(entry.getKey(), entry.getValue());
+                        // no password hashes leave the phone
+                        oSavePrefs.put(entry.getKey(), StoredHashes.strip(entry.getKey(), entry.getValue()));
                     }
                 }
             }

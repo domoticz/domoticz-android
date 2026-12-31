@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.app;
 
+import nl.hnogames.domoticz.utils.StoredHashes;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.sensors.ForegroundRun;
 import nl.hnogames.domoticz.sensors.SensorEvents;
@@ -190,7 +191,11 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         noteSensorSilence();
         RoutineUpgrade.atStart(this);
         ThemeManager.applyNightMode(this);
+        // before anything reads or saves the servers: older versions kept password hashes with their config
+        StoredHashes.cleanPreferences(PreferenceManager.getDefaultSharedPreferences(this));
+        StoredHashes.cleanConfigFiles(getFilesDir(), new File(getNoBackupFilesDir(), "config_file_hashes_removed"));
         SerializableManager.removeUnreadCaches(this);
+        SerializableManager.removeCachedUserHashes(this);
         initializeUserFirebase();
 
         nl.hnogames.domoticz.ui.signin.SignIn.init(this);
@@ -206,7 +211,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         EntitlementRepository.setOnPausedChange(() -> mainHandler.post(() -> PremiumChange.run(this, false)));
         mainHandler.post(() -> PremiumChange.run(this, true));
 
-        new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared")),
+        new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared_2")),
                 "volley-cache-cleanup").start();
     }
 

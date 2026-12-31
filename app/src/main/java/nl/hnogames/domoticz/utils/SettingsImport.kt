@@ -69,7 +69,8 @@ object SettingsImport {
         for ((key, value) in content) {
             if (key !is String || (value is Set<*> && value.any { it != null && it !is String }))
                 throw InvalidObjectException("Not a settings export")
-            entries[key] = value
+            // an export of an older version holds password hashes: they are not stored
+            entries[key] = if (value == null) null else StoredHashes.strip(key, value)
         }
         val servers = entries["remote_servers"]
         if (servers != null && (servers !is String || !ServerUtil.isReadableServerList(servers)))

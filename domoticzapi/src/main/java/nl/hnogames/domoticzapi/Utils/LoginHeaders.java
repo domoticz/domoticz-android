@@ -19,6 +19,7 @@ public final class LoginHeaders {
     private final String password;
     private final String token;
     private String reportsAs;
+    private boolean keepsNoSession;
 
     private LoginHeaders(String username, String password, String token) {
         this.username = username;
@@ -43,6 +44,12 @@ public final class LoginHeaders {
         return this;
     }
 
+    /** For a login which only asks whether the password is right: its session cookie is not kept. */
+    public LoginHeaders keepingNoSession() {
+        keepsNoSession = true;
+        return this;
+    }
+
     String reportsAs() {
         return reportsAs;
     }
@@ -53,7 +60,7 @@ public final class LoginHeaders {
 
     /** Whether session cookies are sent and kept. */
     public boolean usesCookie() {
-        return !usesToken();
+        return !usesToken() && !keepsNoSession;
     }
 
     /** Whether the app may log in with checkLogin. */

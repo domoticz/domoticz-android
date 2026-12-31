@@ -1,5 +1,7 @@
 package nl.hnogames.domoticz;
 
+import nl.hnogames.domoticz.utils.UserSwitchRules;
+import java.util.Objects;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import kotlin.Unit;
 import nl.hnogames.domoticz.ui.connection.ConnectionBar;
@@ -1672,21 +1674,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     Talk(R.string.security_wrong_code);
                     drawNavigationMenu(finalConfig);
                 } else {
-                    String md5Pass = UsefulBits.getMd5String(password);
-                    if (md5Pass.equals(user.getPassword())) {
-                        StaticHelper.getDomoticz(MainActivity.this).LogOff();
-                        StaticHelper.getDomoticz(MainActivity.this).setUserCredentials(user.getUsername(), password);
-                        // what was kept is of the user before, who may see more
-                        ServerInfo server = StaticHelper.getServerUtil(MainActivity.this).getActiveServer();
-                        if (server != null)
-                            SerializableManager.removeListCaches(MainActivity.this, server.getServerUniqueId());
-                        nl.hnogames.domoticz.speech.VoiceCatalogLoader.forget();
-                        nl.hnogames.domoticz.utils.CameraUtil.clear();
-                        initScreen();
-                    } else {
-                        UsefulBits.showSnackbar(MainActivity.this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        drawNavigationMenu(finalConfig);
-                    }
+                    checkAndSwitchUser(user.getUsername(), password, finalConfig);
                 }
             }
 
@@ -1694,6 +1682,51 @@ public class MainActivity extends AppCompatAssistActivity {
             public void onCancel() {
             }
         });
+    }
+
+    /** Counts the password checks: only the answer to the last one of a page which was not left is used. */
+    private int userCheck;
+
+    /** The server says whether [password] is right. Until it did, the present user stays signed in. */
+    private void checkAndSwitchUser(String username, String password, ConfigInfo config) {
+        final int asked = ++userCheck;
+        final String serverId = activeServerId();
+        StaticHelper.getDomoticz(this).checkPassword(username, password, result -> {
+            boolean wanted = asked == userCheck && !isFinishing() && !isDestroyed()
+                    && Objects.equals(serverId, activeServerId());
+            switch (UserSwitchRules.step(result, wanted)) {
+                case SWITCH:
+                    switchUser(username, password);
+                    break;
+                case WRONG_PASSWORD:
+                    UsefulBits.showSnackbar(this, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
+                    drawNavigationMenu(config);
+                    break;
+                case CANNOT_CHECK:
+                    UsefulBits.showSnackbar(this, frameLayout, R.string.user_switch_unchecked, Snackbar.LENGTH_LONG);
+                    drawNavigationMenu(config);
+                    break;
+                default:
+                    break;
+            }
+        });
+    }
+
+    private String activeServerId() {
+        ServerInfo server = StaticHelper.getServerUtil(this).getActiveServer();
+        return server == null ? null : server.getServerUniqueId();
+    }
+
+    private void switchUser(String username, String password) {
+        StaticHelper.getDomoticz(this).LogOff();
+        StaticHelper.getDomoticz(this).setUserCredentials(username, password);
+        // what was kept is of the user before, who may see more
+        ServerInfo server = StaticHelper.getServerUtil(this).getActiveServer();
+        if (server != null)
+            SerializableManager.removeListCaches(MainActivity.this, server.getServerUniqueId());
+        nl.hnogames.domoticz.speech.VoiceCatalogLoader.forget();
+        nl.hnogames.domoticz.utils.CameraUtil.clear();
+        initScreen();
     }
 
     /** Loads the app anew, which connects again. */

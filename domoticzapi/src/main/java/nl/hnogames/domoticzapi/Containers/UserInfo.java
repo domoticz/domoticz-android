@@ -11,31 +11,31 @@ import java.io.Serializable;
 import nl.hnogames.domoticzapi.R;
 
 public class UserInfo implements Serializable {
+    /**
+     * The one of the version which still kept the password's hash, so that what it saved stays readable. The hash is as
+     * good as the password at a login: it is not kept, and reading an old file skips it.
+     */
+    private static final long serialVersionUID = 5931051918652922512L;
+
     // private JSONObject jsonObject;
     private boolean Enabled = true;
-    private String Password;
     private int Rights;
     private String Username;
     private int idx;
 
-    public UserInfo(String username, String password, int rights) {
-        Password = password;
+    public UserInfo(String username, int rights) {
         Username = username;
         Rights = rights;
     }
 
     public UserInfo(JSONObject row) throws JSONException {
         // this.setJsonObject(row);
-        if (row.has("Password"))
-            setPassword(row.getString("Password"));
         if (row.has("Username"))
             setUsername(row.getString("Username"));
         if (row.has("idx"))
             setIdx(row.getInt("idx"));
         if (row.has("Rights"))
             setRights(row.getInt("Rights"));
-        if (row.has("Password"))
-            setPassword(row.getString("Password"));
         if (row.has("Enabled"))
             setEnabled(row.getBoolean("Enabled"));
     }
@@ -55,14 +55,6 @@ public class UserInfo implements Serializable {
 
     public void setEnabled(boolean enabled) {
         Enabled = enabled;
-    }
-
-    public String getPassword() {
-        return Password;
-    }
-
-    public void setPassword(String password) {
-        Password = password;
     }
 
     public int getRights() {

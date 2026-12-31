@@ -413,7 +413,6 @@ public class UsefulBits {
 
         ArrayList<UserInfo> mDetailUserInfo = new ArrayList<>();
         UserInfo currentUser = new UserInfo(domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                UsefulBits.getMd5String(domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD)),
                 loginInfo != null ? loginInfo.getRights() : 0);
 
         if (currentConfig != null && currentConfig.getUsers() != null) {
@@ -436,7 +435,6 @@ public class UsefulBits {
                     ArrayList<UserInfo> mDetailUserInfo = new ArrayList<>();
                     //also add current user
                     UserInfo currentUser = new UserInfo(domoticz.getUserCredentials(Domoticz.Authentication.USERNAME),
-                            UsefulBits.getMd5String(domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD)),
                             loginInfo != null ? loginInfo.getRights() : 0);
 
                     for (UserInfo user : mUserInfo) {
