@@ -6,16 +6,20 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Seals the logins of one server into a text of the form {@code v1:<key no>:<iv>:<data>} and opens it again. A failure
  * never deletes or replaces a key or a sealed text: the caller keeps what it has and tries again later.
  * <p>
- * The text is bound to the unique id of its server, so it cannot be moved to another server entry. A copy of a server,
- * which has its own id, is sealed anew from the logins. Not in use yet.
+ * The text is bound to a name the caller gives, so it cannot be moved to another server entry or be taken for another
+ * kind of secret. What was opened or failed is remembered, so most calls do not reach the keys or wait for them.
  */
 public final class LoginVault {
     private static final String VERSION = "v1";
@@ -24,6 +28,12 @@ public final class LoginVault {
     private static final String TOKEN = "token";
     /** Far more keys than a phone ever makes: a higher number is damage. */
     private static final int MAX_KEY = 1000;
+    /** How many of each are remembered. */
+    static final int CACHE_SIZE = 128;
+    /** How long a failure to open is believed before the keys are asked again. */
+    static final long RETRY_AFTER_MILLIS = 30_000;
+    /** Far longer than any login, cookie or code: a longer part is damage. */
+    static final int MAX_HEX = 64 * 1024;
 
     /** The keys and what they do; {@link KeystoreCipher} on a phone. */
     public interface Cipher {
@@ -108,56 +118,181 @@ public final class LoginVault {
         }
     }
 
+    /** A time which only goes forward. */
+    public interface Clock {
+        long millis();
+    }
+
+    private static final class Failure {
+        final Status status;
+        final long at;
+        final boolean lasting;
+
+        Failure(Status status, long at, boolean lasting) {
+            this.status = status;
+            this.at = at;
+            this.lasting = lasting;
+        }
+    }
+
     private final Cipher cipher;
+    private final Clock clock;
+    /** Guards the three maps only, so that what is remembered never waits for the keys. Their names are hashes. */
+    private final Object cacheLock = new Object();
     /** The sealed text of each value: an unchanged login must not look like a change. */
-    private final Map<String, String> sealed = new HashMap<>();
+    private final Map<String, String> sealed = bounded();
+    private final Map<String, Logins> opened = bounded();
+    private final Map<String, Failure> failed = bounded();
     /** The highest key number any text was sealed with: a new key never takes the number of one which is gone. */
     private int highestSeen;
 
     public LoginVault(Cipher cipher) {
+        this(cipher, () -> System.nanoTime() / 1_000_000);
+    }
+
+    public LoginVault(Cipher cipher, Clock clock) {
         this.cipher = cipher;
+        this.clock = clock;
     }
 
     /**
-     * The sealed text of [logins] for the server [serverId], or null when they cannot be sealed and read back: the
+     * The sealed text of [logins] under the name [boundTo], or null when they cannot be sealed and read back: the
      * caller then keeps them as they are.
      */
-    public synchronized String seal(String serverId, Logins logins) {
+    public String seal(String boundTo, Logins logins) {
         try {
             String plain = encode(logins);
-            String key = cacheKey(serverId, plain);
-            String text = sealed.get(key);
+            // the plain text is one JSON object, so where the name starts is certain
+            String key = hash(plain + boundTo);
+            String text = sealedText(key);
             if (text != null) return text;
+            synchronized (this) {
+                text = sealedText(key);
+                if (text != null) return text;
 
-            int number = cipher.newestKey();
-            if (number == 0 || number < highestSeen) {
-                number = highestSeen + 1;
-                cipher.createKey(number);
+                int number = cipher.newestKey();
+                if (number == 0 || number < highestSeen) {
+                    number = highestSeen + 1;
+                    cipher.createKey(number);
+                }
+                byte[] bound = boundTo(number, boundTo);
+                Box box = cipher.encrypt(number, plain.getBytes(StandardCharsets.UTF_8), bound);
+                text = VERSION + ':' + number + ':' + hex(box.iv) + ':' + hex(box.data);
+                Opened check = read(boundTo, text);
+                if (check.status != Status.OPENED || !check.logins.equals(logins)) return null;
+                highestSeen = Math.max(highestSeen, number);
+                synchronized (cacheLock) {
+                    sealed.put(key, text);
+                }
+                return text;
             }
-            byte[] bound = boundTo(number, serverId);
-            Box box = cipher.encrypt(number, plain.getBytes(StandardCharsets.UTF_8), bound);
-            text = VERSION + ':' + number + ':' + hex(box.iv) + ':' + hex(box.data);
-            Opened check = read(serverId, text);
-            if (check.status != Status.OPENED || !check.logins.equals(logins)) return null;
-            highestSeen = Math.max(highestSeen, number);
-            sealed.put(key, text);
-            return text;
         } catch (Exception e) {
             // what it says may hold the login: it goes nowhere
             return null;
         }
     }
 
-    public synchronized Opened open(String serverId, String text) {
-        Opened opened = read(serverId, text);
-        if (opened.status == Status.OPENED) {
+    /**
+     * Opens [text], which was sealed under [boundTo]. A failure is tried once more at once, and then believed for
+     * {@link #RETRY_AFTER_MILLIS}.
+     */
+    public Opened open(String boundTo, String text) {
+        String key = openKey(boundTo, text);
+        Opened known = remembered(key);
+        if (known != null) return known;
+        synchronized (this) {
+            known = remembered(key);
+            if (known != null) return known;
+            Opened result = read(boundTo, text);
+            if (result.status != Status.OPENED) result = read(boundTo, text);
+            remember(key, boundTo, text, result);
+            return result;
+        }
+    }
+
+    /** Whether [text] failed to open again, a while after it had failed: only then is it worth telling the user. */
+    public boolean isLasting(String boundTo, String text) {
+        synchronized (cacheLock) {
+            Failure failure = failed.get(openKey(boundTo, text));
+            return failure != null && failure.lasting;
+        }
+    }
+
+    private String sealedText(String key) {
+        synchronized (cacheLock) {
+            return sealed.get(key);
+        }
+    }
+
+    private Opened remembered(String key) {
+        synchronized (cacheLock) {
+            Logins logins = opened.get(key);
+            if (logins != null) return new Opened(Status.OPENED, logins);
+            Failure failure = failed.get(key);
+            if (failure != null && clock.millis() - failure.at < RETRY_AFTER_MILLIS)
+                return new Opened(failure.status, null);
+            return null;
+        }
+    }
+
+    private void remember(String key, String boundTo, String text, Opened result) {
+        String plain = null;
+        if (result.status == Status.OPENED) {
             try {
-                sealed.put(cacheKey(serverId, encode(opened.logins)), text);
+                plain = encode(result.logins);
             } catch (JSONException e) {
                 // the next seal makes a new text
             }
         }
-        return opened;
+        synchronized (cacheLock) {
+            if (result.status == Status.OPENED) {
+                opened.put(key, result.logins);
+                failed.remove(key);
+                if (plain != null) sealed.put(hash(plain + boundTo), text);
+            } else {
+                // one which is there already is old enough, or the keys would not have been asked
+                failed.put(key, new Failure(result.status, clock.millis(), failed.containsKey(key)));
+            }
+        }
+    }
+
+    /** The names under which something is remembered, for tests. */
+    Set<String> cacheKeys() {
+        synchronized (cacheLock) {
+            Set<String> keys = new HashSet<>(sealed.keySet());
+            keys.addAll(opened.keySet());
+            keys.addAll(failed.keySet());
+            return keys;
+        }
+    }
+
+    /** How much is remembered, for tests. */
+    int cacheSize() {
+        synchronized (cacheLock) {
+            return Math.max(sealed.size(), Math.max(opened.size(), failed.size()));
+        }
+    }
+
+    private static <V> Map<String, V> bounded() {
+        return new LinkedHashMap<String, V>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, V> eldest) {
+                return size() > CACHE_SIZE;
+            }
+        };
+    }
+
+    private static String openKey(String boundTo, String text) {
+        return hash(boundTo.length() + ":" + boundTo + text);
+    }
+
+    private static String hash(String value) {
+        try {
+            return hex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            // every Android has it
+            throw new IllegalStateException(e);
+        }
     }
 
     private Opened read(String serverId, String text) {
@@ -191,11 +326,6 @@ public final class LoginVault {
         return (VERSION + ':' + number + ':' + serverId).getBytes(StandardCharsets.UTF_8);
     }
 
-    private static String cacheKey(String serverId, String plain) {
-        // the plain text is one JSON object, so where the id ends is certain
-        return plain + serverId;
-    }
-
     private static String hex(byte[] bytes) {
         StringBuilder text = new StringBuilder(bytes.length * 2);
         for (byte b : bytes)
@@ -204,7 +334,7 @@ public final class LoginVault {
     }
 
     private static byte[] bytes(String hex) {
-        if (hex.isEmpty() || hex.length() % 2 != 0) throw new IllegalArgumentException();
+        if (hex.isEmpty() || hex.length() > MAX_HEX || hex.length() % 2 != 0) throw new IllegalArgumentException();
         byte[] bytes = new byte[hex.length() / 2];
         for (int i = 0; i < bytes.length; i++) {
             int high = Character.digit(hex.charAt(2 * i), 16);

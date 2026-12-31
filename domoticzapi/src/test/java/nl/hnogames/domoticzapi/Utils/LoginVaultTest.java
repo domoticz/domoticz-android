@@ -8,73 +8,13 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.util.HashMap;
-import java.util.Map;
 
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
 
 public class LoginVaultTest {
-    /** Real AES-GCM with keys in memory, in place of the Keystore. */
-    private static final class Keys implements LoginVault.Cipher {
-        final Map<Integer, SecretKey> keys = new HashMap<>();
-        boolean failing;
-
-        private void mayFail() {
-            if (failing) throw new IllegalStateException("remote-secret");
-        }
-
-        static SecretKey newKey() throws Exception {
-            KeyGenerator generator = KeyGenerator.getInstance("AES");
-            generator.init(256);
-            return generator.generateKey();
-        }
-
-        @Override
-        public int newestKey() {
-            mayFail();
-            int newest = 0;
-            for (int number : keys.keySet()) newest = Math.max(newest, number);
-            return newest;
-        }
-
-        @Override
-        public boolean hasKey(int number) {
-            mayFail();
-            return keys.containsKey(number);
-        }
-
-        @Override
-        public void createKey(int number) throws Exception {
-            mayFail();
-            assertFalse(keys.containsKey(number));
-            keys.put(number, newKey());
-        }
-
-        @Override
-        public LoginVault.Box encrypt(int number, byte[] plain, byte[] boundTo) throws Exception {
-            mayFail();
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, keys.get(number));
-            cipher.updateAAD(boundTo);
-            byte[] data = cipher.doFinal(plain);
-            return new LoginVault.Box(cipher.getIV(), data);
-        }
-
-        @Override
-        public byte[] decrypt(int number, LoginVault.Box box, byte[] boundTo) throws Exception {
-            mayFail();
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.DECRYPT_MODE, keys.get(number), new GCMParameterSpec(128, box.iv));
-            cipher.updateAAD(boundTo);
-            return cipher.doFinal(box.data);
-        }
-    }
-
-    private final Keys keys = new Keys();
-    private final LoginVault vault = new LoginVault(keys);
+    private final FakeKeys keys = new FakeKeys();
+    private long now = 1000;
+    private final LoginVault vault = new LoginVault(keys, () -> now);
     private final LoginVault.Logins logins = new LoginVault.Logins("remote-secret", "local-secret", null);
 
     private static void unreadable(LoginVault.Opened opened) {
@@ -87,7 +27,7 @@ public class LoginVaultTest {
         String text = vault.seal("id", logins);
         assertTrue(text.startsWith("v1:1:"));
         assertFalse(text.contains("secret"));
-        LoginVault.Opened opened = new LoginVault(keys).open("id", text);
+        LoginVault.Opened opened = new LoginVault(keys, () -> now).open("id", text);
         assertEquals(LoginVault.Status.OPENED, opened.status);
         assertEquals(logins, opened.logins);
         LoginVault.Logins none = new LoginVault.Logins(null, "", "token");
@@ -99,7 +39,7 @@ public class LoginVaultTest {
         String text = vault.seal("id", logins);
         assertEquals(text, vault.seal("id", new LoginVault.Logins("remote-secret", "local-secret", null)));
         assertNotEquals(text, vault.seal("id", new LoginVault.Logins("changed", "local-secret", null)));
-        LoginVault restarted = new LoginVault(keys);
+        LoginVault restarted = new LoginVault(keys, () -> now);
         restarted.open("id", text);
         assertEquals(text, restarted.seal("id", logins));
     }
@@ -107,15 +47,15 @@ public class LoginVaultTest {
     @Test
     public void aTextDoesNotMoveToAnotherServer() {
         String text = vault.seal("id", logins);
-        unreadable(new LoginVault(keys).open("other", text));
+        unreadable(new LoginVault(keys, () -> now).open("other", text));
         assertNotEquals(text, vault.seal("other", logins));
     }
 
     @Test
     public void anotherKeyDoesNotOpenIt() throws Exception {
         String text = vault.seal("id", logins);
-        keys.keys.put(1, Keys.newKey());
-        unreadable(new LoginVault(keys).open("id", text));
+        keys.keys.put(1, FakeKeys.newKey());
+        unreadable(new LoginVault(keys, () -> now).open("id", text));
     }
 
     @Test
@@ -129,7 +69,7 @@ public class LoginVaultTest {
     @Test
     public void aDamagedKeyNumberDoesNotStopSealing() {
         for (String number : new String[]{"2147483647", "1001", "1000"}) {
-            LoginVault damaged = new LoginVault(new Keys());
+            LoginVault damaged = new LoginVault(new FakeKeys());
             damaged.open("id", "v1:" + number + ":00:00");
             String text = damaged.seal("id", logins);
             assertTrue(number, text != null && text.startsWith("v1:1:"));
@@ -140,7 +80,7 @@ public class LoginVaultTest {
     public void aKeyWhichIsGoneGivesItsNumberToNoOther() {
         String text = vault.seal("id", logins);
         keys.keys.clear();
-        LoginVault restarted = new LoginVault(keys);
+        LoginVault restarted = new LoginVault(keys, () -> now);
         assertEquals(LoginVault.Status.KEY_GONE, restarted.open("id", text).status);
         assertTrue(restarted.seal("id", logins).startsWith("v1:2:"));
         assertFalse(keys.keys.containsKey(1));
@@ -151,10 +91,11 @@ public class LoginVaultTest {
         String text = vault.seal("id", logins);
         SecretKey key = keys.keys.get(1);
         keys.failing = true;
-        LoginVault restarted = new LoginVault(keys);
+        LoginVault restarted = new LoginVault(keys, () -> now);
         assertNull(restarted.seal("id", logins));
         unreadable(restarted.open("id", text));
         keys.failing = false;
+        now += LoginVault.RETRY_AFTER_MILLIS;
         assertEquals(key, keys.keys.get(1));
         assertEquals(1, keys.keys.size());
         assertEquals(logins, restarted.open("id", text).logins);
@@ -164,5 +105,80 @@ public class LoginVaultTest {
     public void nothingSecretInItsTexts() {
         LoginVault.Opened opened = vault.open("id", vault.seal("id", logins));
         assertFalse((logins.toString() + opened + vault).contains("secret"));
+    }
+
+    @Test
+    public void whatIsRememberedHoldsNoPassword() {
+        String text = vault.seal("id", logins);
+        new LoginVault(keys, () -> now).open("id", text);
+        vault.open("id", text);
+        vault.open("other", text);
+        assertFalse(vault.cacheKeys().isEmpty());
+        for (String key : vault.cacheKeys()) assertTrue(key, key.matches("[0-9a-f]{64}"));
+    }
+
+    @Test
+    public void whatWasOpenedDoesNotReachTheKeysAgain() {
+        String text = vault.seal("id", logins);
+        vault.open("id", text);
+        int decrypts = keys.decrypts;
+        keys.failing = true;
+        assertEquals(logins, vault.open("id", text).logins);
+        assertEquals(text, vault.seal("id", logins));
+        assertEquals(decrypts, keys.decrypts);
+    }
+
+    @Test
+    public void whatIsRememberedIsBounded() {
+        for (int i = 0; i < LoginVault.CACHE_SIZE + 5; i++) {
+            vault.open("id" + i, vault.seal("id" + i, logins));
+            vault.open("other" + i, "v2:" + i);
+        }
+        assertEquals(LoginVault.CACHE_SIZE, vault.cacheSize());
+    }
+
+    @Test
+    public void aTextWhichIsTooLongIsUnreadable() {
+        vault.seal("id", logins);
+        StringBuilder data = new StringBuilder();
+        while (data.length() <= LoginVault.MAX_HEX) data.append("00");
+        int decrypts = keys.decrypts;
+        unreadable(vault.open("id", "v1:1:00:" + data));
+        assertEquals(decrypts, keys.decrypts);
+    }
+
+    @Test
+    public void oneFailureToDecryptIsTriedAgainAtOnce() {
+        String text = vault.seal("id", logins);
+        keys.failDecrypts = 1;
+        assertEquals(logins, new LoginVault(keys, () -> now).open("id", text).logins);
+    }
+
+    @Test
+    public void aFailureIsBelievedForAWhileAndThenTriedAgain() {
+        String text = vault.seal("id", logins);
+        LoginVault restarted = new LoginVault(keys, () -> now);
+        keys.failDecrypts = 2;
+        unreadable(restarted.open("id", text));
+        int decrypts = keys.decrypts;
+        now += LoginVault.RETRY_AFTER_MILLIS - 1;
+        unreadable(restarted.open("id", text));
+        assertEquals(decrypts, keys.decrypts);
+        assertFalse(restarted.isLasting("id", text));
+        now += 1;
+        assertEquals(logins, restarted.open("id", text).logins);
+        assertFalse(restarted.isLasting("id", text));
+    }
+
+    @Test
+    public void aFailureIsLastingWhenItFailsAgainLater() {
+        String text = vault.seal("id", logins);
+        keys.keys.clear();
+        LoginVault restarted = new LoginVault(keys, () -> now);
+        assertEquals(LoginVault.Status.KEY_GONE, restarted.open("id", text).status);
+        assertFalse(restarted.isLasting("id", text));
+        now += LoginVault.RETRY_AFTER_MILLIS;
+        assertEquals(LoginVault.Status.KEY_GONE, restarted.open("id", text).status);
+        assertTrue(restarted.isLasting("id", text));
     }
 }

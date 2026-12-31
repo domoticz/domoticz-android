@@ -7,6 +7,7 @@ import com.google.gson.GsonBuilder;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -19,6 +20,10 @@ class FakePrefs implements SharedPreferences {
     Runnable onListRead;
     /** Number of editor apply() and commit() calls. */
     int writes;
+    /** A commit() writes nothing and says so. */
+    boolean commitFails;
+    /** The process is gone: nothing is written any more. */
+    boolean killed;
 
     static ServerInfo server(String name, String id, String user) {
         ServerInfo s = new ServerInfo();
@@ -53,16 +58,36 @@ class FakePrefs implements SharedPreferences {
     }
     @Override public Editor edit() {
         return new Editor() {
-            @Override public Editor putString(String k, String v) { map.put(k, v); return this; }
-            @Override public void apply() { writes++; }
-            @Override public boolean commit() { writes++; return true; }
+            /** What waits for apply() or commit(); a null value removes. */
+            private final Map<String, Object> changes = new LinkedHashMap<>();
+            private boolean cleared;
+
+            private void write() {
+                if (killed) return;
+                if (cleared) map.clear();
+                for (Map.Entry<String, Object> change : changes.entrySet()) {
+                    if (change.getValue() == null) map.remove(change.getKey());
+                    else map.put(change.getKey(), change.getValue());
+                }
+                changes.clear();
+                cleared = false;
+            }
+
+            @Override public Editor putString(String k, String v) { changes.put(k, v); return this; }
+            @Override public void apply() { writes++; write(); }
+            @Override public boolean commit() {
+                writes++;
+                if (commitFails || killed) return false;
+                write();
+                return true;
+            }
             @Override public Editor putStringSet(String k, Set<String> v) { throw new UnsupportedOperationException(); }
             @Override public Editor putInt(String k, int v) { throw new UnsupportedOperationException(); }
             @Override public Editor putLong(String k, long v) { throw new UnsupportedOperationException(); }
             @Override public Editor putFloat(String k, float v) { throw new UnsupportedOperationException(); }
             @Override public Editor putBoolean(String k, boolean v) { throw new UnsupportedOperationException(); }
-            @Override public Editor remove(String k) { map.remove(k); return this; }
-            @Override public Editor clear() { map.clear(); return this; }
+            @Override public Editor remove(String k) { changes.put(k, null); return this; }
+            @Override public Editor clear() { cleared = true; return this; }
         };
     }
     @Override public Map<String, ?> getAll() { return map; }
