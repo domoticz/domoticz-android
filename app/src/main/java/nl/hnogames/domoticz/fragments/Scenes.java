@@ -26,6 +26,9 @@ import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.ui.message.CommandAnswer;
+import nl.hnogames.domoticz.ui.message.CommandFailure;
+import nl.hnogames.domoticz.ui.message.CommandFailures;
 import nl.hnogames.domoticz.ui.device.DeviceKey;
 import nl.hnogames.domoticz.ui.device.KeySource;
 import nl.hnogames.domoticz.ui.device.detail.DetailIntent;
@@ -42,7 +45,6 @@ import nl.hnogames.domoticz.utils.UsefulBits;
 import nl.hnogames.domoticzapi.Containers.SceneInfo;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.ScenesReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragmentListener,
         ScenesClickListener, DeviceDetailHost {
@@ -281,7 +283,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         addDebugText("changeFavorite");
         addDebugText("Set idx " + mSceneInfo.getIdx() + " favorite to " + isFavorite);
 
-        // show the new state at once; reverted in onError
+        // show the new state at once; reverted when the server does not take it
         if (adapter != null)
             adapter.setFavorite(mSceneInfo.getIdx(), isFavorite);
 
@@ -301,22 +303,18 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         if (isFavorite) jsonAction = DomoticzValues.Device.Favorite.ON;
         else jsonAction = DomoticzValues.Device.Favorite.OFF;
 
-        StaticHelper.getDomoticz(mContext).setAction(mSceneInfo.getIdx(), jsonUrl, jsonAction, 0, null, new setCommandReceiver() {
+        StaticHelper.getDomoticz(mContext).setAction(mSceneInfo.getIdx(), jsonUrl, jsonAction, 0, null, new CommandAnswer() {
             @Override
-
-            public void onReceiveResult(String result) {
+            protected void taken(String result) {
                 successHandling(result, false);
                 mSceneInfo.setFavoriteBoolean(isFavorite);
             }
 
             @Override
-
-            public void onError(Exception error) {
+            protected void failed(CommandFailure failure) {
                 if (adapter != null)
                     adapter.setFavorite(mSceneInfo.getIdx(), !isFavorite);
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_favorite);
+                CommandFailures.tell(getActivity(), mContext, frameLayout, failure, R.string.error_favorite);
             }
         });
     }
@@ -394,25 +392,15 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         if (action) jsonAction = DomoticzValues.Scene.Action.ON;
         else jsonAction = DomoticzValues.Scene.Action.OFF;
 
-        StaticHelper.getDomoticz(mContext).setAction(clickedScene.getIdx(), jsonUrl, jsonAction, 0, password, new setCommandReceiver() {
+        StaticHelper.getDomoticz(mContext).setAction(clickedScene.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
-
-            public void onReceiveResult(String result) {
-                if (result.contains("WRONG CODE")) {
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else {
-                    processScenes();
-                }
+            protected void taken(String result) {
+                processScenes();
             }
 
             @Override
-
-            public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
+            protected void failed(CommandFailure failure) {
+                CommandFailures.tell(getActivity(), mContext, frameLayout, failure);
             }
         });
     }

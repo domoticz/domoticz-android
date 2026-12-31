@@ -25,6 +25,9 @@ import java.util.Arrays;
 import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
+import nl.hnogames.domoticz.ui.message.CommandAnswer;
+import nl.hnogames.domoticz.ui.message.CommandFailure;
+import nl.hnogames.domoticz.ui.message.CommandFailures;
 import nl.hnogames.domoticz.ui.device.history.DeviceHistory;
 import nl.hnogames.domoticz.ui.device.AndroidLabelSource;
 import nl.hnogames.domoticz.ui.device.DeviceKey;
@@ -67,7 +70,6 @@ import nl.hnogames.domoticzapi.Domoticz;
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 
 public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListener,
         switchesClickListener, DeviceDetailHost, ColorLightHost, SecurityPanelHost, RangeEditorHost {
@@ -396,40 +398,23 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             jsonUrl = DomoticzValues.Json.Url.Set.SCENEFAVORITE;
         }
 
-        StaticHelper.getDomoticz(mContext).setAction(mSwitch.getIdx(), jsonUrl, jsonAction, 0, null, new setCommandReceiver() {
+        StaticHelper.getDomoticz(mContext).setAction(mSwitch.getIdx(), jsonUrl, jsonAction, 0, null, new CommandAnswer() {
             @Override
-            public void onReceiveResult(String result) {
-                if (result.contains("WRONG CODE")) {
-                    mSwitch.setFavoriteBoolean(!isFavorite);
-                    refreshCard(mSwitch);
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else if (DomoticzValues.Result.ERROR.equalsIgnoreCase(result)) {
-                    mSwitch.setFavoriteBoolean(!isFavorite);
-                    refreshCard(mSwitch);
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.error_favorite);
-                } else {
-                    successHandling(result, false);
-                    mSwitch.setFavoriteBoolean(isFavorite);
-                    Dashboard.markStale();
-                    // the list may hold a newer object than mSwitch after a refresh
-                    DevicesInfo current = findCurrent(mSwitch);
-                    if (current != null && current != mSwitch)
-                        current.setFavoriteBoolean(isFavorite);
-                    refreshCard(mSwitch);
-                }
+            protected void taken(String result) {
+                successHandling(result, false);
+                mSwitch.setFavoriteBoolean(isFavorite);
+                Dashboard.markStale();
+                // the list may hold a newer object than mSwitch after a refresh
+                DevicesInfo current = findCurrent(mSwitch);
+                if (current != null && current != mSwitch)
+                    current.setFavoriteBoolean(isFavorite);
+                refreshCard(mSwitch);
             }
 
             @Override
-            public void onError(Exception error) {
+            protected void failed(CommandFailure failure) {
                 mSwitch.setFavoriteBoolean(!isFavorite);
-                refreshCard(mSwitch);
-                UsefulBits.showSnackbar(mContext, frameLayout, R.string.error_favorite, Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.error_favorite);
+                commandFailed(mSwitch, failure, R.string.error_favorite);
             }
         });
     }
@@ -487,36 +472,17 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 jsonAction = SwitchPolarity.wireAction(clickedSwitch.getSwitchTypeVal(), checked);
             }
 
-            StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new setCommandReceiver() {
+            StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
                 @Override
-
-                public void onReceiveResult(String result) {
-                    if (result.contains("WRONG CODE")) {
-                        refreshCard(clickedSwitch);
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                    } else {
-                        successHandling(result, false);
-                        if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
-                            DeviceStateUpdater.applySwitch(clickedSwitch, checked);
-                        refreshCard(clickedSwitch);
-                    }
+                protected void taken(String result) {
+                    successHandling(result, false);
+                    DeviceStateUpdater.applySwitch(clickedSwitch, checked);
+                    refreshCard(clickedSwitch);
                 }
 
                 @Override
-
-                public void onError(Exception error) {
-                    refreshCard(clickedSwitch);
-                    if (!UsefulBits.isEmpty(password)) {
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                    } else {
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                    }
+                protected void failed(CommandFailure failure) {
+                    commandFailed(clickedSwitch, failure, 0);
                 }
             });
         }
@@ -577,39 +543,20 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             else jsonAction = DomoticzValues.Scene.Action.OFF;
         }
 
-        StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new setCommandReceiver() {
+        StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
-
-            public void onReceiveResult(String result) {
-                if (result.contains("WRONG CODE")) {
-                    refreshCard(clickedSwitch);
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else {
-                    successHandling(result, false);
-                    if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
-                        if (isScene)
-                            DeviceStateUpdater.applySwitch(clickedSwitch, checked);
-                        else
-                            clickedSwitch.setSwitchedOn(checked);
-                    refreshCard(clickedSwitch);
-                }
+            protected void taken(String result) {
+                successHandling(result, false);
+                if (isScene)
+                        DeviceStateUpdater.applySwitch(clickedSwitch, checked);
+                    else
+                        clickedSwitch.setSwitchedOn(checked);
+                refreshCard(clickedSwitch);
             }
 
             @Override
-
-            public void onError(Exception error) {
-                refreshCard(clickedSwitch);
-                if (!UsefulBits.isEmpty(password)) {
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else {
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                }
+            protected void failed(CommandFailure failure) {
+                commandFailed(clickedSwitch, failure, 0);
             }
         });
     }
@@ -673,10 +620,6 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             colorCommands = new ColorCommands(mContext, () -> frameLayout, this::getActivity,
                     () -> getCurrentUser(mContext, StaticHelper.getDomoticz(mContext)),
                     () -> adapter,
-                    error -> {
-                        errorHandling(error);
-                        return kotlin.Unit.INSTANCE;
-                    },
                     () -> {
                         refreshFragment();
                         return kotlin.Unit.INSTANCE;
@@ -775,10 +718,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                         processDashboard();
                         return kotlin.Unit.INSTANCE;
                     },
-                    error -> {
-                        errorHandling(error);
-                        return kotlin.Unit.INSTANCE;
-                    },
+                    () -> adapter,
                     () -> {
                         refreshFragment();
                         return kotlin.Unit.INSTANCE;
@@ -792,30 +732,20 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                 state,
                 1,
                 password,
-                new setCommandReceiver() {
-                    @Override
+                new CommandAnswer() {
+            @Override
+            protected void taken(String result) {
+                UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.state_set) + ": " + device.getName(), Snackbar.LENGTH_SHORT);
+                if (getActivity() instanceof MainActivity)
+                    ((MainActivity) getActivity()).Talk(R.string.state_set);
+                processDashboard();
+            }
 
-                    public void onReceiveResult(String result) {
-                        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.state_set) + ": " + device.getName(), Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.state_set);
-                        processDashboard();
-                    }
-
-                    @Override
-
-                    public void onError(Exception error) {
-                        if (!UsefulBits.isEmpty(password)) {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                        } else {
-                            UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                            if (getActivity() instanceof MainActivity)
-                                ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                        }
-                    }
-                });
+            @Override
+            protected void failed(CommandFailure failure) {
+                commandFailed(device, failure, 0);
+            }
+        });
     }
 
     private DevicesInfo getSwitch(int idx) {
@@ -872,39 +802,26 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
-        StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new setCommandReceiver() {
+        StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
-
-            public void onReceiveResult(String result) {
-                if (result.contains("WRONG CODE")) {
-                    previous.restore();
-                    refreshCard(clickedSwitch);
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else {
-                    successHandling(result, false);
-                    if (DomoticzValues.Result.ERROR.equalsIgnoreCase(result))
-                        previous.restore();
-                    refreshCard(clickedSwitch);
-                }
+            protected void taken(String result) {
+                successHandling(result, false);
+                refreshCard(clickedSwitch);
             }
 
             @Override
-            public void onError(Exception error) {
+            protected void failed(CommandFailure failure) {
                 previous.restore();
-                refreshCard(clickedSwitch);
-                if (!UsefulBits.isEmpty(password)) {
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                } else {
-                    UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                    if (getActivity() instanceof MainActivity)
-                        ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                }
+                commandFailed(clickedSwitch, failure, 0);
             }
         });
+    }
+
+    /** The card shows the device as it is, the failure is told and a command without an answer is checked. */
+    private void commandFailed(DevicesInfo device, CommandFailure failure, int refused) {
+        refreshCard(device);
+        CommandFailures.tell(getActivity(), mContext, frameLayout, failure, refused);
+        CommandFailures.reread(adapter, device, failure);
     }
 
     private void refreshCard(DevicesInfo device) {
@@ -967,42 +884,22 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
             int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
             int jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
 
-            StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, !selector ? (value) : (value) + 10, password, new setCommandReceiver() {
+            StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, !selector ? (value) : (value) + 10, password, new CommandAnswer() {
                 @Override
-
-                public void onReceiveResult(String result) {
-                    if (result.contains("WRONG CODE")) {
-                        refreshCard(clickedSwitch);
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
+                protected void taken(String result) {
+                                            successHandling(result, false);
+                                            // what the server now has, so the card keeps what the user set
+                    if (selector) {
+                        DeviceStateUpdater.applySelector(clickedSwitch, value + 10, AndroidLabelSource.INSTANCE);
                     } else {
-                        successHandling(result, false);
-                        if (!DomoticzValues.Result.ERROR.equalsIgnoreCase(result)) {
-                            // what the server now has, so the card keeps what the user set
-                            if (selector) {
-                                DeviceStateUpdater.applySelector(clickedSwitch, value + 10, AndroidLabelSource.INSTANCE);
-                            } else {
-                                DeviceStateUpdater.applyLevel(clickedSwitch, value, DeviceStateUpdater.levelMax(clickedSwitch));
-                            }
-                        }
-                        refreshCard(clickedSwitch);
+                        DeviceStateUpdater.applyLevel(clickedSwitch, value, DeviceStateUpdater.levelMax(clickedSwitch));
                     }
+                    refreshCard(clickedSwitch);
                 }
 
                 @Override
-
-                public void onError(Exception error) {
-                    refreshCard(clickedSwitch);
-                    if (!UsefulBits.isEmpty(password)) {
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_wrong_code, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_wrong_code);
-                    } else {
-                        UsefulBits.showSnackbar(mContext, frameLayout, R.string.security_no_rights, Snackbar.LENGTH_SHORT);
-                        if (getActivity() instanceof MainActivity)
-                            ((MainActivity) getActivity()).Talk(R.string.security_no_rights);
-                    }
+                protected void failed(CommandFailure failure) {
+                    commandFailed(clickedSwitch, failure, 0);
                 }
             });
         }

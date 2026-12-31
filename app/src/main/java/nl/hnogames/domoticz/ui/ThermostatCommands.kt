@@ -7,17 +7,20 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync
+import nl.hnogames.domoticz.ui.message.CommandAnswer
+import nl.hnogames.domoticz.ui.message.CommandFailure
+import nl.hnogames.domoticz.ui.message.CommandFailures
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
 import nl.hnogames.domoticzapi.DomoticzValues
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 
 /**
  * The thermostat commands of a device page (a setpoint, an evohome zone back on its schedule, a thermostat mode), shared
  * by the pages that show device cards. The page supplies what is its own: [anchor] and [activity] for the messages,
  * [currentUser] for the rights check, [onSent] for a command the server took (the page handles the result and
- * refreshes), [onFailed] for an error and [onNoRights] for a user without rights.
+ * refreshes), [sync] to show the device as it is after a failure and [onNoRights] for a user without rights.
  */
 class ThermostatCommands(
     private val context: Context,
@@ -25,7 +28,7 @@ class ThermostatCommands(
     private val activity: () -> Activity?,
     private val currentUser: () -> UserInfo?,
     private val onSent: (String) -> Unit,
-    private val onFailed: (Exception) -> Unit,
+    private val sync: () -> ColorDeviceSync?,
     private val onNoRights: () -> Unit
 ) {
     /** A setpoint chosen in the detail sheet; [evohome] is an evohome zone, which takes no password. */
@@ -79,19 +82,14 @@ class ThermostatCommands(
     }
 
     private fun sendThermostatSetpoint(device: DevicesInfo, value: Double, password: String?) {
-        val protectedDevice = device.isProtected
         var action = DomoticzValues.Device.Thermostat.Action.PLUS
         if (value < device.setPoint) action = DomoticzValues.Device.Thermostat.Action.MIN
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.TEMP, action, value, password,
-            object : setCommandReceiver {
-                override fun onReceiveResult(result: String) {
-                    if (result.contains("WRONG CODE")) message(R.string.security_wrong_code) else onSent(result)
-                }
+            object : CommandAnswer() {
+                override fun taken(result: String) = onSent(result)
 
-                override fun onError(error: Exception) {
-                    message(if (protectedDevice) R.string.security_wrong_code else R.string.security_no_rights)
-                }
+                override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
     }
 
@@ -100,23 +98,27 @@ class ThermostatCommands(
         val params = "&setpoint=" + value + "&mode=" + (if (auto) AUTO else PERMANENT_OVERRIDE)
         StaticHelper.getDomoticz(context).setDeviceUsed(
             device.idx, device.name, device.description, params,
-            object : setCommandReceiver {
-                override fun onReceiveResult(result: String) = onSent(result)
+            object : CommandAnswer() {
+                override fun taken(result: String) = onSent(result)
 
-                override fun onError(error: Exception) = onFailed(error)
+                override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
     }
 
     private fun sendMode(device: DevicesInfo, mode: Int, password: String?) {
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.THERMOSTAT, DomoticzValues.Device.Thermostat.Action.TMODE, mode, password,
-            object : setCommandReceiver {
-                override fun onReceiveResult(result: String) {
-                    if (result.contains("WRONG CODE")) message(R.string.security_wrong_code) else onSent(result)
-                }
+            object : CommandAnswer() {
+                override fun taken(result: String) = onSent(result)
 
-                override fun onError(error: Exception) = onFailed(error)
+                override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
+    }
+
+    private fun commandFailed(device: DevicesInfo, failure: CommandFailure) {
+        sync()?.revertDevice(device.idx)
+        CommandFailures.tell(activity(), context, anchor(), failure)
+        CommandFailures.reread(sync(), device, failure)
     }
 
     private fun message(resId: Int) {

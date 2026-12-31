@@ -21,6 +21,9 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener
 import nl.hnogames.domoticz.interfaces.switchesClickListener
+import nl.hnogames.domoticz.ui.message.CommandAnswer
+import nl.hnogames.domoticz.ui.message.CommandFailure
+import nl.hnogames.domoticz.ui.message.CommandFailures
 import nl.hnogames.domoticz.ui.SensorLogs
 import nl.hnogames.domoticz.ui.ThermostatCommands
 import nl.hnogames.domoticz.ui.device.DeviceKey
@@ -41,7 +44,6 @@ import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.DomoticzValues
 import nl.hnogames.domoticzapi.Interfaces.DevicesReceiver
-import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
 /**
@@ -264,7 +266,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
             successHandling(result, false)
             loadDevices()
         },
-        { error -> errorHandling(error) },
+        { adapter },
         { refreshFragment() }
     ).also { thermostat = it }
 
@@ -308,31 +310,22 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
         val action = if (isFavorite) DomoticzValues.Device.Favorite.ON else DomoticzValues.Device.Favorite.OFF
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.FAVORITE, action, 0, null,
-            object : setCommandReceiver {
-                override fun onReceiveResult(result: String) {
-                    if (result.contains("WRONG CODE")) {
-                        revertFavorite(device, isFavorite, R.string.security_wrong_code)
-                    } else if (DomoticzValues.Result.ERROR.equals(result, ignoreCase = true)) {
-                        revertFavorite(device, isFavorite, R.string.error_favorite)
-                    } else {
-                        successHandling(result, false)
-                        device.favoriteBoolean = isFavorite
-                        // the list may hold a newer object than device after a refresh
-                        devices?.firstOrNull { it.idx == device.idx }?.favoriteBoolean = isFavorite
-                        adapter?.updateDevice(device)
-                    }
+            object : CommandAnswer() {
+                override fun taken(result: String) {
+                    successHandling(result, false)
+                    device.favoriteBoolean = isFavorite
+                    // the list may hold a newer object than device after a refresh
+                    devices?.firstOrNull { it.idx == device.idx }?.favoriteBoolean = isFavorite
+                    adapter?.updateDevice(device)
                 }
 
-                override fun onError(error: Exception) {
-                    revertFavorite(device, isFavorite, R.string.error_favorite)
+                override fun failed(failure: CommandFailure) {
+                    device.favoriteBoolean = !isFavorite
+                    adapter?.updateDevice(device)
+                    CommandFailures.tell(activity, context, frameLayout, failure, R.string.error_favorite)
+                    CommandFailures.reread(adapter, device, failure)
                 }
             })
-    }
-
-    private fun revertFavorite(device: DevicesInfo, isFavorite: Boolean, messageRes: Int) {
-        device.favoriteBoolean = !isFavorite
-        adapter?.updateDevice(device)
-        message(messageRes)
     }
 
     private fun message(resId: Int) {
