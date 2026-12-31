@@ -24,6 +24,9 @@ import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
+import nl.hnogames.domoticzapi.Utils.FakeKeys;
+import nl.hnogames.domoticzapi.Utils.LoginVault;
+import nl.hnogames.domoticzapi.Utils.LoginVaults;
 import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.SessionUtil;
@@ -107,6 +110,7 @@ public class DomoticzLoginTest {
         TwoFactor.listener = null;
         RequestUtil.connectionListener = null;
         BasicOrigins.clear();
+        LoginVaults.use(null);
     }
 
     private Read read(Domoticz from) {
@@ -293,6 +297,32 @@ public class DomoticzLoginTest {
         assertEquals(1, first.answers);
         assertEquals(1, second.answers);
         assertTrue(queue.isIdle());
+    }
+
+    @Test
+    public void aCookieWhichCannotBeReadSignsInAgainOnce() {
+        FakeKeys keys = new FakeKeys();
+        LoginVaults.use(new LoginVault(keys));
+        session.putSessionCookie("SID=sealed");
+        // a new process, and the keys fail
+        LoginVaults.use(new LoginVault(keys));
+        keys.failing = true;
+
+        Read read = read(domoticz);
+        Request<?> first = queue.next();
+        assertFalse(has(first, "Cookie"));
+        Answers.refuse(first, 401);
+        Answers.refuse(queue.next(), 401);
+        Request<?> login = queue.next();
+        assertTrue(isLogin(login));
+        Answers.ok(login, LOGGED_IN, "SID=fresh");
+        Request<?> resent = queue.next();
+        assertEquals("SID=fresh", Answers.headers(resent).get("Cookie"));
+        Answers.ok(resent, PLANS, null);
+
+        assertEquals(1, read.answers);
+        assertTrue(queue.isIdle());
+        assertEquals(Collections.emptyList(), asked);
     }
 
     @Test

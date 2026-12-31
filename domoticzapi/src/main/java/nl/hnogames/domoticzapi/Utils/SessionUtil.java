@@ -74,10 +74,12 @@ public class SessionUtil {
 
     /** Removes the stored session of [scope], unlike {@link #clearSessionCookie()}, which keeps an empty one. */
     public static void removeSession(SharedPreferences prefs, String scope) {
-        SharedPreferences.Editor editor = prefs.edit();
-        for (String key : sessionKeys(scope))
-            editor.remove(key);
-        editor.apply();
+        synchronized (COOKIE_LOCK) {
+            SharedPreferences.Editor editor = prefs.edit();
+            for (String key : sessionKeys(scope))
+                editor.remove(key);
+            editor.apply();
+        }
     }
 
     /** The preference keys which hold the session of [scope]; null for the unscoped one of the active server. */
@@ -147,9 +149,58 @@ public class SessionUtil {
         return true;
     }
 
+    /** Stores [cookie] sealed, or in clear text while the phone cannot seal it. */
     public final void putSessionCookie(String cookie) {
-        editor.putString(PREF_SESSION_COOKIE, cookie);
-        editor.commit();
+        // sealed before the lock: the keys can be slow, and a removal must not wait for them
+        String stored = sealed(PREF_SESSION_COOKIE, cookie);
+        synchronized (COOKIE_LOCK) {
+            editor.putString(PREF_SESSION_COOKIE, stored);
+            editor.commit();
+        }
+    }
+
+    /**
+     * Seals the cookies which are stored in clear text, and opens the sealed ones so that the first request need not
+     * wait for the keys. One which was stored or removed meanwhile is left as it is. Asks the keys, so never on the
+     * main thread.
+     */
+    static void sealStored(SharedPreferences prefs) {
+        try {
+            for (String key : new ArrayList<>(prefs.getAll().keySet())) {
+                if (!isCookieKey(key))
+                    continue;
+                String stored = prefs.getString(key, "");
+                if (isSealed(stored)) {
+                    LoginVaults.get().open("cookie:" + key, stored);
+                    continue;
+                }
+                String sealed = sealed(key, stored);
+                if (sealed.equals(stored))
+                    continue;
+                synchronized (COOKIE_LOCK) {
+                    if (stored.equals(prefs.getString(key, "")))
+                        prefs.edit().putString(key, sealed).commit();
+                }
+            }
+        } catch (Throwable e) {
+            // the cookies stay as they are; what it says may quote one: it goes nowhere
+        }
+    }
+
+    private static boolean isCookieKey(String key) {
+        return key.equals(DEFAULT_PREF_SESSION_COOKIE) || key.startsWith(DEFAULT_PREF_SESSION_COOKIE + "_");
+    }
+
+    private static boolean isSealed(String stored) {
+        return stored.matches("v[0-9]+:.*");
+    }
+
+    /** What is stored for [cookie] under [key]; the key is part of the seal, so the text is of no use elsewhere. */
+    private static String sealed(String key, String cookie) {
+        if (cookie.isEmpty())
+            return cookie;
+        String sealed = LoginVaults.get().seal("cookie:" + key, new LoginVault.Logins(null, null, cookie));
+        return sealed == null ? cookie : sealed;
     }
 
     /** Takes over the session of [serverName]'s own scope when this one has none. */
@@ -200,10 +251,7 @@ public class SessionUtil {
             if (cookie.length() > 0) {
                 String[] splitCookie = cookie.split(";");
                 cookie = splitCookie[0];
-                synchronized (COOKIE_LOCK) {
-                    editor.putString(PREF_SESSION_COOKIE, cookie);
-                    editor.commit();
-                }
+                putSessionCookie(cookie);
 
                 for (String s : splitCookie) {
                     if (s.indexOf("Expires") > 0) {
@@ -229,7 +277,7 @@ public class SessionUtil {
     /** A sealed cookie which cannot be read counts as none; it is left as it is, and the app signs in again. */
     private String readCookie(String key) {
         String stored = prefs.getString(key, "");
-        if (!stored.matches("v[0-9]+:.*"))
+        if (!isSealed(stored))
             return stored;
         LoginVault.Opened opened = LoginVaults.get().open("cookie:" + key, stored);
         if (opened.status != LoginVault.Status.OPENED || opened.logins.token == null)

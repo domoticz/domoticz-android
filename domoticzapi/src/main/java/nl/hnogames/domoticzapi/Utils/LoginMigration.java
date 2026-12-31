@@ -28,8 +28,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Seals the passwords which older versions stored in clear text. The stored JSON is changed where the passwords are
- * and nowhere else, in one commit: all of it happens or none. Nothing here logs what it reads.
+ * Seals the passwords and session cookies which older versions stored in clear text. The stored JSON is changed where
+ * the passwords are and nowhere else, in one commit: all of it happens or none. Nothing here logs what it reads.
  */
 public final class LoginMigration {
     private static final String LIST = "remote_servers";
@@ -76,13 +76,14 @@ public final class LoginMigration {
     }
 
     /**
-     * Seals what is stored in clear text, takes the two password preferences of the oldest versions away and then the
+     * Seals the session cookies, whatever happens to the rest. Then seals the passwords stored in clear text, takes the two password preferences of the oldest versions away and then the
      * passwords out of the copies of damaged lists. A server which cannot be sealed stays as it is. Asks the keys, so
      * never on the main thread.
      *
-     * @return false when nothing could be stored: the next start tries again
+     * @return false when the passwords could not be stored: the next start tries again
      */
     public static boolean run(SharedPreferences prefs, File backupDir) {
+        SessionUtil.sealStored(prefs);
         try {
             for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
                 String[] stored = ServerUtil.locked(() -> read(prefs));
