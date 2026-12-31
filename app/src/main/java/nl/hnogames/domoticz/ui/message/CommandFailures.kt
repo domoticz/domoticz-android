@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.view.View
 import androidx.annotation.StringRes
+import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.ui.Haptics
@@ -30,15 +31,22 @@ object CommandFailures {
         CommandFailure.Kind.NO_ANSWER -> context.getString(R.string.command_no_answer)
     }
 
-    /** Shows the failure and, with the app's speech option on, says it. */
+    /**
+     * Shows the failure and, with the app's speech option on, says it. [actionLabel] with [action] is a button of the
+     * bar, which [callback] then hears about.
+     */
     @JvmStatic
     @JvmOverloads
-    fun tell(host: Activity?, context: Context, anchor: View?, failure: CommandFailure, @StringRes refused: Int = 0) {
+    fun tell(
+        host: Activity?, context: Context, anchor: View?, failure: CommandFailure, @StringRes refused: Int = 0,
+        actionLabel: String? = null, action: Runnable? = null, callback: Snackbar.Callback? = null,
+    ) {
         val text = text(context, failure, refused)
         val message = AppMessage(
-            text, MessageKind.ERROR, long = true, generic = context.getString(R.string.server_error_no_message)
+            text, MessageKind.ERROR, long = true, actionLabel = actionLabel, action = action,
+            generic = context.getString(R.string.server_error_no_message)
         )
-        AppMessages.show(context, message, anchor)
+        AppMessages.show(context, message, anchor, callback)
         Haptics.reject(anchor)
         speak(host, context, text)
     }

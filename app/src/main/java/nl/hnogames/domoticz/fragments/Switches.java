@@ -25,6 +25,9 @@ import java.util.List;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.ui.Haptics;
 import nl.hnogames.domoticz.ui.device.card.TakenMarks;
+import nl.hnogames.domoticz.ui.message.Resend;
+import nl.hnogames.domoticz.ui.message.RetryCommand;
+import nl.hnogames.domoticz.ui.message.TryAgain;
 import nl.hnogames.domoticz.ui.message.CommandAnswer;
 import nl.hnogames.domoticz.ui.message.CommandFailure;
 import nl.hnogames.domoticz.ui.message.CommandFailures;
@@ -327,6 +330,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         if (isFavorite) jsonAction = DomoticzValues.Device.Favorite.ON;
         else jsonAction = DomoticzValues.Device.Favorite.OFF;
 
+        final Resend resend = TryAgain.sending(mContext, mSwitch, RetryCommand.FAVORITE,
+                () -> changeFavorite(mSwitch, isFavorite));
         StaticHelper.getDomoticz(mContext).setAction(mSwitch.getIdx(), jsonUrl, jsonAction, 0, null, new CommandAnswer() {
             @Override
             protected void taken(String result) {
@@ -343,7 +348,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
             @Override
             protected void failed(CommandFailure failure) {
                 mSwitch.setFavoriteBoolean(!isFavorite);
-                commandFailed(mSwitch, failure, R.string.error_favorite);
+                commandFailed(mSwitch, failure, R.string.error_favorite, resend);
             }
         });
     }
@@ -475,6 +480,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
     }
 
     private void setState(final DevicesInfo device, int state, final String password) {
+        // protected devices are never offered again, so the passcode is not kept
+        final Resend resend = TryAgain.sending(mContext, device, RetryCommand.MODE, () -> setState(device, state, null));
         StaticHelper.getDomoticz(mContext).setModalAction(device.getIdx(),
                 state,
                 1,
@@ -490,15 +497,15 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             @Override
             protected void failed(CommandFailure failure) {
-                commandFailed(device, failure, 0);
+                commandFailed(device, failure, 0, resend);
             }
         });
     }
 
     /** The card shows the device as it is, the failure is told and a command without an answer is checked. */
-    private void commandFailed(DevicesInfo device, CommandFailure failure, int refused) {
+    private void commandFailed(DevicesInfo device, CommandFailure failure, int refused, Resend resend) {
         refreshCard(device);
-        CommandFailures.tell(getActivity(), mContext, frameLayout, failure, refused);
+        TryAgain.tell(getActivity(), mContext, frameLayout, failure, refused, device, resend);
         CommandFailures.reread(adapter, device, failure);
     }
 
@@ -567,6 +574,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
                 jsonAction = SwitchPolarity.wireAction(clickedSwitch.getSwitchTypeVal(), checked);
             }
 
+            final Resend resend = TryAgain.sending(mContext, clickedSwitch, RetryCommand.SWITCH,
+                    () -> toggleSwitch(clickedSwitch, checked, null));
             StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
                 @Override
                 protected void taken(String result) {
@@ -578,7 +587,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 protected void failed(CommandFailure failure) {
-                    commandFailed(clickedSwitch, failure, 0);
+                    commandFailed(clickedSwitch, failure, 0, resend);
                 }
             });
         }
@@ -623,6 +632,8 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         if (checked) jsonAction = DomoticzValues.Device.Switch.Action.ON;
         else jsonAction = DomoticzValues.Device.Switch.Action.OFF;
 
+        final Resend resend = TryAgain.sending(mContext, clickedSwitch, RetryCommand.PUSH,
+                () -> { });
         StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
@@ -635,7 +646,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
             @Override
             protected void failed(CommandFailure failure) {
-                commandFailed(clickedSwitch, failure, 0);
+                commandFailed(clickedSwitch, failure, 0, resend);
             }
         });
     }
@@ -684,6 +695,9 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
         refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
+        final Resend resend = TryAgain.sending(mContext, clickedSwitch,
+                BlindActions.isStop(jsonAction) ? RetryCommand.BLIND_STOP : RetryCommand.BLIND,
+                () -> setBlindState(clickedSwitch, jsonAction, null));
         StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
@@ -697,7 +711,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
             @Override
             protected void failed(CommandFailure failure) {
                 previous.restore();
-                commandFailed(clickedSwitch, failure, 0);
+                commandFailed(clickedSwitch, failure, 0, resend);
             }
         });
     }
@@ -743,6 +757,9 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
             int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
             int jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
 
+            final Resend resend = TryAgain.sending(mContext, clickedSwitch,
+                    selector ? RetryCommand.SELECTOR : RetryCommand.LEVEL,
+                    () -> setDimmerState(clickedSwitch, value, selector, null));
             StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, !selector ? (value) : (value) + 10, password, new CommandAnswer() {
                 @Override
                 protected void taken(String result) {
@@ -759,7 +776,7 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
                 @Override
                 protected void failed(CommandFailure failure) {
-                    commandFailed(clickedSwitch, failure, 0);
+                    commandFailed(clickedSwitch, failure, 0, resend);
                 }
             });
         }

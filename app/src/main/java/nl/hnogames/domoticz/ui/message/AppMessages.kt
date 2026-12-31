@@ -170,6 +170,7 @@ object AppMessages {
     }
 
     fun paused(activity: Activity) {
+        TryAgain.leave()
         if (screen.get() === activity) screen.clear()
     }
 

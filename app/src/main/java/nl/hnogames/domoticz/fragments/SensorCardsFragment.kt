@@ -25,6 +25,8 @@ import nl.hnogames.domoticz.ui.Haptics
 import nl.hnogames.domoticz.ui.message.CommandAnswer
 import nl.hnogames.domoticz.ui.message.CommandFailure
 import nl.hnogames.domoticz.ui.message.CommandFailures
+import nl.hnogames.domoticz.ui.message.RetryCommand
+import nl.hnogames.domoticz.ui.message.TryAgain
 import nl.hnogames.domoticz.ui.SensorLogs
 import nl.hnogames.domoticz.ui.ThermostatCommands
 import nl.hnogames.domoticz.ui.device.DeviceKey
@@ -304,6 +306,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
         addDebugText("Set idx ${device.idx} favorite to $isFavorite")
         // show the new state at once; reverted when the server does not take it
         adapter?.setFavorite(DeviceCardModels.keyOf(device), isFavorite)
+        val resend = TryAgain.sending(context, device, RetryCommand.FAVORITE) { changeFavorite(device, isFavorite) }
         val action = if (isFavorite) DomoticzValues.Device.Favorite.ON else DomoticzValues.Device.Favorite.OFF
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.FAVORITE, action, 0, null,
@@ -323,7 +326,7 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
                 override fun failed(failure: CommandFailure) {
                     device.favoriteBoolean = !isFavorite
                     adapter?.updateDevice(device)
-                    CommandFailures.tell(activity, context, frameLayout, failure, R.string.error_favorite)
+                    TryAgain.tell(activity, context, frameLayout, failure, R.string.error_favorite, device, resend)
                     CommandFailures.reread(adapter, device, failure)
                 }
             })

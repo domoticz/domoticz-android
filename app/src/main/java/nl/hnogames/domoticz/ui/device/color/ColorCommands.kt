@@ -13,6 +13,9 @@ import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.message.CommandAnswer
 import nl.hnogames.domoticz.ui.message.CommandFailure
 import nl.hnogames.domoticz.ui.message.CommandFailures
+import nl.hnogames.domoticz.ui.message.Resend
+import nl.hnogames.domoticz.ui.message.RetryCommand
+import nl.hnogames.domoticz.ui.message.TryAgain
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
 import nl.hnogames.domoticzapi.Containers.UserInfo
@@ -89,6 +92,8 @@ class ColorCommands(
             withPassword { level(device, raw, it, outcome) }
             return
         }
+        // a protected device is never offered again, so no passcode is kept
+        val resend = TryAgain.sending(context, device, RetryCommand.LEVEL) { level(device, raw, null) }
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.SWITCHES, DomoticzValues.Device.Dimmer.Action.DIM_LEVEL, raw, password,
             object : CommandAnswer() {
@@ -99,7 +104,7 @@ class ColorCommands(
                     }
                 }
 
-                override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome, true)
+                override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome, resend, true)
             })
     }
 
@@ -119,6 +124,7 @@ class ColorCommands(
 
     private fun sendLight(device: DevicesInfo, jsonUrl: Int, password: String?, outcome: ColorOutcome?) {
         sync()?.previewColor(device.idx, ColorValue.Kelvin(DeviceJson.NEUTRAL_KELVIN))
+        val resend = TryAgain.sending(context, device, RetryCommand.COLOR) { sendLight(device, jsonUrl, null, null) }
         StaticHelper.getDomoticz(context).setAction(
             device.idx, jsonUrl, DomoticzValues.Device.Switch.Action.ON, 0, password,
             object : CommandAnswer() {
@@ -129,7 +135,7 @@ class ColorCommands(
                     }
                 }
 
-                override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome)
+                override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome, resend)
             })
     }
 
@@ -137,15 +143,17 @@ class ColorCommands(
      * The command did not succeed: the old state is back and the reason goes to the open sheet, else to the page. A
      * command without an answer is checked, as it may have worked.
      */
-    private fun commandFailed(device: DevicesInfo, failure: CommandFailure, outcome: ColorOutcome?, brightness: Boolean = false) {
+    private fun commandFailed(
+        device: DevicesInfo, failure: CommandFailure, outcome: ColorOutcome?, resend: Resend?, brightness: Boolean = false,
+    ) {
         sync()?.revertDevice(device.idx)
         if (failure.kind == CommandFailure.Kind.WRONG_CODE) {
-            if (outcome?.onWrongCode() != true) tell(failure)
+            if (outcome?.onWrongCode() != true) tell(device, failure, resend)
         } else {
             val refused = failure.kind == CommandFailure.Kind.REFUSED
             val reason = if (refused) failure.reason else CommandFailures.text(context, failure)
             if (outcome == null || !outcome.onResult(false, reason)) {
-                if (!refused) tell(failure)
+                if (!refused) tell(device, failure, resend)
                 else tellRefused(reason, brightness)
             }
         }
@@ -164,7 +172,10 @@ class ColorCommands(
         CommandFailures.speak(activity(), context, text)
     }
 
-    private fun tell(failure: CommandFailure) = CommandFailures.tell(activity(), context, anchor(), failure)
+    private fun tell(device: DevicesInfo, failure: CommandFailure, resend: Resend?) {
+        if (resend == null) CommandFailures.tell(activity(), context, anchor(), failure)
+        else TryAgain.tell(activity(), context, anchor(), failure, 0, device, resend)
+    }
 
     private fun serverId(): String =
         runCatching { StaticHelper.getServerUtil(context).activeServer.serverUniqueId }.getOrNull().orEmpty()
@@ -178,6 +189,14 @@ class ColorCommands(
     }
 
     private fun sendPlan(device: DevicesInfo, plan: ColorSendPlan, password: String?, final: Boolean, outcome: ColorOutcome?, server: String, value: ColorValue) {
+        // live values while a colour is dragged report nothing and are not offered again
+        val resend = if (final) {
+            TryAgain.sending(context, device, RetryCommand.COLOR) {
+                sendPlan(device, plan, null, true, null, server, value)
+            }
+        } else {
+            null
+        }
         // a JSON colour the server did not take is sent once more as a hue; only the answer to that one is reported
         val receiver = object : setCommandReceiver {
             override fun onReceiveResult(result: String) {
@@ -191,7 +210,7 @@ class ColorCommands(
                 if (!final) return
                 val failure = CommandFailure.ofReply(result)
                 if (failure != null) {
-                    commandFailed(device, failure, outcome)
+                    commandFailed(device, failure, outcome, resend)
                     return
                 }
                 // only a final colour the server took is remembered (not live values, not night or full), under
@@ -208,7 +227,7 @@ class ColorCommands(
 
             override fun onError(error: Exception) {
                 // a transport error says nothing about the JSON colour: no retry, no mark, only the failure is reported
-                if (final) commandFailed(device, CommandFailure.ofError(error), outcome)
+                if (final) commandFailed(device, CommandFailure.ofError(error), outcome, resend)
             }
         }
         StaticHelper.getDomoticz(context).sendColourPlan(device.idx, plan, password, receiver)

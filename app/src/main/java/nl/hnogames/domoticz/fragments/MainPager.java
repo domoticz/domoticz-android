@@ -20,6 +20,7 @@ import androidx.viewpager.widget.ViewPager;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import nl.hnogames.domoticz.ui.message.TryAgain;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.app.DomoticzCardFragment;
@@ -129,6 +130,7 @@ public class MainPager extends RefreshFragment implements DomoticzFragmentListen
 
             @Override
             public void onPageSelected(int position) {
+                TryAgain.leave();
                 bottomNavigation.getMenu().getItem(position).setChecked(true);
                 if (useTopSwitcher)
                     TopSwitcherBinder.select(MainPager.this, position);

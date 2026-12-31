@@ -532,6 +532,8 @@
     <string name="security_wrong_code">Wrong code entered!</string>
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="command_not_sent">Not sent. Domoticz cannot be reached.</string>
+    <string name="command_try_again">Try again</string>
+    <string name="command_device_changed">Not sent. The device changed.</string>
     <string name="command_no_answer">No answer. It may still have worked.</string>
     <string name="security_generic_error">Could not change security status</string>
     <string name="security_load_error">Could not load the security settings</string>
