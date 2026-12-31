@@ -411,15 +411,12 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
      */
     private fun finishSaved() {
         if (masterDialog?.isShowing == true) return
-        if (editor.savedOff) {
-            tellClosing(getString(R.string.routine_paused_saved_off))
-        }
         val plan = editor.masterPlan(master::isOn)
         turnMastersOn(plan.turnOn)
-        if (plan.ask.isEmpty()) return requireActivity().finish()
+        if (plan.ask.isEmpty()) return leave()
         val done = { on: Boolean ->
             if (on) turnMastersOn(plan.ask)
-            requireActivity().finish()
+            leave()
         }
         masterDialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(getString(R.string.routine_master_ask_title, kindNames(plan.ask)))
@@ -436,13 +433,27 @@ class RoutineEditorFragment : Fragment(), StarterAddHost {
     /** One that needs a permission or is refused stays off and is named, as the screen closes and could not follow up. */
     private fun turnMastersOn(kinds: List<StarterKind>) {
         val (on, off) = kinds.partition { master.permissionUsable(it) && master.toggle(it, true) }
-        if (on.isNotEmpty()) tellClosing(getString(R.string.routine_master_turned_on, kindNames(on)))
-        if (off.isNotEmpty()) tellClosing(getString(R.string.routine_master_needed, kindNames(off)))
+        model.mastersOn += on
+        model.mastersOff += off
     }
 
     /** Up to three of these follow each other as the screen closes: as toasts none takes the place of another. */
-    private fun tellClosing(text: String) =
-        AppMessages.showAsToast(requireContext(), AppMessage(text, MessageKind.INFO, true, fixed = true))
+    /** Closes the saved routine; all there is to tell about that goes to the next screen as one message. */
+    private fun leave() {
+        val told = listOfNotNull(
+            getString(R.string.routine_paused_saved_off).takeIf { editor.savedOff },
+            model.mastersOn.takeIf { it.isNotEmpty() }
+                ?.let { getString(R.string.routine_master_turned_on, kindNames(it.toList())) },
+            model.mastersOff.takeIf { it.isNotEmpty() }
+                ?.let { getString(R.string.routine_master_needed, kindNames(it.toList())) },
+        )
+        if (told.isNotEmpty()) {
+            AppMessages.showNext(
+                requireActivity(), AppMessage(told.joinToString("\n"), MessageKind.INFO, true, fixed = true),
+            )
+        }
+        requireActivity().finish()
+    }
 
     // ---- drawing -------------------------------------------------------------------------------------------------
 

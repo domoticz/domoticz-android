@@ -16,7 +16,7 @@ class MessageWiringTest {
             .substringAfter("void FallbackSecurity(boolean wrongCode)").substringBefore("public void initTalkBack")
         assertTrue(lock.contains("passwordDialog.show(wrongCode ? getString(R.string.security_wrong_code) : null)"))
         assertTrue(lock.contains("FallbackSecurity(true)"))
-        assertFalse(lock.contains("showSnackbar") || lock.contains("AppMessages"))
+        assertFalse(lock.contains("showSnackbar") || lock.contains("AppMessages.show"))
     }
 
     @Test
@@ -38,6 +38,27 @@ class MessageWiringTest {
         val offer = messages.substringAfter("fun offer(").substringBefore("fun show(")
         assertTrue(offer.contains("if (text.isBlank() || isLocked()) return"))
         assertTrue(messages.contains("text = MessageRules.text(locked, message.fixed, text, message.generic)"))
+    }
+
+    @Test
+    fun aMessageForTheNextScreenWaitsForTheLockAndIsTriedOnUnlock() {
+        val messages = source("ui/message/AppMessages.kt")
+        assertTrue(messages.contains("pending.take(activity, isLocked())"))
+        assertTrue(Regex("""lockable = WeakReference\(activity\)\s+flush\(\)""").containsMatchIn(messages))
+        // both ways of unlocking
+        val main = source("MainActivity.java")
+        assertEquals(2, Regex("""setAuthPending\(false\);\s+(runOnUiThread\(\(\) -> \{\s+)?AppMessages\.unlocked\(\);""")
+            .findAll(main).count())
+    }
+
+    @Test
+    fun aClosingScreenTellsTheNextOneInOneMessage() {
+        val editor = source("ui/routines/editor/RoutineEditorFragment.kt")
+        val finish = editor.substringAfter("private fun finishSaved()").substringBefore("private fun render()")
+        assertEquals(1, Regex("""AppMessages\.""").findAll(finish).count())
+        assertTrue(finish.contains("AppMessages.showNext("))
+        assertTrue(source("MainActivity.java").contains("AppMessages.showNext(this, new AppMessage(message));"))
+        assertTrue(source("ui/servers/ServerEditorFragment.kt").contains("AppMessages.showNext("))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.servers
 
+import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.MessageKind
 import nl.hnogames.domoticz.ui.message.AppMessages
 import android.app.Activity
@@ -67,7 +68,10 @@ class ServerEditorFragment : Fragment() {
         val v = Views(view)
         views = v
         if (editor.missing) {
-            AppMessages.show(requireContext(), R.string.server_no_longer_exists, MessageKind.ERROR, true)
+            AppMessages.showNext(
+                requireActivity(),
+                AppMessage(getString(R.string.server_no_longer_exists), MessageKind.ERROR, true, fixed = true),
+            )
             requireActivity().finish()
             return
         }

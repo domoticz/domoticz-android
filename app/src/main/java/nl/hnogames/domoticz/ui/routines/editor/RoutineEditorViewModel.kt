@@ -39,6 +39,13 @@ class RoutineEditorViewModel(app: Application, handle: SavedStateHandle) : Andro
         AndroidEditorEnv(app),
     ) { _changes.value = (_changes.value ?: 0) + 1 }
 
+    /**
+     * The master switches which saving turned on, and those which stayed off: told in one message when the screen
+     * closes, also after a rotation in between.
+     */
+    val mastersOn = LinkedHashSet<StarterKind>()
+    val mastersOff = LinkedHashSet<StarterKind>()
+
     override fun onCleared() {
         editor.clear()
     }

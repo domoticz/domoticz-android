@@ -800,6 +800,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 super.onAuthenticationSucceeded(result);
                 mainState.setAuthPending(false);
                 runOnUiThread(() -> {
+                    AppMessages.unlocked();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -839,6 +840,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 if (!UsefulBits.isEmpty(password)
                         && password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
                     mainState.setAuthPending(false);
+                    AppMessages.unlocked();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -1820,7 +1822,8 @@ public class MainActivity extends AppCompatAssistActivity {
     private void switchToServer(ServerInfo s) {
         String message = String.format(getString(R.string.switch_to_server),
                 s.getServerName() != null ? s.getServerName() : getString(R.string.unknown));
-        showSnackbar(message);
+        // told after the screen was made again
+        AppMessages.showNext(this, new AppMessage(message));
         ServerSwitcher.switchTo(MainActivity.this, s);
 
         fromSettings = true;
@@ -1852,10 +1855,6 @@ public class MainActivity extends AppCompatAssistActivity {
      */
     private void setScheduledTasks() {
         UsefulBits.setScheduledTasks(this);
-    }
-
-    private void showSnackbar(String message) {
-        AppMessages.show(this, new AppMessage(message), frameLayout);
     }
 
     private void stopCameraTimer() {

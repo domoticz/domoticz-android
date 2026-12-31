@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -49,6 +50,8 @@ object AppMessages {
     private var lockable = WeakReference<MainActivity>(null)
     private val sheets = ArrayList<WeakReference<DialogFragment>>()
     private var shown: Shown? = null
+    private val pending = PendingMessage(SystemClock::elapsedRealtime)
+    private var focusWatch: Pair<View, ViewTreeObserver.OnWindowFocusChangeListener>? = null
 
     /**
      * [near] is a view of the screen the message is about. [callback] hears what happens to the bar; it hears nothing
@@ -81,6 +84,50 @@ object AppMessages {
             } catch (e: RuntimeException) {
                 Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
             }
+        }
+    }
+
+    /**
+     * For the screen after [activity], which is closing or about to be made again: shown there once it has the focus,
+     * see [PendingMessage]. A toast when nothing comes after it.
+     */
+    @JvmStatic
+    fun showNext(activity: Activity, message: AppMessage) {
+        main.post {
+            // asked here: finish() comes after the call
+            if (activity.isFinishing && activity.isTaskRoot) {
+                showAsToast(activity, message)
+            } else {
+                pending.put(message, activity)
+                flush()
+            }
+        }
+    }
+
+    /** The app lock was answered. */
+    @JvmStatic
+    fun unlocked() {
+        main.post { flush() }
+    }
+
+    /** Shows what waits for the screen in front, once its window has the focus: a bar under a dialog is not seen. */
+    private fun flush() {
+        focusWatch?.let { (view, listener) -> view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
+        focusWatch = null
+        val activity = screen.get()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return
+        if (pending.isEmpty) return
+        if (!activity.hasWindowFocus()) {
+            val view = activity.window.decorView
+            val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) main.post { flush() } }
+            view.viewTreeObserver.addOnWindowFocusChangeListener(listener)
+            focusWatch = view to listener
+            return
+        }
+        val message = pending.take(activity, isLocked()) ?: return
+        try {
+            deliver(activity.applicationContext, message, null, null, MessageRules.duration(message))
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Message failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -119,6 +166,7 @@ object AppMessages {
     fun resumed(activity: Activity) {
         screen = WeakReference(activity)
         if (activity is MainActivity) lockable = WeakReference(activity)
+        flush()
     }
 
     fun paused(activity: Activity) {
