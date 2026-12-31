@@ -40,6 +40,20 @@
             android:launchMode = "singleTop">
         </activity>
 
+        <!-- the phone asks for the sensors of the watch; Play services starts it, so it is exported -->
+        <service
+            android:name="nl.hnogames.domoticz.sensors.WatchSensorService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+
+                <data
+                    android:host="*"
+                    android:path="/sensors/request"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <activity android:exported="true"
             android:name="androidx.wear.activity.ConfirmationActivity">
         </activity>

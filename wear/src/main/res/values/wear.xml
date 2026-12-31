@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <!-- what this app can do for the phone; the phone looks for a watch with it -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>domoticz_sensors</item>
+    </string-array>
+</resources>
