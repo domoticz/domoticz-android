@@ -18,6 +18,7 @@ public final class LoginHeaders {
     private final String username;
     private final String password;
     private final String token;
+    private String reportsAs;
 
     private LoginHeaders(String username, String password, String token) {
         this.username = username;
@@ -31,6 +32,19 @@ public final class LoginHeaders {
 
     public static LoginHeaders token(String token) {
         return new LoginHeaders(null, null, token);
+    }
+
+    /**
+     * The requests tell {@link RequestUtil#connectionListener} whether {@code server} answered. Null, as before this
+     * call, for requests which say nothing about the server in use.
+     */
+    public LoginHeaders reportingAs(String server) {
+        reportsAs = server;
+        return this;
+    }
+
+    String reportsAs() {
+        return reportsAs;
     }
 
     private boolean usesToken() {

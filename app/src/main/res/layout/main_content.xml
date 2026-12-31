@@ -42,6 +42,63 @@
             android:paddingBottom="@dimen/dz_space_s"
             android:visibility="gone" />
 
+        <!-- Domoticz cannot be reached; see ui/connection/ConnectionBar -->
+        <LinearLayout
+            android:id="@+id/connection_bar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/listviewRowBackground"
+            android:gravity="center_vertical"
+            android:minHeight="56dp"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/dz_space_l"
+            android:paddingTop="@dimen/dz_space_s"
+            android:paddingEnd="@dimen/dz_space_l"
+            android:paddingBottom="@dimen/dz_space_s"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/connection_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite"
+                    android:textAppearance="?attr/textAppearanceBodyLarge"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:id="@+id/connection_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/connection_retry"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/dz_space_s"
+                android:minHeight="48dp"
+                android:text="@string/retry"
+                android:textColor="?attr/buttonTextColor" />
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/connection_progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/dz_space_s"
+                android:importantForAccessibility="no"
+                android:indeterminate="true"
+                android:visibility="gone" />
+        </LinearLayout>
+
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout

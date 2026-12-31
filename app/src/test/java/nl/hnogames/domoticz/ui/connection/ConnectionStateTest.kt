@@ -1,0 +1,90 @@
+package nl.hnogames.domoticz.ui.connection
+
+import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.connection.ConnectionState.Phase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ConnectionStateTest {
+
+    private val start = ConnectionState()
+    private val unreachable = start.noAnswer().noAnswer()
+
+    @Test
+    fun twoFailuresWithoutAnAnswerBetweenThem() {
+        assertEquals(Phase.OK, start.noAnswer().phase)
+        assertEquals(Phase.OK, start.noAnswer().answered(1).noAnswer().phase)
+        assertEquals(Phase.UNREACHABLE, unreachable.phase)
+    }
+
+    @Test
+    fun anAnswerEndsEveryTroubleAndKeepsItsTime() {
+        listOf(unreachable, start.network(false), unreachable.retry()).forEach {
+            val after = it.answered(42)
+            assertEquals(Phase.OK, after.phase)
+            assertEquals(42L, after.lastAnswer)
+        }
+        assertEquals(7L, start.answered(7).noAnswer().noAnswer().lastAnswer)
+    }
+
+    @Test
+    fun noNetworkShowsAtOnceAndFailuresDoNotChangeIt() {
+        val lost = start.network(false)
+        assertEquals(Phase.NO_NETWORK, lost.phase)
+        assertEquals(Phase.NO_NETWORK, lost.noAnswer().noAnswer().phase)
+    }
+
+    @Test
+    fun aReturningNetworkTriesAgainOnlyAfterTrouble() {
+        assertEquals(Phase.OK, start.network(true).phase)
+        assertEquals(Phase.RECONNECTING, start.network(false).network(true).phase)
+        assertEquals(Phase.RECONNECTING, unreachable.network(true).phase)
+    }
+
+    @Test
+    fun aNewTryEndsWithOneFailureOrByItself() {
+        assertEquals(Phase.UNREACHABLE, unreachable.retry().noAnswer().phase)
+        assertEquals(Phase.UNREACHABLE, unreachable.retry().gaveUp().phase)
+        assertEquals(Phase.NO_NETWORK, start.network(false).retry().noAnswer().phase)
+        assertEquals(Phase.NO_NETWORK, start.network(false).retry().gaveUp().phase)
+        assertEquals(Phase.OK, start.retry().phase)
+        assertEquals(Phase.OK, start.gaveUp().phase)
+    }
+
+    @Test
+    fun theTrackerLeavesOutOtherServersAndStartsAnewAfterASwitch() {
+        var server = "home"
+        var reconnects = 0
+        val tracker = ConnectionTracker({ server }, { 5 })
+        tracker.onReconnect = { reconnects++ }
+        tracker.outcome("home", true)
+        tracker.outcome("other", false)
+        tracker.outcome("other", false)
+        assertEquals(Phase.OK, tracker.state.phase)
+        tracker.outcome("home", false)
+        tracker.outcome("home", false)
+        assertEquals(Phase.UNREACHABLE, tracker.state.phase)
+        tracker.retry()
+        tracker.retry()
+        assertEquals(1, reconnects)
+        server = "cabin"
+        tracker.follow()
+        assertEquals(Phase.OK, tracker.state.phase)
+        assertNull(tracker.state.lastAnswer)
+        // a late failure of the server of before
+        tracker.outcome("home", false)
+        tracker.outcome("home", false)
+        assertEquals(Phase.OK, tracker.state.phase)
+    }
+
+    @Test
+    fun noBarWhenAllIsWellLockedOrOnTheErrorPage() {
+        assertNull(ConnectionBarModel.of(start, locked = false, errorPage = false))
+        assertNull(ConnectionBarModel.of(unreachable, locked = true, errorPage = false))
+        assertNull(ConnectionBarModel.of(unreachable, locked = false, errorPage = true))
+        val bar = ConnectionBarModel.of(unreachable.copy(lastAnswer = 9), locked = false, errorPage = false)
+        assertEquals(ConnectionBarModel(R.string.connection_unreachable, false, 9), bar)
+        assertEquals(true, ConnectionBarModel.of(unreachable.retry(), locked = false, errorPage = false)?.busy)
+    }
+}

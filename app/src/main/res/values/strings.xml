@@ -546,6 +546,10 @@
     <string name="app_lock_unlock">Unlock</string>
     <string name="app_lock_use_password">Use password</string>
     <string name="app_lock_no_screen_lock">This phone has no screen lock, so the app opens without one.</string>
+    <string name="connection_no_network">No connection</string>
+    <string name="connection_unreachable">Domoticz does not answer</string>
+    <string name="connection_connecting">Connecting to Domoticz</string>
+    <string name="connection_last_update">Last update %1$s</string>
     <string name="app_lock_unreadable">The saved servers cannot be read and this phone has no screen lock. Tap Unlock to open the app.</string>
     <!-- Server -->
     <string name="choose_server">Choose server</string>

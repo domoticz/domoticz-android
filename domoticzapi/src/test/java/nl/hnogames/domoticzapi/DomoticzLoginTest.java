@@ -22,6 +22,7 @@ import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
+import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.ServerUtil;
 import nl.hnogames.domoticzapi.Utils.SessionUtil;
 import nl.hnogames.domoticzapi.Utils.SignInNeededException;
@@ -102,6 +103,7 @@ public class DomoticzLoginTest {
     @After
     public void stopListening() {
         TwoFactor.listener = null;
+        RequestUtil.connectionListener = null;
         BasicOrigins.clear();
     }
 
@@ -131,6 +133,31 @@ public class DomoticzLoginTest {
         assertFalse(Answers.params(codeless).containsKey("2fatotp"));
         Answers.ok(codeless, NEEDS_CODE, null);
         return result;
+    }
+
+    @Test
+    public void aRequestWithItsSecondTryIsReportedOnce() {
+        List<String> heard = new ArrayList<>();
+        RequestUtil.connectionListener = (server, answered) -> heard.add(server + " " + answered);
+
+        read(domoticz);
+        Answers.timeout(queue.next());
+        assertTrue(heard.isEmpty());
+        Answers.timeout(queue.next());
+
+        assertEquals("Home false", heard.get(0));
+        assertEquals(1, heard.size());
+    }
+
+    @Test
+    public void anAnswerIsReported() {
+        List<String> heard = new ArrayList<>();
+        RequestUtil.connectionListener = (server, answered) -> heard.add(server + " " + answered);
+
+        read(domoticz);
+        Answers.ok(queue.next(), PLANS, null);
+
+        assertEquals(Arrays.asList("Home true"), heard);
     }
 
     @Test

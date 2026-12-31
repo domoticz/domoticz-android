@@ -9,6 +9,7 @@ import nl.hnogames.domoticz.sensors.SensorStore;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
+import nl.hnogames.domoticz.ui.connection.ConnectionMonitor;
 import nl.hnogames.domoticz.ui.message.AppMessages;
 import android.app.Activity;
 import android.app.Application;
@@ -193,6 +194,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         nl.hnogames.domoticz.ui.signin.SignIn.init(this);
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
+        ConnectionMonitor.install();
         registerActivityLifecycleCallbacks(new ThirdPartyThemeCallbacks());
 
         // Beacon scanning is started from AppLifecycleTracker once an activity is resumed:

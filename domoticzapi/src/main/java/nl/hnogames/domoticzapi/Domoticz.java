@@ -1819,7 +1819,9 @@ public class Domoticz {
     /** How requests to the server in use say who is asking. Every server signs in with a password for now. */
     private LoginHeaders login() {
         return LoginHeaders.password(getUserCredentials(Authentication.USERNAME),
-                getUserCredentials(Authentication.PASSWORD));
+                getUserCredentials(Authentication.PASSWORD))
+                // a pinned instance is a connection test, another server, or work in the background
+                .reportingAs(pinned ? null : serverName());
     }
 
     public interface Authentication {

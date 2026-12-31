@@ -1,6 +1,9 @@
 package nl.hnogames.domoticzapi.Utils;
 
 import com.android.volley.AuthFailureError;
+import com.android.volley.NetworkError;
+import com.android.volley.ParseError;
+import com.android.volley.TimeoutError;
 import com.android.volley.NetworkResponse;
 import com.android.volley.VolleyError;
 
@@ -52,6 +55,17 @@ public final class RequestRules {
             if (t.getMessage() != null && t.getMessage().contains("authentication challenge")) return true;
         }
         return false;
+    }
+
+    /**
+     * Whether a failed request says that the server answered: TRUE with any reply, also a refusal or an error, FALSE
+     * when nothing came back, null when it says neither.
+     */
+    static Boolean wasAnswered(Throwable error) {
+        if (!(error instanceof VolleyError)) return null;
+        if (((VolleyError) error).networkResponse != null || error instanceof ParseError) return true;
+        if (error instanceof TimeoutError || error instanceof NetworkError) return false;
+        return null;
     }
 
     /** A 401: the server does not know the session. A 403 is a right which the user lacks, so the session stays. */

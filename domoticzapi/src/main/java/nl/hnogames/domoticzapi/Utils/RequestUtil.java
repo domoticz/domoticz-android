@@ -33,6 +33,20 @@ public class RequestUtil {
         VolleyLog.DEBUG = false;
     }
 
+    /** Hears of every request of the server in use whether it was answered. No address is passed. */
+    public interface ConnectionListener {
+        void onOutcome(String server, boolean answered);
+    }
+
+    public static volatile ConnectionListener connectionListener;
+
+    private static void report(LoginHeaders login, Boolean answered) {
+        ConnectionListener listener = connectionListener;
+        String server = login.reportsAs();
+        if (listener != null && server != null && answered != null)
+            listener.onOutcome(server, answered);
+    }
+
     /**
      * What one request was sent with and how it first failed, over its retry with basic authentication.
      */
@@ -98,6 +112,7 @@ public class RequestUtil {
                 new SafeJsonRequest(Request.Method.GET,
                         url, response -> {
                     succeeded(url, retryWithBasic, cookie, attempt);
+                    report(login, true);
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
@@ -105,6 +120,7 @@ public class RequestUtil {
                             && (!setCommand || RequestRules.mayResend(true, volleyError));
                     failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
                     if (!retry) {
+                        report(login, RequestRules.wasAnswered(volleyError));
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -184,11 +200,13 @@ public class RequestUtil {
                 new SafeStringRequest(Request.Method.POST, url,
                         jsonObject -> {
                             succeeded(url, retryWithBasic, cookie, attempt);
+                            report(login, true);
                             deliver(jsonObject, listener);
                         }, volleyError -> {
                     boolean retry = login.mayRetryWithBasic(basic);
                     failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
                     if (!retry) {
+                        report(login, RequestRules.wasAnswered(volleyError));
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -253,6 +271,7 @@ public class RequestUtil {
                 new SafeStringRequest(Request.Method.POST, url,
                         reply -> {
                             if (basic && mayRetryWithBasic) BasicOrigins.add(url);
+                            report(login, true);
                             deliver(reply, listener);
                         },
                         volleyError -> {
@@ -263,6 +282,7 @@ public class RequestUtil {
                                 return;
                             }
                             if (refused && basic) BasicOrigins.removeLogin(url);
+                            report(login, RequestRules.wasAnswered(volleyError));
                             errorHandling(volleyError);
                             listener.onError(volleyError);
                         }) {

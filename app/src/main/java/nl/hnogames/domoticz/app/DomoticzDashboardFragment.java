@@ -343,7 +343,7 @@ public class DomoticzDashboardFragment extends Fragment {
                 setErrorMessage(ServerErrors.message(getContext(), error, errorMessage));
             }
         } else {
-            if (frameLayout != null) {
+            if (frameLayout != null && !barTells()) {
                 UsefulBits.showSnackbar(getContext(), frameLayout, R.string.error_notConnected, Snackbar.LENGTH_SHORT);
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).Talk(R.string.error_notConnected);
@@ -461,5 +461,10 @@ public class DomoticzDashboardFragment extends Fragment {
     protected void startSwipeRefreshing() {
         if (!isAutoRefresh && mSwipeRefreshLayout != null)
             mSwipeRefreshLayout.setRefreshing(true);
+    }
+
+    /** The bar of the main screen says it already: no message and no speech on top of it. */
+    private boolean barTells() {
+        return getActivity() instanceof MainActivity && nl.hnogames.domoticz.ui.connection.ConnectionMonitor.tells();
     }
 }

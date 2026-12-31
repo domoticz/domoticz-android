@@ -1,6 +1,10 @@
 package nl.hnogames.domoticz;
 
 import nl.hnogames.domoticz.ui.message.MessageKind;
+import kotlin.Unit;
+import nl.hnogames.domoticz.ui.connection.ConnectionBar;
+import nl.hnogames.domoticz.ui.connection.ConnectionBarModel;
+import nl.hnogames.domoticz.ui.connection.ConnectionMonitor;
 import nl.hnogames.domoticz.ui.message.AppMessage;
 import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
@@ -299,6 +303,11 @@ public class MainActivity extends AppCompatAssistActivity {
             if (switcherSlot != null) {
                 int pad = getResources().getDimensionPixelSize(R.dimen.dz_space_l);
                 switcherSlot.setPadding(split.getContentLeft() + pad, switcherSlot.getPaddingTop(), split.getContentRight() + pad, switcherSlot.getPaddingBottom());
+            }
+            View connectionBar = findViewById(R.id.connection_bar);
+            if (connectionBar != null) {
+                int pad = getResources().getDimensionPixelSize(R.dimen.dz_space_l);
+                connectionBar.setPadding(split.getContentLeft() + pad, connectionBar.getPaddingTop(), split.getContentRight() + pad, connectionBar.getPaddingBottom());
             }
             if (toolbar != null) {
                 toolbar.setPadding(split.getContentLeft(), toolbar.getPaddingTop(), split.getContentRight(), toolbar.getPaddingBottom());
@@ -801,6 +810,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 mainState.setAuthPending(false);
                 runOnUiThread(() -> {
                     AppMessages.unlocked();
+                    renderConnectionBar();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -841,6 +851,7 @@ public class MainActivity extends AppCompatAssistActivity {
                         && password.equals(StaticHelper.getDomoticz(MainActivity.this).getUserCredentials(Domoticz.Authentication.PASSWORD))) {
                     mainState.setAuthPending(false);
                     AppMessages.unlocked();
+                    renderConnectionBar();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -1283,6 +1294,8 @@ public class MainActivity extends AppCompatAssistActivity {
             setNavSelected(fragment);
             tx.replace(R.id.main, latestFragment);
             tx.commitAllowingStateLoss();
+            // the error page tells by itself
+            renderConnectionBar();
             com.google.android.material.appbar.AppBarLayout appBar = findViewById(R.id.appBar);
             if (appBar != null)
                 appBar.setExpanded(true, false);
@@ -1958,6 +1971,29 @@ public class MainActivity extends AppCompatAssistActivity {
     /** This instance already asked for the lock (initScreen): the lifecycle tracker must not ask again. */
     private boolean authPromptRequested = false;
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        ConnectionMonitor.INSTANCE.watch(this, () -> {
+            renderConnectionBar();
+            return Unit.INSTANCE;
+        }, () -> {
+            refreshFragment();
+            return Unit.INSTANCE;
+        });
+        renderConnectionBar();
+    }
+
+    /** The bar under the app bar which says that Domoticz cannot be reached. */
+    private void renderConnectionBar() {
+        View bar = findViewById(R.id.connection_bar);
+        if (bar == null)
+            return;
+        bar.findViewById(R.id.connection_retry).setOnClickListener(v -> ConnectionMonitor.INSTANCE.retry());
+        ConnectionBar.INSTANCE.render(bar, ConnectionBarModel.Companion.of(ConnectionMonitor.INSTANCE.getState(), isAppLocked(),
+                latestFragment instanceof nl.hnogames.domoticz.fragments.Error));
+    }
+
     /**
      * Leaving the foreground for real (not a rotation/recreate, and no other activity of the app
      * took over) requires the lock again. The flag lives in the ViewModel, so it also holds when
@@ -1966,6 +2002,7 @@ public class MainActivity extends AppCompatAssistActivity {
     @Override
     protected void onStop() {
         super.onStop();
+        ConnectionMonitor.INSTANCE.unwatch(this);
         if (!isChangingConfigurations() && !AppController.isAppInForeground()
                 && mSharedPrefs != null && mSharedPrefs.isStartupSecurityEnabled()) {
             mainState.setAuthPending(true);

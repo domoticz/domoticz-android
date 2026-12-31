@@ -21,7 +21,8 @@ class MainLayoutTest {
         }
     }
 
-    private val content = listOf("appBar", "collapsingToolbar", "toolbar", "appbar_switcher_slot", "main")
+    private val bar = listOf("connection_bar", "connection_title", "connection_time", "connection_retry", "connection_progress")
+    private val content = listOf("appBar", "collapsingToolbar", "toolbar", "appbar_switcher_slot") + bar + "main"
 
     @Test fun thePhoneLayoutKeepsTheDrawer() {
         assertEquals(listOf("drawer_layout") + content + "nav_view", ids("layout/activity_newmain_paid"))
