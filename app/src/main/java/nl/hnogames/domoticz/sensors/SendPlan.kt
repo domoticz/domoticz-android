@@ -46,7 +46,7 @@ object SendPlan {
         // charging ended: what was left is not true any more, however little it was
         if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() == 0 && old.signum() != 0) return Due.CHANGED
         // -1 is no number of minutes: one must not stay where the other is true
-        if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() != old.signum()) return Due.CHANGED
+        if (sensor == PhoneSensor.CHARGE_TIME_LEFT && (new.signum() < 0) != (old.signum() < 0)) return Due.CHANGED
         // a lower count means the phone was restarted, or a new day began
         if ((sensor == PhoneSensor.STEPS || sensor.health?.lastReading == false) && new < old) return Due.CHANGED
         // the car's last value may be hours old, and a watch is only asked, never assumed

@@ -161,6 +161,8 @@ class SystemMappingTest {
         assertEquals(SendPlan.Due.CHANGED, due("-1", "2"))
         assertEquals(SendPlan.Due.CHANGED, due("-1", "0"))
         assertNull(due("-1", "-1"))
+        // a first few minutes are no change between known and unknown: the threshold holds
+        assertNull(due("0", "3"))
     }
 
     @Test
