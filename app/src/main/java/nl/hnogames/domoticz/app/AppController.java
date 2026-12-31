@@ -81,6 +81,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.security.AppLock;
 import nl.hnogames.domoticz.security.NotTheApp;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.billing.EntitlementRules;
@@ -199,6 +200,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         initializeUserFirebase();
 
         nl.hnogames.domoticz.ui.signin.SignIn.init(this);
+        // before the tracker, which tells it about every activity
+        AppLock.init(this, mSharedPrefs);
         registerActivityLifecycleCallbacks(new AppLifecycleTracker());
         ConnectionMonitor.install();
         registerActivityLifecycleCallbacks(new ThirdPartyThemeCallbacks());
@@ -653,6 +656,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
+            AppLock.started(activity);
             if (activity instanceof NotTheApp) return;
             if (numStarted == 0) {
                 if (isInBackground) {
@@ -672,6 +676,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override
         public void onActivityStopped(@NonNull Activity activity) {
             AppMessages.INSTANCE.stopped(activity);
+            AppLock.stopped(activity);
             if (activity instanceof NotTheApp) return;
             numStarted--;
             if (numStarted == 0) {
@@ -683,6 +688,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityResumed(@NonNull Activity activity) {
+            AppLock.resumed(activity);
             AppMessages.INSTANCE.resumed(activity);
             // A resumed activity means the app is in the foreground and may start the foreground service
             if (!beaconScanningStarted && mSharedPrefs != null
@@ -708,12 +714,12 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityDestroyed(@NonNull Activity activity) {
-
+            AppLock.destroyed(activity);
         }
 
         @Override
         public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle bundle) {
-
+            AppLock.created(activity);
         }
     }
 }

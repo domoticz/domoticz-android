@@ -63,6 +63,31 @@ class AppLockWiringTest {
     }
 
     @Test
+    fun theLockIsSetUpBeforeTheTrackerFeedsIt() {
+        val app = source("app/AppController.java")
+        val init = app.indexOf("AppLock.init(this, mSharedPrefs);")
+        assertTrue(init >= 0 && init < app.indexOf("registerActivityLifecycleCallbacks(new AppLifecycleTracker());"))
+    }
+
+    @Test
+    fun theTrackerTellsTheLockAboutEveryActivity() {
+        val tracker = source("app/AppController.java").substringAfter("class AppLifecycleTracker")
+        listOf("Created", "Started", "Stopped", "Resumed", "Destroyed").forEach {
+            val body = tracker.substringAfter("void onActivity$it(").substringBefore("@Override")
+            // the lock has its own exempt screens: nothing returns before it is told
+            assertTrue(it, "AppLock.${it.lowercase()}(activity);" in body.substringBefore("return;"))
+        }
+    }
+
+    @Test
+    fun theScreenGoingOffIsHeardByNoOtherAppsReceiver() {
+        val lock = source("security/AppLock.kt")
+        assertTrue("if (intent.action == Intent.ACTION_SCREEN_OFF) screenOff()" in lock)
+        assertTrue("IntentFilter\\(Intent\\.ACTION_SCREEN_OFF\\),\\s+ContextCompat\\.RECEIVER_NOT_EXPORTED".toRegex()
+            .containsMatchIn(lock.replace("\r", "")))
+    }
+
+    @Test
     fun backNeverClosesTheLockScreen() {
         val lock = source("security/LockActivity.kt")
         assertTrue("addCallback(this) { LockRules.back({ moveTaskToBack(true) }, ::goHome) }" in lock)
