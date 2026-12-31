@@ -9,9 +9,12 @@ import java.util.Locale
 enum class SensorBlock { CONSENT, PERMISSION, PRECISE, BACKGROUND, LOCATION_OFF, NOT_SECURE, ADDRESS_UNKNOWN, NOT_HOME, NO_HOME_WIFI, VPN }
 
 /** What a sensor needs before its value may leave the phone. */
-data class SensorNeeds(val location: Boolean = false, val feature: Feature? = null)
+data class SensorNeeds(val location: Boolean = false, val feature: Feature? = null, val health: HealthKind? = null) {
+    /** Needs a consent, and a safe address to go to. */
+    val private: Boolean get() = location || health != null
+}
 
-val PhoneSensor.needs: SensorNeeds get() = SensorNeeds(location, feature)
+val PhoneSensor.needs: SensorNeeds get() = SensorNeeds(location, feature, health)
 
 /** What the phone allows now. Nothing is allowed which was not said. */
 data class PhoneFacts(
@@ -21,6 +24,7 @@ data class PhoneFacts(
     val locationOn: Boolean = false,
 )
 
+/** [consent] is the one which the needs ask for: to the location warning, or to that of the health group. */
 data class GateFacts(val consent: Boolean, val phone: PhoneFacts, val address: AddressVerdict)
 
 /** The one place which says whether a sensor may send. */
@@ -29,12 +33,12 @@ object SensorGate {
     const val CONSENT_VERSION = 1
 
     fun block(needs: SensorNeeds, facts: GateFacts): SensorBlock? = when {
-        needs.location && !facts.consent -> SensorBlock.CONSENT
-        (needs.location || needs.feature != null) && !facts.phone.permission -> SensorBlock.PERMISSION
-        !needs.location -> null
-        !facts.phone.precise -> SensorBlock.PRECISE
-        !facts.phone.background -> SensorBlock.BACKGROUND
-        !facts.phone.locationOn -> SensorBlock.LOCATION_OFF
+        needs.private && !facts.consent -> SensorBlock.CONSENT
+        (needs.private || needs.feature != null) && !facts.phone.permission -> SensorBlock.PERMISSION
+        !needs.private -> null
+        needs.location && !facts.phone.precise -> SensorBlock.PRECISE
+        needs.location && !facts.phone.background -> SensorBlock.BACKGROUND
+        needs.location && !facts.phone.locationOn -> SensorBlock.LOCATION_OFF
         facts.address == AddressVerdict.NOT_SECURE -> SensorBlock.NOT_SECURE
         facts.address == AddressVerdict.UNKNOWN -> SensorBlock.ADDRESS_UNKNOWN
         facts.address == AddressVerdict.NOT_HOME -> SensorBlock.NOT_HOME
@@ -58,6 +62,10 @@ object SensorGate {
      */
     fun consented(consent: Consent?, target: ServerInfo, servers: List<ServerInfo>): Boolean =
         consent != null && consent.version >= CONSENT_VERSION &&
-            ServerMatch.find(servers, consent.serverId, consent.serverName) === target &&
-            consent.hosts.containsAll(hosts(target))
+            boundTo(consent.serverId, consent.serverName, consent.hosts, target, servers)
+
+    /** Whether what was agreed to for this server and these [hosts] still holds for [target]. */
+    fun boundTo(
+        serverId: String, serverName: String, hosts: Set<String>, target: ServerInfo, servers: List<ServerInfo>,
+    ): Boolean = ServerMatch.find(servers, serverId, serverName) === target && hosts.containsAll(hosts(target))
 }

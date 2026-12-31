@@ -437,4 +437,89 @@ class SensorStoreTest {
         store.positions(located.associateWith { false })
         assertEquals(setOf(located[0]), store.state()!!.noPosition)
     }
+
+    /** FREE_STORAGE and RINGER stand for health sensors of two groups, of which there is none yet. */
+    private val healthStore = SensorStore(prefs, health = {
+        when (it) {
+            PhoneSensor.FREE_STORAGE -> HealthKind.STEPS
+            PhoneSensor.CHARGER -> HealthKind.DISTANCE
+            PhoneSensor.RINGER -> HealthKind.WEIGHT
+            else -> null
+        }
+    })
+
+    private fun healthConsent(server: ServerInfo) = HealthConsent(
+        HealthConsent.VERSION, server.serverUniqueId, server.serverName, 5, SensorGate.hosts(server),
+    )
+
+    private fun consented(group: HealthGroup, server: ServerInfo = home, list: List<ServerInfo> = servers) =
+        healthStore.state()!!.healthConsented(group, server, list)
+
+    @Test
+    fun aHealthConsentIsForOneGroupAndNotTheLocationOne() {
+        healthStore.setHealthConsent(HealthGroup.ACTIVITY, healthConsent(home))
+        assertTrue(consented(HealthGroup.ACTIVITY))
+        assertFalse(consented(HealthGroup.BODY))
+        assertNull(healthStore.state()!!.consent)
+        healthStore.setConsent(Consent(1, "h", "Home", 5))
+        assertFalse(consented(HealthGroup.BODY))
+    }
+
+    @Test
+    fun aHealthConsentIsForOneServerAtItsHosts() {
+        home.remoteServerUrl = "https://home.example"
+        home.remoteServerPort = "443"
+        healthStore.setHealthConsent(HealthGroup.SLEEP, healthConsent(home))
+        assertTrue(consented(HealthGroup.SLEEP))
+        assertFalse(consented(HealthGroup.SLEEP, office))
+        home.remoteServerUrl = "https://elsewhere.example"
+        assertFalse(consented(HealthGroup.SLEEP))
+        home.remoteServerUrl = "http://home.example"
+        assertTrue(consented(HealthGroup.SLEEP))
+        home.remoteServerPort = "8080"
+        assertFalse(consented(HealthGroup.SLEEP))
+    }
+
+    @Test
+    fun aHealthConsentToAnEarlierWarningDoesNotCount() {
+        val old = healthConsent(home).copy(version = HealthConsent.VERSION - 1)
+        healthStore.setHealthConsent(HealthGroup.BODY, old)
+        assertFalse(consented(HealthGroup.BODY))
+        assertEquals("HealthConsent", old.toString())
+    }
+
+    @Test
+    fun aGroupsConsentEndsWithItsLastSensor() {
+        healthStore.setOn(true)
+        healthStore.setChoices(listOf(PhoneSensor.FREE_STORAGE, PhoneSensor.CHARGER, PhoneSensor.RINGER), true)
+        healthStore.setHealthConsent(HealthGroup.ACTIVITY, healthConsent(home))
+        healthStore.setHealthConsent(HealthGroup.BODY, healthConsent(home))
+        healthStore.setOn(false)
+        healthStore.setChoice(PhoneSensor.FREE_STORAGE, false)
+        assertTrue(consented(HealthGroup.ACTIVITY))
+        healthStore.setChoice(PhoneSensor.CHARGER, false)
+        assertFalse(consented(HealthGroup.ACTIVITY))
+        assertTrue(consented(HealthGroup.BODY))
+        healthStore.forgetInstall()
+        assertFalse(consented(HealthGroup.BODY))
+    }
+
+    @Test
+    fun aHealthValueIsForgottenWhenItsSensorOrAllAreOff() {
+        val offs = listOf<() -> Unit>(
+            { healthStore.setChoice(PhoneSensor.FREE_STORAGE, false) },
+            { healthStore.setOn(false) },
+        )
+        for (off in offs) {
+            healthStore.setOn(true)
+            healthStore.setChoice(PhoneSensor.FREE_STORAGE, true)
+            for (server in servers) healthStore.update(server, servers) { it.with(PhoneSensor.FREE_STORAGE, located) }
+            assertTrue(sent(office, PhoneSensor.FREE_STORAGE) != null)
+            off()
+            for (server in servers) assertNull(sent(server, PhoneSensor.FREE_STORAGE))
+            // a value which was on the way is not kept either
+            healthStore.update(home, servers) { it.with(PhoneSensor.FREE_STORAGE, located) }
+            assertNull(sent(home, PhoneSensor.FREE_STORAGE))
+        }
+    }
 }

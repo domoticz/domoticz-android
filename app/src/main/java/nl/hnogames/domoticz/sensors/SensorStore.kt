@@ -157,7 +157,13 @@ class SensorState(
     val notListening: Set<PhoneSensor> = emptySet(),
     /** How long updates had stopped, in milliseconds, as the user still has to see it; else 0. */
     val stopped: Long = 0,
+    private val healthConsents: Map<HealthGroup, HealthConsent> = emptyMap(),
 ) {
+    fun healthConsent(group: HealthGroup): HealthConsent? = healthConsents[group]
+
+    fun healthConsented(group: HealthGroup, target: ServerInfo, servers: List<ServerInfo>): Boolean =
+        healthConsents[group]?.countsFor(target, servers) == true
+
     fun options(sensor: PhoneSensor): SensorOptions = options[sensor] ?: SensorOptions()
 
     fun chosen(sensor: PhoneSensor): Boolean = choices[sensor] ?: sensor.defaultOn
@@ -172,6 +178,7 @@ class SensorState(
  */
 class SensorStore(
     private val prefs: SensorPrefs,
+    private val health: (PhoneSensor) -> HealthKind? = { it.health },
     private val moment: () -> Moment = { Moment(System.currentTimeMillis()) },
 ) {
 
@@ -180,7 +187,7 @@ class SensorStore(
 
     fun setOn(on: Boolean): Boolean = write {
         it.put(ON, on)
-        if (!on) forgetPositions(it, PhoneSensor.values().asList())
+        if (!on) forgetValues(it, PhoneSensor.values().asList())
         if (!on) forgetEvents(it, PhoneSensor.values().asList())
         if (!on) forgetWatch(it)
         // a time from before the feature was off would look like runs which were missed
@@ -204,7 +211,8 @@ class SensorStore(
         val choices = it.optJSONObject(CHOICES) ?: JSONObject()
         sensors.forEach { sensor -> choices.put(sensor.id, chosen) }
         it.put(CHOICES, choices)
-        if (!chosen) forgetPositions(it, sensors)
+        if (!chosen) forgetValues(it, sensors)
+        if (!chosen) forgetHealthConsents(it, sensors)
         if (!chosen) forgetEvents(it, sensors)
         if (!chosen && sensors.any { sensor -> sensor.watch }) forgetWatch(it)
     }
@@ -311,14 +319,15 @@ class SensorStore(
 
     /**
      * Turning a location sensor off also forgets the position which each server last took from it, so that none stays
-     * on the phone.
+     * on the phone. The same goes for the health value of a health sensor.
      */
-    private fun forgetPositions(document: JSONObject, sensors: List<PhoneSensor>) {
+    private fun forgetValues(document: JSONObject, sensors: List<PhoneSensor>) {
         val located = sensors.filter { it.location }
+        val private = sensors.filter { it.location || health(it) != null }
         val records = document.optJSONArray(SERVERS)
         for (i in 0 until (records?.length() ?: 0)) {
             val devices = records!!.getJSONObject(i).optJSONObject(DEVICES) ?: continue
-            located.forEach { devices.optJSONObject(it.id)?.remove(SENT) }
+            private.forEach { devices.optJSONObject(it.id)?.remove(SENT) }
         }
         noPosition(document, located.associateWith { true })
         // nor in memory, for the pages
@@ -409,7 +418,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -512,11 +521,38 @@ class SensorStore(
 
     /** Lenient: what is not understood is no consent. */
     private fun consent(document: JSONObject): Consent? = document.optJSONObject(CONSENT)?.let {
-        val hosts = it.optJSONArray(HOSTS)
-        Consent(
-            it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT),
-            (0 until (hosts?.length() ?: 0)).mapTo(HashSet()) { i -> hosts!!.optString(i) },
-        )
+        Consent(it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT), hosts(it))
+    }
+
+    private fun hosts(consent: JSONObject): Set<String> {
+        val hosts = consent.optJSONArray(HOSTS)
+        return (0 until (hosts?.length() ?: 0)).mapTo(HashSet()) { i -> hosts!!.optString(i) }
+    }
+
+    fun setHealthConsent(group: HealthGroup, consent: HealthConsent): Boolean = write {
+        val json = JSONObject().put(VERSION, consent.version).put(ID, consent.serverId)
+        json.put(HOSTS, JSONArray(consent.hosts.toList()))
+        val all = it.optJSONObject(HEALTH_CONSENT) ?: JSONObject()
+        it.put(HEALTH_CONSENT, all.put(group.id, json.put(NAME, consent.serverName).put(AT, consent.time)))
+    }
+
+    private fun healthConsents(document: JSONObject): Map<HealthGroup, HealthConsent> {
+        val all = document.optJSONObject(HEALTH_CONSENT) ?: return emptyMap()
+        return HealthGroup.values().mapNotNull { group ->
+            all.optJSONObject(group.id)?.let {
+                group to HealthConsent(it.optInt(VERSION), it.optString(ID), it.optString(NAME), it.optLong(AT), hosts(it))
+            }
+        }.toMap()
+    }
+
+    /** A group's consent ends with its last sensor. */
+    private fun forgetHealthConsents(document: JSONObject, sensors: List<PhoneSensor>) {
+        val all = document.optJSONObject(HEALTH_CONSENT) ?: return
+        val off = sensors.mapNotNull { health(it)?.group }.toSet()
+        if (off.isEmpty()) return
+        val state = state(document)
+        val used = PhoneSensor.values().filter { state.chosen(it) }.mapNotNull { health(it)?.group }
+        (off - used.toSet()).forEach { all.remove(it.id) }
     }
 
     fun setForegroundAt(at: Long): Boolean = write { it.put(FOREGROUND_AT, at) }
@@ -569,7 +605,8 @@ class SensorStore(
             val changed = change(record(json))
             val next = changed.copy(
                 devices = changed.devices.mapValues { (sensor, device) ->
-                    if (!sensor.location || (state.on && state.chosen(sensor))) device else device.copy(sent = null)
+                    val private = sensor.location || health(sensor) != null
+                    if (!private || (state.on && state.chosen(sensor))) device else device.copy(sent = null)
                 },
             )
             // the server as it is called now, so that the next rename is followed too
@@ -649,6 +686,7 @@ class SensorStore(
             noAddress = document.optInt(ADDRESS_FAILS) >= NO_ADDRESS_AT,
             notListening = notListening(document),
             stopped = document.optJSONObject(GAP)?.takeIf { !it.optBoolean(DISMISSED) }?.optLong(MILLIS) ?: 0L,
+            healthConsents = healthConsents(document),
         )
     }
 
@@ -788,6 +826,7 @@ class SensorStore(
         private const val DISMISSED = "dismissed"
         private const val BATTERY_TOLD = "batteryTold"
         private const val CONSENT = "consent"
+        private const val HEALTH_CONSENT = "healthConsent"
         private const val HOSTS = "hosts"
         private const val SILENT = "silent"
         private const val VERSION = "version"

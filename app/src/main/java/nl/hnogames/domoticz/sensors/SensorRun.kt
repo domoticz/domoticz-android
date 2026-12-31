@@ -320,14 +320,15 @@ class SensorRun(
         context: RunContext, state: SensorState, sensor: PhoneSensor, known: Verdicts? = null,
     ): Passage {
         val need = needs(sensor)
-        if (!need.location && need.feature == null) {
+        if (!need.private && need.feature == null) {
             passed = true
             return Passage(null)
         }
-        val consent = SensorGate.consented(state.consent, context.target, context.servers)
+        val consent = (!need.location || SensorGate.consented(state.consent, context.target, context.servers)) &&
+            (need.health == null || state.healthConsented(need.health.group, context.target, context.servers))
         val facts = GateFacts(consent, phoneFacts(need), AddressVerdict.SAFE)
         val block = SensorGate.block(need, facts)
-        if (block != null || !need.location) {
+        if (block != null || !need.private) {
             if (block == null) passed = true else gateBlocked = true
             return Passage(block)
         }

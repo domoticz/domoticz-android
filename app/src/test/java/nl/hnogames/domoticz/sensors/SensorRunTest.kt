@@ -2059,4 +2059,52 @@ class SensorRunTest {
         run()
         assertNull(result())
     }
+
+    /** Makes FREE_STORAGE stand for a health sensor, of which there is none yet. */
+    private fun healthSensor() {
+        phone.free = 5_000_000_000L
+        store.setChoice(PhoneSensor.FREE_STORAGE, true)
+        needs = { SensorNeeds(health = HealthKind.STEPS.takeIf { _ -> it == PhoneSensor.FREE_STORAGE }) }
+    }
+
+    @Test
+    fun aHealthValueWaitsForItsOwnConsentAndASafeAddress() {
+        healthSensor()
+        home.remoteServerUrl = "http://home.example"
+        // the location warning is another one
+        consent()
+        run()
+        assertEquals(0, phone.freeReads)
+        assertEquals(0, server.count("origin"))
+        store.setHealthConsent(
+            HealthGroup.ACTIVITY,
+            HealthConsent(HealthConsent.VERSION, "h", "Home", now, SensorGate.hosts(home)),
+        )
+        // http away from home
+        for (away in listOf(AddressVerdict.NOT_HOME, AddressVerdict.NOT_SECURE)) {
+            verdict = away
+            run()
+            assertEquals(0, phone.freeReads)
+            assertEquals(3, server.devices.size)
+        }
+        verdict = AddressVerdict.SAFE
+        run()
+        assertEquals(4, server.devices.size)
+        assertEquals(4, updated().size)
+    }
+
+    @Test
+    fun aHealthValueGoesOnlyToTheAddressWhichWasChecked() {
+        healthSensor()
+        store.setHealthConsent(HealthGroup.ACTIVITY, HealthConsent(HealthConsent.VERSION, "h", "Home", now))
+        run()
+        val private = idx(PhoneSensor.FREE_STORAGE)
+        now += 60_000
+        allDue()
+        server.updates.clear()
+        var moves = 0
+        server.onCall = { if (it == "origin") server.address = "http://elsewhere${moves++}:80" }
+        run(force = true)
+        assertFalse(private in updated())
+    }
 }

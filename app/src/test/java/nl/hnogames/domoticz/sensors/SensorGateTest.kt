@@ -110,4 +110,15 @@ class SensorGateTest {
         assertFalse(SensorGate.consented(consent.copy(version = SensorGate.CONSENT_VERSION - 1), home, servers))
         assertFalse(SensorGate.consented(null, home, servers))
     }
+
+    @Test
+    fun aHealthSensorNeedsItsConsentItsPermissionAndASafeAddress() {
+        val health = SensorNeeds(health = HealthKind.STEPS)
+        val permitted = PhoneFacts(permission = true)
+        assertNull(block(health, phone = permitted))
+        assertEquals(SensorBlock.CONSENT, block(health, consent = false, phone = permitted))
+        assertEquals(SensorBlock.PERMISSION, block(health, phone = PhoneFacts()))
+        assertEquals(SensorBlock.NOT_SECURE, block(health, phone = permitted, address = AddressVerdict.NOT_SECURE))
+        assertEquals(SensorBlock.NOT_HOME, block(health, phone = permitted, address = AddressVerdict.NOT_HOME))
+    }
 }
