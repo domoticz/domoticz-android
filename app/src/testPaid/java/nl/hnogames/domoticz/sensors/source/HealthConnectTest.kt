@@ -1,9 +1,20 @@
 package nl.hnogames.domoticz.sensors.source
 
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
+import androidx.health.connect.client.units.Mass
+import androidx.health.connect.client.units.Percentage
+import androidx.health.connect.client.units.Power
+import androidx.health.connect.client.units.Temperature
 import androidx.health.connect.client.units.Volume
 import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.SleepPhase
@@ -24,6 +35,25 @@ class HealthConnectTest {
         assertEquals(12.0, number(HealthKind.STEPS, 12L)!!, 0.0)
         assertEquals(2.5, number(HealthKind.FLOORS, 2.5)!!, 0.0)
         assertNull(number(HealthKind.STEPS, null))
+    }
+
+    @Test
+    fun aRecordIsInTheUnitOfItsSensor() {
+        val time = Instant.parse("2026-06-09T22:00:00Z")
+        val data = Metadata.manualEntry()
+        fun value(record: Record) = HealthConnect.record(record)!!.value
+        assertEquals(80.5, value(WeightRecord(time, null, Mass.kilograms(80.5), data)), 1e-9)
+        assertEquals(182.0, value(HeightRecord(time, null, Length.meters(1.82), data)), 1e-9)
+        assertEquals(1700.0, value(BasalMetabolicRateRecord(time, null, Power.kilocaloriesPerDay(1700.0), data)), 1e-6)
+        assertEquals(18.5, value(BodyFatRecord(time, null, Percentage(18.5), data)), 1e-9)
+        assertEquals(36.6, value(BodyTemperatureRecord(time, null, data, Temperature.celsius(36.6))), 1e-9)
+        val end = time.plusSeconds(600)
+        val series = HeartRateRecord(
+            time, null, end, null,
+            listOf(HeartRateRecord.Sample(time.plusSeconds(300), 70), HeartRateRecord.Sample(time, 60)), data,
+        )
+        val newest = HealthConnect.record(series)!!
+        assertEquals(time.plusSeconds(300) to 70.0, newest.at to newest.value)
     }
 
     @Test

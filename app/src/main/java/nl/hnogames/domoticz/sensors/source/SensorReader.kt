@@ -224,6 +224,13 @@ class SensorReader(
             PhoneSensor.HYDRATION_TODAY, PhoneSensor.LAST_SLEEP_DURATION, PhoneSensor.LAST_DEEP_SLEEP,
             PhoneSensor.LAST_LIGHT_SLEEP, PhoneSensor.LAST_REM_SLEEP, PhoneSensor.LAST_AWAKE_TIME,
             PhoneSensor.LAST_FELL_ASLEEP, PhoneSensor.LAST_WOKE_UP,
+            PhoneSensor.LAST_WEIGHT, PhoneSensor.LAST_LEAN_MASS,
+            PhoneSensor.LAST_BONE_MASS, PhoneSensor.LAST_BODY_WATER,
+            PhoneSensor.LAST_HEIGHT, PhoneSensor.LAST_BASAL_METABOLIC_RATE,
+            PhoneSensor.LAST_VO2_MAX, PhoneSensor.LAST_BODY_FAT,
+            PhoneSensor.LAST_HEART_RATE, PhoneSensor.LAST_RESTING_HEART_RATE,
+            PhoneSensor.LAST_HEART_RATE_VARIABILITY, PhoneSensor.LAST_BREATHING_RATE,
+            PhoneSensor.LAST_OXYGEN_SATURATION, PhoneSensor.LAST_BODY_TEMPERATURE,
             -> sensor.health?.let(health::reading)
             PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }

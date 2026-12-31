@@ -132,8 +132,7 @@ object SensorEncoder {
         DeviceShape.SWITCH -> (reading as? SensorReading.Flag)?.let {
             SensorValue(if (it.on) 1 else 0, "", unsure = it.unsure)
         }
-        DeviceShape.PERCENT ->
-            (reading as? SensorReading.Percent)?.takeIf { it.value in 0..100 }?.let { SensorValue(0, it.value.toString()) }
+        DeviceShape.PERCENT -> percentage(reading)?.let { SensorValue(0, it) }
         // always Celsius
         DeviceShape.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
         DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
@@ -153,6 +152,13 @@ object SensorEncoder {
                 else -> null
             }
         }
+    }
+
+    /** A whole percentage, or one with a decimal as a body is measured. */
+    private fun percentage(reading: SensorReading): String? = when (reading) {
+        is SensorReading.Percent -> reading.value.takeIf { it in 0..100 }?.toString()
+        is SensorReading.Decimal -> decimal(reading)?.takeIf { reading.value in 0.0..100.0 }
+        else -> null
     }
 
     private fun whole(reading: SensorReading): String? = (reading as? SensorReading.Whole)?.value?.toString()

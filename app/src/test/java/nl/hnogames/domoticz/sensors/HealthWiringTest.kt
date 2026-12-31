@@ -51,6 +51,11 @@ class HealthWiringTest {
             listOf(
                 "READ_STEPS", "READ_DISTANCE", "READ_FLOORS_CLIMBED", "READ_ELEVATION_GAINED",
                 "READ_TOTAL_CALORIES_BURNED", "READ_ACTIVE_CALORIES_BURNED", "READ_HYDRATION", "READ_SLEEP",
+                "READ_WEIGHT", "READ_LEAN_BODY_MASS", "READ_BONE_MASS",
+                "READ_BODY_WATER_MASS", "READ_HEIGHT", "READ_BASAL_METABOLIC_RATE",
+                "READ_VO2_MAX", "READ_BODY_FAT", "READ_HEART_RATE",
+                "READ_RESTING_HEART_RATE", "READ_HEART_RATE_VARIABILITY", "READ_RESPIRATORY_RATE",
+                "READ_OXYGEN_SATURATION", "READ_BODY_TEMPERATURE",
                 "READ_HEALTH_DATA_IN_BACKGROUND",
             ).map { "android.permission.health.$it" },
             declared,

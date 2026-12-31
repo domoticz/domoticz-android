@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import nl.hnogames.domoticz.sensors.HealthGroup
 import nl.hnogames.domoticz.sensors.HealthKind
+import nl.hnogames.domoticz.sensors.HealthRecord
 import nl.hnogames.domoticz.sensors.HealthRules
 import nl.hnogames.domoticz.sensors.PhoneFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
@@ -52,6 +53,9 @@ interface HealthLink {
 
     /** The sleep sessions of that time, the newest first. Takes at most [timeoutMs]. */
     fun sleep(from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<SleepSession>>
+
+    /** The newest records of a kind of the body group in that time, in the unit of its sensor. */
+    fun records(kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<HealthRecord>>
 
     fun permissionContract(): ActivityResultContract<Set<String>, Set<String>>
 
@@ -124,6 +128,15 @@ fun totalReading(kind: HealthKind, total: Double): SensorReading? = when {
     else -> SensorReading.Whole(total.roundToLong())
 }
 
+/** A last reading in the unit and with the precision of its sensor. */
+fun lastReading(kind: HealthKind, value: Double): SensorReading? = when {
+    value.isNaN() || value.isInfinite() -> null
+    kind == HealthKind.BASAL_METABOLIC_RATE || kind == HealthKind.HEART_RATE ||
+        kind == HealthKind.RESTING_HEART_RATE || kind == HealthKind.HEART_RATE_VARIABILITY ->
+        SensorReading.Whole(value.roundToLong())
+    else -> SensorReading.Decimal(value)
+}
+
 /** A value of the last night, in the unit of its sensor; null when the night does not tell it. */
 fun sleepReading(kind: HealthKind, sleep: SleepSums, zone: ZoneId): SensorReading? {
     fun minutes(value: Long?) = value?.let { SensorReading.Whole(it) }
@@ -183,9 +196,16 @@ class LinkHealth(
 
     private fun read(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
         if (kind.group == HealthGroup.SLEEP) return night(link).then { sleepReading(kind, it, zone()) }
+        if (kind.lastReading) return newest(link, kind)
         val at = now()
         val total = timed { link.total(kind, HealthRules.dayStart(at, zone()), at, it) }
         return total.then { totalReading(kind, it) }
+    }
+
+    private fun newest(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
+        val at = now()
+        return timed { link.records(kind, at.minus(HealthRules.RECORD_READ_BACK), at.plus(HealthRules.SLACK), it) }
+            .then { records -> HealthRules.newest(records, at)?.let { lastReading(kind, it.value) } }
     }
 
     /** One read for all sensors of the night. */

@@ -41,6 +41,9 @@ object HealthRules {
     /** How far a writer's clock may be ahead of ours. */
     val SLACK: Duration = Duration.ofMinutes(5)
 
+    /** How far back a record can be which still counts. */
+    val RECORD_READ_BACK: Duration = MAX_AGE
+
     /** How far back a session can begin which still counts. */
     val SLEEP_READ_BACK: Duration = MAX_AGE.plusDays(1)
 

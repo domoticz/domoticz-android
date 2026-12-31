@@ -44,5 +44,19 @@ val PhoneSensor.health: HealthKind?
         PhoneSensor.LAST_AWAKE_TIME -> HealthKind.AWAKE_IN_SLEEP
         PhoneSensor.LAST_FELL_ASLEEP -> HealthKind.FELL_ASLEEP
         PhoneSensor.LAST_WOKE_UP -> HealthKind.WOKE_UP
+        PhoneSensor.LAST_WEIGHT -> HealthKind.WEIGHT
+        PhoneSensor.LAST_LEAN_MASS -> HealthKind.LEAN_MASS
+        PhoneSensor.LAST_BONE_MASS -> HealthKind.BONE_MASS
+        PhoneSensor.LAST_BODY_WATER -> HealthKind.BODY_WATER
+        PhoneSensor.LAST_HEIGHT -> HealthKind.HEIGHT
+        PhoneSensor.LAST_BASAL_METABOLIC_RATE -> HealthKind.BASAL_METABOLIC_RATE
+        PhoneSensor.LAST_VO2_MAX -> HealthKind.VO2_MAX
+        PhoneSensor.LAST_BODY_FAT -> HealthKind.BODY_FAT
+        PhoneSensor.LAST_HEART_RATE -> HealthKind.HEART_RATE
+        PhoneSensor.LAST_RESTING_HEART_RATE -> HealthKind.RESTING_HEART_RATE
+        PhoneSensor.LAST_HEART_RATE_VARIABILITY -> HealthKind.HEART_RATE_VARIABILITY
+        PhoneSensor.LAST_BREATHING_RATE -> HealthKind.BREATHING_RATE
+        PhoneSensor.LAST_OXYGEN_SATURATION -> HealthKind.OXYGEN_SATURATION
+        PhoneSensor.LAST_BODY_TEMPERATURE -> HealthKind.BODY_TEMPERATURE
         else -> null
     }

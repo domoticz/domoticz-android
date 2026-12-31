@@ -12,6 +12,21 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
 import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.LeanBodyMassRecord
+import androidx.health.connect.client.records.BoneMassRecord
+import androidx.health.connect.client.records.BodyWaterMassRecord
+import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.BasalMetabolicRateRecord
+import androidx.health.connect.client.records.Vo2MaxRecord
+import androidx.health.connect.client.records.BodyFatRecord
+import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
+import androidx.health.connect.client.records.RespiratoryRateRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
+import androidx.health.connect.client.records.BodyTemperatureRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
@@ -22,12 +37,14 @@ import androidx.health.connect.client.units.Energy
 import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Volume
 import nl.hnogames.domoticz.sensors.HealthKind
+import nl.hnogames.domoticz.sensors.HealthRecord
 import nl.hnogames.domoticz.sensors.SleepPhase
 import nl.hnogames.domoticz.sensors.SleepSession
 import nl.hnogames.domoticz.sensors.SleepStage
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
+import kotlin.reflect.KClass
 
 object HealthConnect {
     fun link(context: Context): HealthLink? = Client(context.applicationContext)
@@ -65,6 +82,46 @@ object HealthConnect {
         SleepSessionRecord.STAGE_TYPE_OUT_OF_BED,
         -> SleepPhase.AWAKE
         else -> SleepPhase.OTHER
+    }
+
+    private val RECORDS: Map<HealthKind, KClass<out Record>> = mapOf(
+        HealthKind.WEIGHT to WeightRecord::class,
+        HealthKind.LEAN_MASS to LeanBodyMassRecord::class,
+        HealthKind.BONE_MASS to BoneMassRecord::class,
+        HealthKind.BODY_WATER to BodyWaterMassRecord::class,
+        HealthKind.HEIGHT to HeightRecord::class,
+        HealthKind.BASAL_METABOLIC_RATE to BasalMetabolicRateRecord::class,
+        HealthKind.VO2_MAX to Vo2MaxRecord::class,
+        HealthKind.BODY_FAT to BodyFatRecord::class,
+        HealthKind.HEART_RATE to HeartRateRecord::class,
+        HealthKind.RESTING_HEART_RATE to RestingHeartRateRecord::class,
+        HealthKind.HEART_RATE_VARIABILITY to HeartRateVariabilityRmssdRecord::class,
+        HealthKind.BREATHING_RATE to RespiratoryRateRecord::class,
+        HealthKind.OXYGEN_SATURATION to OxygenSaturationRecord::class,
+        HealthKind.BODY_TEMPERATURE to BodyTemperatureRecord::class,
+    )
+
+    /** The newest of each kind are enough; more than one, as a record of a wrong clock is skipped. */
+    private const val PAGE = 10
+
+    /** A record of the library in the unit of its sensor; of a heart rate series the newest sample. */
+    internal fun record(record: Record): HealthRecord? = when (record) {
+        is WeightRecord -> HealthRecord(record.time, record.weight.inKilograms)
+        is LeanBodyMassRecord -> HealthRecord(record.time, record.mass.inKilograms)
+        is BoneMassRecord -> HealthRecord(record.time, record.mass.inKilograms)
+        is BodyWaterMassRecord -> HealthRecord(record.time, record.mass.inKilograms)
+        is HeightRecord -> HealthRecord(record.time, record.height.inMeters * 100)
+        is BasalMetabolicRateRecord -> HealthRecord(record.time, record.basalMetabolicRate.inKilocaloriesPerDay)
+        is Vo2MaxRecord -> HealthRecord(record.time, record.vo2MillilitersPerMinuteKilogram)
+        is BodyFatRecord -> HealthRecord(record.time, record.percentage.value)
+        is HeartRateRecord ->
+            record.samples.maxByOrNull { it.time }?.let { HealthRecord(it.time, it.beatsPerMinute.toDouble()) }
+        is RestingHeartRateRecord -> HealthRecord(record.time, record.beatsPerMinute.toDouble())
+        is HeartRateVariabilityRmssdRecord -> HealthRecord(record.time, record.heartRateVariabilityMillis)
+        is RespiratoryRateRecord -> HealthRecord(record.time, record.rate)
+        is OxygenSaturationRecord -> HealthRecord(record.time, record.percentage.value)
+        is BodyTemperatureRecord -> HealthRecord(record.time, record.temperature.inCelsius)
+        else -> null
     }
 
     private class Client(private val context: Context) : HealthLink {
@@ -125,6 +182,21 @@ object HealthConnect {
                     }
                 }
             }
+
+        override fun records(
+            kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long,
+        ): HealthAnswer<List<HealthRecord>> = healthAnswer {
+            RECORDS[kind]?.let { type ->
+                runBlocking { withTimeout(timeoutMs) { newest(type, from, to).mapNotNull(::record) } }
+            }
+        }
+
+        private suspend fun <T : Record> newest(type: KClass<T>, from: Instant, to: Instant): List<T> =
+            client.readRecords(
+                ReadRecordsRequest(
+                    type, TimeRangeFilter.between(from, to), ascendingOrder = false, pageSize = PAGE,
+                ),
+            ).records
 
         override fun permissionContract(): ActivityResultContract<Set<String>, Set<String>> =
             PermissionController.createRequestPermissionResultContract()

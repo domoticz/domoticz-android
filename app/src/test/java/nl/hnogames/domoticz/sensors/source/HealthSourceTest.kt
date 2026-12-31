@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import nl.hnogames.domoticz.sensors.HealthGroup
 import nl.hnogames.domoticz.sensors.HealthKind
+import nl.hnogames.domoticz.sensors.HealthRecord
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SendPlan
 import nl.hnogames.domoticz.sensors.Sent
@@ -45,6 +46,16 @@ class HealthSourceTest {
             sleepAsked += from to to
             limits += timeoutMs
             return sessions
+        }
+
+        var records: (HealthKind) -> HealthAnswer<List<HealthRecord>> = { HealthAnswer.Value(emptyList()) }
+        val recordsAsked = ArrayList<Pair<HealthKind, Pair<Instant, Instant>>>()
+        override fun records(
+            kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long,
+        ): HealthAnswer<List<HealthRecord>> {
+            recordsAsked += kind to (from to to)
+            limits += timeoutMs
+            return records(kind)
         }
 
         override fun permissionContract(): ActivityResultContract<Set<String>, Set<String>> = error("not used")
@@ -119,6 +130,55 @@ class HealthSourceTest {
             sensors.map { sent(it, source) },
         )
         assertEquals(HealthProblem.NO_DATA, problems.last()[HealthKind.DEEP_SLEEP])
+    }
+
+    @Test
+    fun theNewestReadingHasItsUnitAndPrecision() {
+        val readings = mapOf(
+            PhoneSensor.LAST_WEIGHT to (80.04 to "80.0"),
+            PhoneSensor.LAST_LEAN_MASS to (61.25001 to "61.3"),
+            PhoneSensor.LAST_BONE_MASS to (3.2 to "3.2"),
+            PhoneSensor.LAST_BODY_WATER to (44.0 to "44.0"),
+            PhoneSensor.LAST_HEIGHT to (182.4 to "182.4"),
+            PhoneSensor.LAST_BASAL_METABOLIC_RATE to (1704.6 to "1705"),
+            PhoneSensor.LAST_VO2_MAX to (41.56 to "41.6"),
+            PhoneSensor.LAST_BODY_FAT to (18.25001 to "18.3"),
+            PhoneSensor.LAST_HEART_RATE to (62.0 to "62"),
+            PhoneSensor.LAST_RESTING_HEART_RATE to (54.0 to "54"),
+            PhoneSensor.LAST_HEART_RATE_VARIABILITY to (43.6 to "44"),
+            PhoneSensor.LAST_BREATHING_RATE to (14.5 to "14.5"),
+            PhoneSensor.LAST_OXYGEN_SATURATION to (97.0 to "97.0"),
+            PhoneSensor.LAST_BODY_TEMPERATURE to (36.64 to "36.6"),
+        )
+        val link = Link()
+        val moment = Instant.parse("2026-03-29T08:00:00Z")
+        link.records = { kind ->
+            val value = readings.entries.single { it.key.health == kind }.value.first
+            HealthAnswer.Value(listOf(HealthRecord(moment.minusSeconds(60), 1.0), HealthRecord(moment, value)))
+        }
+        val source = source(link)
+        source.prepare(readings.keys)
+        for ((sensor, value) in readings) assertEquals(sensor.name, value.second, sent(sensor, source))
+        assertEquals(PhoneSensor.values().count { it.health?.group == HealthGroup.BODY }, link.recordsAsked.size)
+        // thirty days back, and a little ahead for a writer's clock
+        assertEquals(
+            Instant.parse("2026-02-27T10:00:00Z") to Instant.parse("2026-03-29T10:05:00Z"),
+            link.recordsAsked.first().second,
+        )
+    }
+
+    @Test
+    fun anOldReadingIsNoneAndAChangeOfATenthIsSent() {
+        val link = Link()
+        link.records = { HealthAnswer.Value(listOf(HealthRecord(Instant.parse("2026-01-01T00:00:00Z"), 80.0))) }
+        val source = source(link)
+        source.prepare(listOf(PhoneSensor.LAST_WEIGHT))
+        assertNull(sent(PhoneSensor.LAST_WEIGHT, source))
+        assertEquals(HealthProblem.NO_DATA, problems.last()[HealthKind.WEIGHT])
+        fun due(new: String) = SendPlan.due(PhoneSensor.LAST_WEIGHT, Sent(0, "80.0", 0), SensorValue(0, new), Long.MAX_VALUE)
+        assertEquals(SendPlan.Due.CHANGED, due("80.1"))
+        // never repeated, however long ago
+        assertNull(due("80.0"))
     }
 
     @Test

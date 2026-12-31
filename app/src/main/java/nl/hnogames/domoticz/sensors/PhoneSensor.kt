@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, HEALTH_SLEEP, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, HEALTH_SLEEP, HEALTH_BODY, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -216,6 +216,34 @@ enum class PhoneSensor(
         SensorCategory.HEALTH_SLEEP, minApi = 28),
     LAST_WOKE_UP("last_woke_up", true, SensorDeviceType.TEXT, "Last woke up", null,
         SensorCategory.HEALTH_SLEEP, minApi = 28),
+    LAST_WEIGHT("last_weight", true, SensorDeviceType.custom("kg"), "Last weight", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_LEAN_MASS("last_lean_body_mass", true, SensorDeviceType.custom("kg"), "Last lean body mass", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BONE_MASS("last_bone_mass", true, SensorDeviceType.custom("kg"), "Last bone mass", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BODY_WATER("last_body_water", true, SensorDeviceType.custom("kg"), "Last body water", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_HEIGHT("last_height", true, SensorDeviceType.custom("cm"), "Last height", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BASAL_METABOLIC_RATE("last_basal_metabolic_rate", true, SensorDeviceType.custom("kcal/day"), "Last basal metabolic rate", 1.0,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_VO2_MAX("last_vo2_max", true, SensorDeviceType.custom("ml/kg/min"), "Last VO2 max", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BODY_FAT("last_body_fat", true, SensorDeviceType.PERCENTAGE, "Last body fat", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_HEART_RATE("last_heart_rate", true, SensorDeviceType.custom("bpm"), "Last heart rate", 1.0,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_RESTING_HEART_RATE("last_resting_heart_rate", true, SensorDeviceType.custom("bpm"), "Last resting heart rate", 1.0,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_HEART_RATE_VARIABILITY("last_heart_rate_variability", true, SensorDeviceType.custom("ms"), "Last heart rate variability", 1.0,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BREATHING_RATE("last_breathing_rate", true, SensorDeviceType.custom("breaths/min"), "Last breathing rate", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_OXYGEN_SATURATION("last_oxygen_saturation", true, SensorDeviceType.PERCENTAGE, "Last oxygen saturation", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
+    LAST_BODY_TEMPERATURE("last_body_temperature", true, SensorDeviceType.TEMPERATURE, "Last body temperature", 0.1,
+        SensorCategory.HEALTH_BODY, minApi = 28),
     // the watch is asked when the phone sends, see WatchSource
     WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
         SensorCategory.WATCH),

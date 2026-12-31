@@ -181,6 +181,20 @@ class SensorEncoderTest {
                 "last_awake_time|Last awake time|f31f|1;min",
                 "last_fell_asleep|Last fell asleep|f313|null",
                 "last_woke_up|Last woke up|f313|null",
+                "last_weight|Last weight|f31f|1;kg",
+                "last_lean_body_mass|Last lean body mass|f31f|1;kg",
+                "last_bone_mass|Last bone mass|f31f|1;kg",
+                "last_body_water|Last body water|f31f|1;kg",
+                "last_height|Last height|f31f|1;cm",
+                "last_basal_metabolic_rate|Last basal metabolic rate|f31f|1;kcal/day",
+                "last_vo2_max|Last VO2 max|f31f|1;ml/kg/min",
+                "last_body_fat|Last body fat|f306|null",
+                "last_heart_rate|Last heart rate|f31f|1;bpm",
+                "last_resting_heart_rate|Last resting heart rate|f31f|1;bpm",
+                "last_heart_rate_variability|Last heart rate variability|f31f|1;ms",
+                "last_breathing_rate|Last breathing rate|f31f|1;breaths/min",
+                "last_oxygen_saturation|Last oxygen saturation|f306|null",
+                "last_body_temperature|Last body temperature|5005|null",
                 "watch_battery_level|Watch battery level|f306|null",
                 "watch_charging|Watch charging|f449|null",
                 "watch_on_wrist|Watch on wrist|f449|null",
@@ -190,6 +204,15 @@ class SensorEncoderTest {
                 "${it.id}|${it.deviceLabel}|${Integer.toHexString(it.type.mappedType)}|${it.type.options}"
             },
         )
+    }
+
+    @Test
+    fun aMeasuredPercentageKeepsOneDecimal() {
+        fun sent(reading: SensorReading) = SensorEncoder.encode(PhoneSensor.LAST_BODY_FAT, reading)?.svalue
+        assertEquals("18.3", sent(SensorReading.Decimal(18.25001)))
+        assertEquals("100.0", sent(SensorReading.Decimal(100.0)))
+        assertEquals("55", sent(SensorReading.Percent(55)))
+        for (bad in listOf(-0.1, 100.1, Double.NaN)) assertNull(sent(SensorReading.Decimal(bad)))
     }
 
     @Test

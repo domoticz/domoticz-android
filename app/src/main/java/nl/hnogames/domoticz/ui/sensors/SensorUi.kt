@@ -166,6 +166,48 @@ class SensorUi(
             PhoneSensor.LAST_WOKE_UP -> SensorUi(
                 R.string.sensors_name_last_woke_up, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
             )
+            PhoneSensor.LAST_WEIGHT -> SensorUi(
+                R.string.sensors_name_last_weight, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_LEAN_MASS -> SensorUi(
+                R.string.sensors_name_last_lean_body_mass, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BONE_MASS -> SensorUi(
+                R.string.sensors_name_last_bone_mass, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BODY_WATER -> SensorUi(
+                R.string.sensors_name_last_body_water, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_HEIGHT -> SensorUi(
+                R.string.sensors_name_last_height, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BASAL_METABOLIC_RATE -> SensorUi(
+                R.string.sensors_name_last_basal_metabolic_rate, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_VO2_MAX -> SensorUi(
+                R.string.sensors_name_last_vo2_max, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BODY_FAT -> SensorUi(
+                R.string.sensors_name_last_body_fat, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_HEART_RATE -> SensorUi(
+                R.string.sensors_name_last_heart_rate, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_RESTING_HEART_RATE -> SensorUi(
+                R.string.sensors_name_last_resting_heart_rate, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_HEART_RATE_VARIABILITY -> SensorUi(
+                R.string.sensors_name_last_heart_rate_variability, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BREATHING_RATE -> SensorUi(
+                R.string.sensors_name_last_breathing_rate, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_OXYGEN_SATURATION -> SensorUi(
+                R.string.sensors_name_last_oxygen_saturation, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
+            PhoneSensor.LAST_BODY_TEMPERATURE -> SensorUi(
+                R.string.sensors_name_last_body_temperature, R.drawable.watch_24px, R.string.sensors_note_last_reading,
+            )
             PhoneSensor.SLEEP_CONFIDENCE -> SensorUi(
                 R.string.sensors_name_sleep_confidence, R.drawable.wb_sunny_24px, R.string.sensors_note_sleep_confidence,
             )
