@@ -17,6 +17,11 @@ public class CameraUtil {
         return null;
     }
 
+    /** The pictures of one user are not for the next. */
+    public static void clear() {
+        cameraCache.clear();
+    }
+
     public static void setDrawable(String url, Drawable drawable) {
         cameraCache.remove(url);
         cameraCache.put(url, drawable);

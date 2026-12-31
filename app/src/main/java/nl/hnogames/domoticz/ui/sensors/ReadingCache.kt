@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.sensors
 
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorValue
+import nl.hnogames.domoticz.sensors.health
 
 /** What the phone said for a sensor; [value] is null when it could not tell. */
 class Seen(val value: SensorValue?)
@@ -12,11 +13,24 @@ class ReadingCache(private val clock: () -> Long) {
     private val expired = HashSet<PhoneSensor>()
     private var round = 0
 
+    private var health: Set<PhoneSensor> = emptySet()
+
+    /**
+     * The health sensors which may be read: those which are on with their group's consent. Any other one is never
+     * asked for and has no value.
+     */
+    fun openHealth(sensors: Set<PhoneSensor>) {
+        health = sensors
+        seen.keys.removeAll { closed(it) }
+    }
+
+    private fun closed(sensor: PhoneSensor) = sensor.health != null && sensor !in health
+
     /** Null when not asked yet; an old answer stays until the new one is there. */
-    fun get(sensor: PhoneSensor): Seen? = seen[sensor]?.first
+    fun get(sensor: PhoneSensor): Seen? = if (closed(sensor)) Seen(null) else seen[sensor]?.first
 
     fun stale(sensors: Collection<PhoneSensor>): List<PhoneSensor> =
-        sensors.filter { sensor ->
+        sensors.filterNot { closed(it) }.filter { sensor ->
             seen[sensor].let { it == null || sensor in expired || clock() - it.second >= KEEP_MS }
         }
 

@@ -91,6 +91,9 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
 
     fun seen(sensor: PhoneSensor): Seen? = cache.get(sensor)
 
+    /** See [ReadingCache.openHealth]; the page tells this before it asks for values. */
+    fun openHealth(sensors: Set<PhoneSensor>) = cache.openHealth(sensors)
+
     fun expire() {
         cache.expire()
         lookedUp = null

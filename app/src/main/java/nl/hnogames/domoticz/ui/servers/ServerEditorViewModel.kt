@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.SavedStateHandle
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.utils.CameraUtil
 import nl.hnogames.domoticz.sensors.SensorSignIn
 import nl.hnogames.domoticz.speech.VoiceCatalogLoader
 import nl.hnogames.domoticz.utils.SerializableManager
@@ -75,6 +76,7 @@ internal class AndroidServerEditorEnv(private val app: Application) : ServerEdit
         after.setConfigInfo(app, null)
         SerializableManager.removeListCaches(app, after.serverUniqueId)
         VoiceCatalogLoader.forget()
+        CameraUtil.clear()
         val active = StaticHelper.getServerUtil(app).activeServer
         if (active?.serverUniqueId == after.serverUniqueId) SessionUtil(app).clearSessionCookie()
         WidgetUpdateHelper.requestImmediateReload(app)

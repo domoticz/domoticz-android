@@ -33,7 +33,11 @@ object HealthRules {
     fun dayStart(now: Instant, zone: ZoneId): Instant =
         now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
 
-    private fun recent(at: Instant, now: Instant) = !at.isBefore(now.minus(MAX_AGE))
+    /** How far a writer's clock may be ahead of ours. */
+    private val SLACK = Duration.ofMinutes(5)
+
+    /** A time in the future is of a clock which was wrong, and would stay the newest for as long as it is ahead. */
+    private fun recent(at: Instant, now: Instant) = !at.isBefore(now.minus(MAX_AGE)) && !at.isAfter(now.plus(SLACK))
 
     fun newest(records: List<HealthRecord>, now: Instant): HealthRecord? =
         records.filter { recent(it.at, now) }.maxByOrNull { it.at }

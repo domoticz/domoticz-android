@@ -350,6 +350,15 @@ object SensorsModel {
         return rows
     }
 
+    /** The health sensors which a page may read, see [ReadingCache.openHealth]. */
+    fun openHealth(state: SensorState?, server: ServerInfo?, servers: List<ServerInfo>): Set<PhoneSensor> {
+        if (state == null || !state.on || server == null) return emptySet()
+        return PhoneSensor.values().filter { sensor ->
+            val kind = sensor.health
+            kind != null && state.chosen(sensor) && state.healthConsented(kind.group, server, servers)
+        }.toSet()
+    }
+
     /** Why the last read of Health Connect gave [sensor] nothing. */
     fun healthStatus(state: SensorState, sensor: PhoneSensor): SensorStatus? =
         if (sensor.health == null) {

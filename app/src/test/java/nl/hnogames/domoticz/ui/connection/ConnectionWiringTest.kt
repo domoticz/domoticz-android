@@ -53,6 +53,15 @@ class ConnectionWiringTest {
         assertTrue(start.indexOf("executor.execute(") in 0 until start.indexOf("serverKeys(app)"))
     }
 
+    /** Camera pictures are kept by address alone, which the next user shares. */
+    @Test
+    fun anotherUserGetsNoKeptCameraPictures() {
+        val main = source("MainActivity.java")
+        val switch = main.substringAfter("void askPasswordAndSwitchUser(").substringBefore("void retryConnection()")
+        assertTrue(switch.contains("CameraUtil.clear();"))
+        assertTrue(source("ui/servers/ServerEditorViewModel.kt").contains("CameraUtil.clear()"))
+    }
+
     /** A new view gets the old state again, which must not count as a new failure of the server. */
     @Test
     fun theEnergyScreenReportsAFailureOnceOnly() {

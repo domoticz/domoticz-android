@@ -288,6 +288,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         val target = target(state, servers)
         val moment = SensorStore.moment(this)
         val consented = consented(state, servers)
+        readings.openHealth(SensorsModel.openHealth(state, warned(state, servers), servers))
         // before the rows: a search which starts now tells the page again
         val watch = watchLine(state)
         val rows =

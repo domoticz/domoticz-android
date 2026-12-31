@@ -3,6 +3,9 @@ package nl.hnogames.domoticz.ui.sensors
 import nl.hnogames.domoticz.sensors.DeviceProblem
 import nl.hnogames.domoticz.sensors.DeviceRef
 import nl.hnogames.domoticz.sensors.FoundPhone
+import nl.hnogames.domoticz.sensors.HealthConsent
+import nl.hnogames.domoticz.sensors.HealthGroup
+import nl.hnogames.domoticz.sensors.SensorGate
 import nl.hnogames.domoticz.sensors.Moment
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.Sent
@@ -736,6 +739,23 @@ class SensorsModelTest {
         assertFalse(car.turnOn)
         assertTrue(car.turnOff)
         assertTrue(rows(query = "a").headers().none { it.turnOn || it.turnOff })
+    }
+
+    @Test
+    fun aPageReadsHealthOnlyForASensorWhichIsOnWithItsGroupsConsent() {
+        val servers = loaded()
+        val home = servers[0]
+        fun open(server: ServerInfo? = home) = SensorsModel.openHealth(store.state(), server, servers)
+        store.setOn(true)
+        store.setHealthConsent(HealthGroup.ACTIVITY, HealthConsent(HealthConsent.VERSION, "h", "Home", 5, SensorGate.hosts(home)))
+        assertEquals(emptySet<PhoneSensor>(), open())
+        store.setChoice(PhoneSensor.STEPS_TODAY, true)
+        assertEquals(setOf(PhoneSensor.STEPS_TODAY), open())
+        // another server, or none, has no consent
+        assertEquals(emptySet<PhoneSensor>(), open(servers[1]))
+        assertEquals(emptySet<PhoneSensor>(), open(null))
+        store.setOn(false)
+        assertEquals(emptySet<PhoneSensor>(), open())
     }
 
     @Test

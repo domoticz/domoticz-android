@@ -52,6 +52,21 @@ class HealthRulesTest {
     private val limit = now.minus(Duration.ofDays(30))
 
     @Test
+    fun aTimeInTheFutureDoesNotCount() {
+        val real = HealthRecord(now.minusSeconds(60), 80.0)
+        val ahead = HealthRecord(now.plus(Duration.ofDays(365)), 1.0)
+        assertSame(real, HealthRules.newest(listOf(ahead, real), now))
+        assertNull(HealthRules.newest(listOf(ahead), now))
+        // a clock which is a little ahead is no wrong one
+        val slightly = HealthRecord(now.plus(Duration.ofMinutes(5)), 81.0)
+        assertSame(slightly, HealthRules.newest(listOf(real, slightly), now))
+        assertNull(HealthRules.newest(listOf(HealthRecord(now.plus(Duration.ofMinutes(6)), 1.0)), now))
+        val night = SleepSession(now.minus(Duration.ofHours(10)), now.minus(Duration.ofHours(2)))
+        val future = SleepSession(now.plus(Duration.ofDays(1)), now.plus(Duration.ofDays(1)).plusSeconds(3600))
+        assertSame(night, HealthRules.lastSleep(listOf(future, night), now))
+    }
+
+    @Test
     fun theNewestReadingOfTheLastThirtyDaysCounts() {
         val newest = HealthRecord(now.minusSeconds(60), 2.0)
         assertSame(newest, HealthRules.newest(listOf(HealthRecord(limit, 1.0), newest, HealthRecord(limit, 3.0)), now))

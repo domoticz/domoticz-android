@@ -128,6 +128,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         val device = SensorsModel.target(state.server, servers)
             ?.let { store.record(it, servers) }?.devices?.get(sensor)
 
+        readings.openHealth(SensorsModel.openHealth(state, SensorsModel.serverToUse(state.server, servers), servers))
         val seen = readings.seen(sensor)
         val value = SensorsModel.shown(sensor, seen?.value, device?.sent)
         text(
