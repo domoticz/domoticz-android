@@ -97,6 +97,7 @@ import nl.hnogames.domoticz.utils.SerializableManager;
 import nl.hnogames.domoticz.permissions.Feature;
 import nl.hnogames.domoticz.permissions.PermissionGate;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
+import nl.hnogames.domoticzapi.Utils.LoginMigration;
 import nl.hnogames.domoticzapi.Utils.LogSafeHttpStack;
 
 public class AppController extends MultiDexApplication implements BootstrapNotifier, BeaconConsumer {
@@ -217,6 +218,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         new Thread(() -> VolleyCacheCleanup.clearOnce(getCacheDir(), new File(getNoBackupFilesDir(), "volley_cache_cleared_2")),
                 "volley-cache-cleanup").start();
+        // passwords which an older version stored in clear text
+        LoginMigration.runLater(PreferenceManager.getDefaultSharedPreferences(this), getNoBackupFilesDir());
     }
 
     public void HandleSubscriptions() {

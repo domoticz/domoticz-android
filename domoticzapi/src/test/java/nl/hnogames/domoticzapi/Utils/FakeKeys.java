@@ -16,6 +16,11 @@ public final class FakeKeys implements LoginVault.Cipher {
     /** So many of the next decrypts fail. */
     public int failDecrypts;
     public int decrypts;
+    public int encrypts;
+    /** Encrypting a plain text which holds this fails. */
+    public String failFor;
+    /** Runs at every encrypt, for what happens meanwhile or for a slow key. */
+    public Runnable onEncrypt;
 
     private void mayFail() {
         if (failing) throw new IllegalStateException("remote-secret");
@@ -51,6 +56,10 @@ public final class FakeKeys implements LoginVault.Cipher {
     @Override
     public LoginVault.Box encrypt(int number, byte[] plain, byte[] boundTo) throws Exception {
         mayFail();
+        encrypts++;
+        if (onEncrypt != null) onEncrypt.run();
+        if (failFor != null && new String(plain, java.nio.charset.StandardCharsets.UTF_8).contains(failFor))
+            throw new IllegalStateException("remote-secret");
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, keys.get(number));
         cipher.updateAAD(boundTo);

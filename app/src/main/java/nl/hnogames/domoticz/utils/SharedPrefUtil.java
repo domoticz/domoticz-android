@@ -54,6 +54,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineImport;
 import nl.hnogames.domoticz.routines.engine.RoutineRepairs;
 import nl.hnogames.domoticz.routines.engine.RoutineStore;
 import nl.hnogames.domoticz.routines.engine.RoutineUpgrade;
+import nl.hnogames.domoticzapi.Utils.LoginMigration;
 import nl.hnogames.domoticzapi.Containers.Language;
 import nl.hnogames.domoticzapi.Containers.ServerUpdateInfo;
 import nl.hnogames.domoticzapi.Interfaces.LanguageReceiver;
@@ -1260,6 +1261,8 @@ public class SharedPrefUtil {
         }
         if (res) {
             RoutineUpgrade.restored();
+            // the file can bring passwords in clear text
+            LoginMigration.runLater(prefs, mContext.getNoBackupFilesDir());
             try {
                 // the cached servers are from before the import
                 StaticHelper.getServerUtil(mContext, true);

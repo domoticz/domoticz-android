@@ -255,6 +255,13 @@ public class ServerInfo {
     }
 
     /** The sealed text of a login which is not opened, or null. */
+    /** For the copy which is stored: the sealed text takes the place of the passwords, which are left out. */
+    public void storeSealed(String sealed) {
+        REMOTE_SERVER_PASSWORD = null;
+        LOCAL_SERVER_PASSWORD = null;
+        LOGIN_SEALED = sealed;
+    }
+
     public String getSealedLogin() {
         return LOGIN_SEALED;
     }

@@ -11,6 +11,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineEntry
 import nl.hnogames.domoticz.routines.engine.RoutineFixtures.routine
 import nl.hnogames.domoticz.routines.engine.RoutineImport
 import nl.hnogames.domoticz.routines.engine.RoutineJson
+import nl.hnogames.domoticzapi.Utils.LoginMigration
 import nl.hnogames.domoticzapi.Utils.LoginVault
 import nl.hnogames.domoticzapi.Utils.LoginVaults
 import org.junit.After
@@ -259,6 +260,40 @@ class ServerLoginsTest {
     }
 
     @After fun usualVault() = LoginVaults.use(null)
+
+    /** A phone which can seal. What it stores is not the plain text, and opens again. */
+    private fun workingKey() = LoginVaults.use(LoginVault(object : LoginVault.Cipher {
+        /** The text of a box cannot be read from here: what it holds is remembered by its name. */
+        val kept = HashMap<String, ByteArray>()
+        override fun newestKey() = 1
+        override fun hasKey(number: Int) = true
+        override fun createKey(number: Int) = Unit
+        override fun encrypt(number: Int, plain: ByteArray, boundTo: ByteArray): LoginVault.Box {
+            kept[String(boundTo)] = plain
+            return LoginVault.Box(byteArrayOf(1), byteArrayOf(2, 3, 4, 5))
+        }
+
+        override fun decrypt(number: Int, box: LoginVault.Box, boundTo: ByteArray) = kept.getValue(String(boundTo))
+    }))
+
+    @Test fun aReallySealedListExportsNoLoginAndImportsUnchanged() {
+        workingKey()
+        val prefs = device()
+        assertTrue(LoginMigration.run(prefs, null))
+        val entry = only(prefs)
+        val text = entry.get("LOGIN_SEALED").asString
+        val id = entry.get("LOGIN_ID").asString
+        assertNull(entry.get("REMOTE_SERVER_PASSWORD"))
+        val before = prefs.map.toMap()
+
+        val bytes = export(prefs)
+        assertHolds(bytes, *secrets, text, id)
+        val outcome = import(prefs, SettingsImport.read(ByteArrayInputStream(bytes)))
+
+        assertEquals(before["remote_servers"], prefs.map["remote_servers"])
+        assertEquals(before["active_server"], prefs.map["active_server"])
+        assertTrue(outcome.passwordless.isEmpty())
+    }
 
     private fun importOver(entry: JsonObject, theirs: JsonObject): JsonObject {
         val prefs = device(entry)

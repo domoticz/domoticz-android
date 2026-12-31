@@ -117,19 +117,21 @@ public class SealedLoginTest {
     }
 
     @Test
-    public void anOpenedLoginIsWrittenInClearText() throws Exception {
+    public void anOpenedLoginIsWrittenSealedAsItWas() throws Exception {
         FakePrefs prefs = prefs();
         new ServerUtil(prefs).saveDomoticzServers(true);
         for (JSONObject home : new JSONObject[]{stored(prefs, "Home"), active(prefs)}) {
-            assertEquals("remote-pw", home.getString("REMOTE_SERVER_PASSWORD"));
-            assertEquals("L1", home.getString("LOGIN_ID"));
-            assertFalse(home.has("LOGIN_SEALED"));
+            keptWhole(home);
+            assertFalse(home.has("REMOTE_SERVER_PASSWORD"));
+            assertFalse(home.has("LOCAL_SERVER_PASSWORD"));
         }
     }
 
     @Test
-    public void aServerWithoutASealedLoginGetsNoNewFields() {
-        FakePrefs prefs = FakePrefs.with(server("Other", "other", "user"));
+    public void aServerWithoutAPasswordGetsNoNewFields() {
+        ServerInfo open = server("Other", "other", "user");
+        open.setRemoteServerPassword("");
+        FakePrefs prefs = FakePrefs.with(open);
         new ServerUtil(prefs).saveDomoticzServers(true);
         assertFalse(((String) prefs.map.get("remote_servers")).contains("LOGIN_"));
         assertFalse(((String) prefs.map.get("active_server")).contains("LOGIN_"));
@@ -189,14 +191,15 @@ public class SealedLoginTest {
     }
 
     @Test
-    public void anAddedCopyOfAReadableLoginGetsNoIdYet() throws Exception {
+    public void anAddedCopyOfAReadableLoginGetsAnIdOfItsOwn() throws Exception {
         FakePrefs prefs = prefs();
         ServerUtil util = new ServerUtil(prefs);
         ServerInfo copy = ServerUtil.copyOf(util.getServerList().get(0));
         copy.setServerName("Copy");
         assertEquals(ServerUtil.Result.OK, util.addServer(copy));
-        assertFalse(stored(prefs, "Copy").has("LOGIN_ID"));
-        assertEquals("remote-pw", stored(prefs, "Copy").getString("REMOTE_SERVER_PASSWORD"));
+        assertNotEquals("L1", stored(prefs, "Copy").getString("LOGIN_ID"));
+        assertFalse(stored(prefs, "Copy").has("REMOTE_SERVER_PASSWORD"));
+        assertEquals("remote-pw", new ServerUtil(prefs).getServerInfo("Copy").getRemoteServerPassword());
     }
 
     @Test

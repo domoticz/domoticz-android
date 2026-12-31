@@ -78,6 +78,9 @@ public class ServerUtil {
      */
     private boolean pinned = false;
 
+    /** The login of the pinned server as it was pinned or last saved, see {@link #savePinned}. */
+    private List<String> pinnedLogin;
+
     /** False for a reader which only looks at names and addresses: sealed logins are then left closed. */
     private boolean openLogins = true;
 
@@ -169,6 +172,7 @@ public class ServerUtil {
             }
         }
         this.mActiveServer = pinned;
+        this.pinnedLogin = loginOf(pinned);
     }
 
     /**
@@ -185,6 +189,7 @@ public class ServerUtil {
             }
         }
         this.mActiveServer = pinned;
+        this.pinnedLogin = loginOf(pinned);
     }
 
     public boolean isPinned() {
@@ -503,6 +508,13 @@ public class ServerUtil {
         }
     }
 
+    /** Whether a stored entry is one a load can read. Opens nothing. */
+    static boolean isReadableEntry(JSONObject entry) {
+        ServerUtil reader = new ServerUtil((SharedPreferences) null);
+        reader.openLogins = false;
+        return reader.parseServer(entry) != null;
+    }
+
     /**
      * Reads one stored server, or null when it is unreadable. A name is required; any other missing
      * or null value gets the default of {@link ServerInfo}.
@@ -644,8 +656,8 @@ public class ServerUtil {
 
     /**
      * Replaces a damaged stored list with the servers in memory. Only for an explicit user choice.
-     * The stored text is first copied to the no-backup folder; that copy holds passwords and must
-     * never be exported, logged or backed up.
+     * The stored text is first copied to the no-backup folder, without its passwords; the copy holds
+     * names and addresses and must never be exported, logged or backed up.
      *
      * @return false when the list is not damaged or the copy could not be written
      */
@@ -662,7 +674,7 @@ public class ServerUtil {
         String stored = prefs.getString(SERVER_PREFS, "");
         File copy = new File(backupDir, "damaged_servers_" + System.currentTimeMillis() + ".json");
         try (FileOutputStream out = new FileOutputStream(copy)) {
-            out.write(stored.getBytes(StandardCharsets.UTF_8));
+            out.write(LoginMigration.withoutPasswords(stored).getBytes(StandardCharsets.UTF_8));
             out.getFD().sync();
         } catch (IOException e) {
             return false;
@@ -729,7 +741,8 @@ public class ServerUtil {
             editor = prefs.edit();
         String list = serializedList();
         seenActive = activeAsJson();
-        String active = gson.toJson(mActiveServer);
+        takeSealedLoginId();
+        String active = gson.toJson(storedForm(mActiveServer));
         editor.putString(SERVER_PREFS_ACTIVE, active)
                 .putString(SERVER_PREFS, list)
                 .apply();
@@ -737,8 +750,53 @@ public class ServerUtil {
         seenStoredActive = active;
     }
 
+    /** The copy of the server in use shares the sealed login of its entry, where both hold the same one. */
+    private void takeSealedLoginId() {
+        int i = activeIndex();
+        if (i < 0 || mActiveServer.hasUnreadableLogin())
+            return;
+        ServerInfo entry = mServerList.get(i);
+        if (entry.getLoginId() != null
+                && Objects.equals(entry.getRemoteServerPassword(), mActiveServer.getRemoteServerPassword())
+                && Objects.equals(entry.getLocalServerPassword(), mActiveServer.getLocalServerPassword()))
+            mActiveServer.setLoginId(entry.getLoginId());
+    }
+
+    /**
+     * A server as it is stored: with its passwords sealed where the phone can do that, else as it is, to be tried again
+     * at the next save. The server in memory only gets the id of its login.
+     */
+    private static ServerInfo storedForm(ServerInfo server) {
+        // the passwords of an unreadable login are empty: its text is stored as it is
+        if (server == null || server.hasUnreadableLogin())
+            return server;
+        String remote = server.getRemoteServerPassword();
+        String local = server.getLocalServerPassword();
+        if (UsefulBits.isEmpty(remote) && UsefulBits.isEmpty(local))
+            return server;
+        String id = server.getLoginId() != null ? server.getLoginId() : UUID.randomUUID().toString();
+        String sealed = LoginVaults.get().seal("login:" + id, new LoginVault.Logins(remote, local, null));
+        if (sealed == null)
+            return server;
+        server.setLoginId(id);
+        ServerInfo stored = copyOf(server);
+        stored.storeSealed(sealed);
+        return stored;
+    }
+
     private String serializedList() {
-        String json = gson.toJson(mServerList);
+        // a login id belongs to one entry; after an import two can have the same
+        Set<String> taken = new HashSet<>();
+        for (ServerInfo server : mServerList)
+            if (server.hasUnreadableLogin())
+                taken.add(server.getLoginId());
+        List<ServerInfo> stored = new ArrayList<>(mServerList.size());
+        for (ServerInfo server : mServerList) {
+            if (!server.hasUnreadableLogin() && server.getLoginId() != null && !taken.add(server.getLoginId()))
+                server.setLoginId(null);
+            stored.add(storedForm(server));
+        }
+        String json = gson.toJson(stored);
         if (unreadableEntries.isEmpty())
             return json;
         StringBuilder result = new StringBuilder(json.substring(0, json.length() - 1));
@@ -756,6 +814,7 @@ public class ServerUtil {
         // re-read so changes by the app are not overwritten; the reload reassigns mActiveServer
         // to the app's active server, so keep the pin and restore it afterwards
         ServerInfo pin = mActiveServer;
+        boolean typedHere = !pin.hasUnreadableLogin() && !loginOf(pin).equals(pinnedLogin);
         loadDomoticzServers();
         mActiveServer = pin;
         if (serverListLoadFailed)
@@ -763,10 +822,24 @@ public class ServerUtil {
         ArrayList<ServerInfo> updated = replacePinnedInList(mServerList, pin);
         if (updated == null)
             return;
+        if (!typedHere) {
+            ServerInfo stored = mServerList.get(indexOf(pin.getServerUniqueId(), pin.getServerName()));
+            // a login typed elsewhere since this one was pinned is not written over with the old one
+            if (!loginOf(stored).equals(pinnedLogin))
+                return;
+            if (!pin.hasUnreadableLogin() && stored.getLoginId() != null)
+                pin.setLoginId(stored.getLoginId());
+        }
         mServerList = updated;
         if (editor == null)
             editor = prefs.edit();
-        editor.putString(SERVER_PREFS, gson.toJson(mServerList)).apply();
+        editor.putString(SERVER_PREFS, serializedList()).apply();
+        pinnedLogin = loginOf(pin);
+    }
+
+    private static List<String> loginOf(ServerInfo s) {
+        return s == null ? null : Arrays.asList(s.getRemoteServerUsername(), s.getRemoteServerPassword(),
+                s.getLocalServerUsername(), s.getLocalServerPassword(), s.getSealedLogin());
     }
 
     /**
@@ -1078,17 +1151,37 @@ public class ServerUtil {
         return mActiveServer;
     }
 
-    /** Reads the login of the server in use once more, when it could not be read before. Stores nothing. */
+    /**
+     * Reads the logins of the server in use and of the list once more, when they could not be read before; both
+     * recover together. Stores nothing.
+     */
     public void openActiveLogin() {
         ServerInfo active = mActiveServer;
-        // the keys are asked before the lock is taken; what was read is remembered
-        if (active == null || active.readableLogin() == null)
+        List<ServerInfo> closed = new ArrayList<>();
+        synchronized (LOCK) {
+            if (active != null && active.hasUnreadableLogin())
+                closed.add(active);
+            if (mServerList != null)
+                for (ServerInfo server : mServerList)
+                    if (server != active && server.hasUnreadableLogin())
+                        closed.add(server);
+        }
+        // the keys are asked before the lock is taken again; what was read is remembered
+        boolean readable = false;
+        for (ServerInfo server : closed)
+            readable |= server.readableLogin() != null;
+        if (!readable)
             return;
         synchronized (LOCK) {
-            // reading it is not a change of this instance
+            // reading them is not a change of this instance
             boolean unchanged = activeAsJson().equals(seenActive);
-            if (active.openLogin() && unchanged && active == mActiveServer)
+            boolean asPinned = pinned && Objects.equals(loginOf(mActiveServer), pinnedLogin);
+            for (ServerInfo server : closed)
+                server.openLogin();
+            if (unchanged)
                 seenActive = activeAsJson();
+            if (asPinned)
+                pinnedLogin = loginOf(mActiveServer);
         }
     }
 
@@ -1098,8 +1191,10 @@ public class ServerUtil {
     public void setActiveServer(ServerInfo mActiveServer) {
         synchronized (LOCK) {
             this.mActiveServer = mActiveServer;
-            if (pinned)
+            if (pinned) {
+                pinnedLogin = loginOf(mActiveServer);
                 return; // in memory only
+            }
             save(false, true);
         }
     }

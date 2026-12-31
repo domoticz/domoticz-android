@@ -22,6 +22,8 @@ class FakePrefs implements SharedPreferences {
     int writes;
     /** A commit() writes nothing and says so. */
     boolean commitFails;
+    /** As on Android: a commit() which fails to write has changed what is read all the same. */
+    boolean failedCommitStaysInMemory;
     /** The process is gone: nothing is written any more. */
     boolean killed;
 
@@ -77,7 +79,11 @@ class FakePrefs implements SharedPreferences {
             @Override public void apply() { writes++; write(); }
             @Override public boolean commit() {
                 writes++;
-                if (commitFails || killed) return false;
+                if (commitFails || killed) {
+                    if (failedCommitStaysInMemory) write();
+                    failedCommitStaysInMemory = false;
+                    return false;
+                }
                 write();
                 return true;
             }

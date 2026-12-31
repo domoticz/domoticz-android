@@ -183,6 +183,9 @@ public final class LoginVault {
                 highestSeen = Math.max(highestSeen, number);
                 synchronized (cacheLock) {
                     sealed.put(key, text);
+                    // what was sealed here can always be opened here, also while the keys fail
+                    opened.put(openKey(boundTo, text), logins);
+                    failed.remove(openKey(boundTo, text));
                 }
                 return text;
             }
