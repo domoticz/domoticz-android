@@ -116,6 +116,23 @@ class AppLockWiringTest {
     }
 
     @Test
+    fun everyScreenIsKeptOutOfRecentsWhileTheLockIsOn() {
+        val lock = source("security/AppLock.kt").replace("\r", "")
+        listOf("created", "started", "resumed").forEach {
+            val body = lock.substringAfter("fun $it(activity: Activity) {").substringBefore("\n    }")
+            // no scope is looked at: the lock screen and the exempt ones too
+            assertTrue(it, "\n        hideInRecents(activity)\n" in body)
+        }
+        assertTrue("RecentsPrivacy.apply(activity, settings?.isStartupSecurityEnabled == true)" in lock)
+        // switched on or off while screens are open
+        assertTrue("settingListener = preferences.onStartupSecurityChanged { settingChanged() }" in lock)
+        assertTrue("fun settingChanged() = made.toList().forEach(::hideInRecents)" in lock)
+        assertTrue("made.add(activity)" in lock)
+        assertTrue(Regex("if \\(key == null \\|\\| PREF_STARTUP_PROTECTION_ENABLED\\.equals\\(key\\)\\)\\s+changed\\.run\\(\\);")
+            .containsMatchIn(source("utils/SharedPrefUtil.java")))
+    }
+
+    @Test
     fun thereIsNoSecondLock() {
         val files = sources.walk().filter { it.isFile }.toList()
         val prompting = files.filter { "BiometricPrompt" in it.readText() && it.parentFile.name != "security" }

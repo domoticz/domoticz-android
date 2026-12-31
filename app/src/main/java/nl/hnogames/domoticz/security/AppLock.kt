@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -33,12 +34,19 @@ object AppLock {
     private val inView = screens()
     private val hidden = screens()
 
+    /** Every screen which is made and not yet destroyed, for [RecentsPrivacy]. */
+    private val made = screens()
+
+    /** Held here, as the preferences hold it weakly. */
+    private var settingListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     private fun screens(): MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
 
     /** Called once, before the first activity is made. */
     @JvmStatic
     fun init(context: Context, preferences: SharedPrefUtil) {
         settings = preferences
+        settingListener = preferences.onStartupSecurityChanged { settingChanged() }
         val screenOff = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action == Intent.ACTION_SCREEN_OFF) screenOff()
@@ -53,12 +61,15 @@ object AppLock {
     @JvmStatic
     @Synchronized
     fun created(activity: Activity) {
+        made.add(activity)
+        hideInRecents(activity)
         if (LockScope.of(activity.javaClass) == LockScope.COVER) covers.add(activity)
     }
 
     @JvmStatic
     @Synchronized
     fun destroyed(activity: Activity) {
+        made.remove(activity)
         covers.remove(activity)
     }
 
@@ -67,6 +78,7 @@ object AppLock {
     fun started(activity: Activity) {
         state.started(exempt(activity))
         if (LockScope.of(activity.javaClass) == LockScope.COVERED) inView.add(activity)
+        hideInRecents(activity)
         cover(activity)
     }
 
@@ -81,6 +93,7 @@ object AppLock {
     @Synchronized
     fun resumed(activity: Activity) {
         state.resumed(exempt(activity))
+        hideInRecents(activity)
         cover(activity)
     }
 
@@ -90,6 +103,12 @@ object AppLock {
         state.screenOff()
         inView.toList().forEach(::cover)
     }
+
+    @Synchronized
+    private fun settingChanged() = made.toList().forEach(::hideInRecents)
+
+    private fun hideInRecents(activity: Activity) =
+        RecentsPrivacy.apply(activity, settings?.isStartupSecurityEnabled == true)
 
     private fun cover(activity: Activity) {
         if (LockScope.of(activity.javaClass) != LockScope.COVERED) return

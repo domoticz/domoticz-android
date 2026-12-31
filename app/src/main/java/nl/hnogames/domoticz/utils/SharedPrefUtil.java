@@ -233,6 +233,17 @@ public class SharedPrefUtil {
         editor.commit();
     }
 
+    /** The caller keeps the returned listener: the preferences hold it weakly. */
+    public SharedPreferences.OnSharedPreferenceChangeListener onStartupSecurityChanged(Runnable changed) {
+        SharedPreferences.OnSharedPreferenceChangeListener listener = (preferences, key) -> {
+            // null: all preferences were cleared
+            if (key == null || PREF_STARTUP_PROTECTION_ENABLED.equals(key))
+                changed.run();
+        };
+        prefs.registerOnSharedPreferenceChangeListener(listener);
+        return listener;
+    }
+
     public boolean isNotificationsEnabled() {
         return prefs.getBoolean(PREF_ENABLE_NOTIFICATIONS, true);
     }

@@ -239,6 +239,11 @@ public class PreferenceFragment extends PreferenceFragmentCompat implements Subs
         // Security settings
         Preference FingerPrintSettingsPreference = findPreference("SecuritySettings");
         SwitchPreference FingerPrintPreference = findPreference("enableSecurity");
+        if (FingerPrintPreference != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            String note = "\n" + getString(R.string.security_no_screenshots);
+            FingerPrintPreference.setSummaryOff(getString(R.string.enable_security) + note);
+            FingerPrintPreference.setSummaryOn(getString(R.string.disable_security) + note);
+        }
 
 
         // Language settings
