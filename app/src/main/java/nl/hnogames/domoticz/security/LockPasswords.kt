@@ -49,6 +49,16 @@ class LockPasswords private constructor(
             )
         } ?: none(unreadable)
 
+        /**
+         * Those of the saved servers. When the stored list is [damaged], one of them cannot be read ([hasUnreadable]) or
+         * nothing can be read at all, [unreadable] says so.
+         */
+        fun read(damaged: () -> Boolean, hasUnreadable: () -> Boolean, active: () -> ServerInfo?): LockPasswords =
+            runCatching {
+                val unreadable = damaged() || hasUnreadable()
+                of(active(), unreadable)
+            }.getOrElse { none(unreadable = true) }
+
         /** No active server, or none which can be read. */
         fun none(unreadable: Boolean) = LockPasswords(emptyList(), unreadable)
     }

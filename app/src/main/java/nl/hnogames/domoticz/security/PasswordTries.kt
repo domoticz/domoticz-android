@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * The delay after wrong passwords at the lock: after [FREE] of them a wait, which doubles with each further one. [clock]
  * is one which runs since the start of the phone, also in sleep, so that setting the time of the phone does not help.
- * Only the count and the time of the last wrong one are stored.
+ * Only the count and the time of the last wrong one are stored. A restart of the phone may start a wait again.
  */
 class PasswordTries(private val store: Store, private val clock: () -> Long) {
     interface Store {
@@ -26,6 +26,18 @@ class PasswordTries(private val store: Store, private val clock: () -> Long) {
             return wait
         }
         return maxOf(0, store.failedAt + wait - now)
+    }
+
+    enum class Attempt { RIGHT, WRONG, IGNORED }
+
+    /** Looks at an entered [password]. Nothing is looked at during a wait, and an empty one does not count. */
+    fun attempt(password: String?, accepts: (String) -> Boolean): Attempt = when {
+        password.isNullOrEmpty() || waitMs() > 0 -> Attempt.IGNORED
+        accepts(password) -> Attempt.RIGHT
+        else -> {
+            wrong()
+            Attempt.WRONG
+        }
     }
 
     fun wrong() = store.save(store.count + 1, clock())

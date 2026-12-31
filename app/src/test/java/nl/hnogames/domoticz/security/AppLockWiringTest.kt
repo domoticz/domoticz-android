@@ -34,9 +34,20 @@ class AppLockWiringTest {
     fun wrongPasswordsAreCountedAndAnUnlockStartsAnew() {
         val lock = source("security/LockActivity.kt")
         // nothing is looked at during a wait
-        assertTrue(lock.indexOf("tries.waitMs() > 0 -> askPassword(wrong)") in 0 until lock.indexOf("serverPasswords().accepts("))
-        assertTrue("tries.wrong()" in lock)
+        assertTrue("tries.attempt(password) { serverPasswords().accepts(it) }" in lock)
+        // OK and Done are off during a wait, and a second tap on OK is not a second try
+        assertTrue("dialog.show(passwordMessage(wrong, tries.waitMs())) { tries.waitMs() <= 0 }" in lock)
+        assertTrue("if (taken) return" in lock)
+        assertTrue("ready," in source("ui/PasswordDialog.java"))
         assertTrue("tries.reset()" in lock.substringAfter("private fun unlock() {").substringBefore("}"))
+    }
+
+    @Test
+    fun theCountOfWrongPasswordsStaysOnThisPhone() {
+        val rules = File("src/main/res/xml/data_extraction_rules.xml").readText()
+        val excluded = "<exclude domain=\"sharedpref\" path=\"app_lock_tries.xml\" />"
+        assertTrue(excluded in rules.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>"))
+        assertTrue(excluded in rules.substringAfter("<device-transfer>").substringBefore("</device-transfer>"))
     }
 
     @Test

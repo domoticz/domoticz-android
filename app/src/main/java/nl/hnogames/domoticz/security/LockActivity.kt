@@ -115,11 +115,14 @@ class LockActivity : AppCompatAssistActivity() {
         screenLock = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true,
     )
 
-    private fun serverPasswords(): LockPasswords = runCatching {
-        val servers = StaticHelper.getServerUtil(this)
-        val unreadable = servers.isServerListDamaged || servers.hasUnreadableServers()
-        LockPasswords.of(servers.activeServer, unreadable)
-    }.getOrElse { LockPasswords.none(unreadable = true) }
+    private fun serverPasswords(): LockPasswords {
+        val servers by lazy { StaticHelper.getServerUtil(this) }
+        return LockPasswords.read(
+            damaged = { servers.isServerListDamaged },
+            hasUnreadable = { servers.hasUnreadableServers() },
+            active = { servers.activeServer },
+        )
+    }
 
     private fun render(way: UnlockWay, unreadable: Boolean) {
         val tell = way.letIn && unreadable
@@ -153,19 +156,21 @@ class LockActivity : AppCompatAssistActivity() {
         if (dialogShown) return
         dialogShown = true
         val dialog = PasswordDialog(this, null)
-        val shown = dialog.show(passwordMessage(wrong, tries.waitMs()))
+        // OK and Done do nothing during a wait, so what is typed stays
+        val shown = dialog.show(passwordMessage(wrong, tries.waitMs())) { tries.waitMs() <= 0 }
         countDown(shown, wrong)
         dialog.onDismissListener(object : PasswordDialog.DismissListener {
+            private var taken = false
+
             override fun onDismiss(password: String?) {
+                // a second tap on OK reaches the same dialog
+                if (taken) return
+                taken = true
                 answered()
-                when {
-                    // not looked at during the wait
-                    tries.waitMs() > 0 -> askPassword(wrong)
-                    serverPasswords().accepts(password) -> unlock()
-                    else -> {
-                        tries.wrong()
-                        askPassword(true)
-                    }
+                when (tries.attempt(password) { serverPasswords().accepts(it) }) {
+                    PasswordTries.Attempt.RIGHT -> unlock()
+                    PasswordTries.Attempt.WRONG -> askPassword(true)
+                    PasswordTries.Attempt.IGNORED -> askPassword(wrong)
                 }
             }
 

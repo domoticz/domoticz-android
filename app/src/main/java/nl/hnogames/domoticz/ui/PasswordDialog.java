@@ -4,6 +4,8 @@ import android.content.Context;
 
 import androidx.appcompat.app.AlertDialog;
 
+import java.util.function.Predicate;
+
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticzapi.Domoticz;
@@ -29,6 +31,11 @@ public class PasswordDialog {
 
     /** [message] is told above the field. */
     public AlertDialog show(String message) {
+        return show(message, null);
+    }
+
+    /** OK and the Done key do nothing while [ready] says no. */
+    public AlertDialog show(String message, Predicate<CharSequence> ready) {
         String title = mContext.getString(R.string.welcome_remote_server_password);
         return DialogFactory.password(mContext, title, message, title,
                 mContext.getString(android.R.string.ok), mContext.getString(android.R.string.cancel),
@@ -36,7 +43,7 @@ public class PasswordDialog {
                     if (dismissListener != null)
                         dismissListener.onDismiss(password);
                 },
-                null,
+                ready,
                 () -> {
                     if (dismissListener != null)
                         dismissListener.onCancel();

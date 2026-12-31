@@ -3,17 +3,20 @@
     What Android 12 and later may copy. allowBackup="false" keeps the cloud backup off, but not a phone to phone
     transfer. The phone sensors belong to one install: their code and device numbers must not reach another phone,
     where removing them would delete devices which this phone still feeds. What is registered with Play services is
-    about one phone too. Everything else transfers.
+    about one phone too, and the count of wrong passwords at the app lock with its time since this phone started.
+    Everything else transfers.
 -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="phone_sensors.xml" />
         <exclude domain="sharedpref" path="activity_registration.xml" />
         <exclude domain="sharedpref" path="sensor_runs.xml" />
+        <exclude domain="sharedpref" path="app_lock_tries.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="phone_sensors.xml" />
         <exclude domain="sharedpref" path="activity_registration.xml" />
         <exclude domain="sharedpref" path="sensor_runs.xml" />
+        <exclude domain="sharedpref" path="app_lock_tries.xml" />
     </device-transfer>
 </data-extraction-rules>

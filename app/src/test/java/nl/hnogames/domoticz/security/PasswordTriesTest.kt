@@ -58,4 +58,17 @@ class PasswordTriesTest {
         wrong(4)
         assertEquals(0L, tries.waitMs())
     }
+
+    @Test
+    fun anEmptyPasswordAndOneDuringAWaitAreNotCounted() {
+        val accepts = { entered: String -> entered == "right" }
+        assertEquals(PasswordTries.Attempt.IGNORED, tries.attempt("", accepts))
+        assertEquals(PasswordTries.Attempt.IGNORED, tries.attempt(null, accepts))
+        assertEquals(0, store.count)
+        assertEquals(PasswordTries.Attempt.RIGHT, tries.attempt("right", accepts))
+        repeat(5) { assertEquals(PasswordTries.Attempt.WRONG, tries.attempt("wrong", accepts)) }
+        assertEquals(PasswordTries.Attempt.IGNORED, tries.attempt("right", accepts))
+        assertEquals(PasswordTries.Attempt.IGNORED, tries.attempt("wrong", accepts))
+        assertEquals(5, store.count)
+    }
 }

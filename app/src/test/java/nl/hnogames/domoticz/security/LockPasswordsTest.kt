@@ -66,9 +66,27 @@ class LockPasswordsTest {
         assertFalse(LockPasswords.of(server, false).accepts("home"))
         server.setIsLocalServerAddressDifferent(true)
         assertTrue(LockPasswords.of(server, false).accepts("home"))
+        assertTrue(LockPasswords.of(server, false).accepts("away"))
+        server.setIsLocalServerAddressDifferent(false)
         server.setUseOnlyLocal(true)
+        assertTrue(LockPasswords.of(server, false).accepts("home"))
         assertFalse(LockPasswords.of(server, false).accepts("away"))
         assertTrue(LockPasswords.of(server, true).unreadable)
         assertFalse(LockPasswords.of(null as ServerInfo?, false).isSet)
+    }
+
+    @Test
+    fun whatCannotBeReadIsToldAndTheRestStillCounts() {
+        val server = ServerInfo()
+        server.setRemoteServerPassword("away")
+        fun read(damaged: Boolean, hasUnreadable: Boolean) = LockPasswords.read({ damaged }, { hasUnreadable }, { server })
+        assertFalse(read(false, false).unreadable)
+        listOf(read(true, false), read(false, true)).forEach {
+            assertTrue(it.unreadable)
+            assertTrue(it.accepts("away"))
+        }
+        val failed = LockPasswords.read({ false }, { false }, { throw IllegalStateException() })
+        assertTrue(failed.unreadable)
+        assertFalse(failed.isSet)
     }
 }
