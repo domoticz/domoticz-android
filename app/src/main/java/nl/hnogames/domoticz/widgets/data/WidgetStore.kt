@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import nl.hnogames.domoticz.widgets.WidgetCodes
 import nl.hnogames.domoticz.widgets.database.WidgetDatabase
 import java.util.concurrent.Executors
 
@@ -45,6 +46,7 @@ object WidgetStore {
         val app = context.applicationContext
         executor.execute {
             val ok = try {
+                entity.password = WidgetCodes.seal(entity.password)
                 dao(app).insertWidget(entity)
                 true
             } catch (e: Exception) {
@@ -53,6 +55,13 @@ object WidgetStore {
             }
             if (onComplete != null) main.post { onComplete(ok) }
         }
+    }
+
+    /** Seals the passcodes which older versions stored in clear text; one the phone cannot seal waits for the next start. */
+    @JvmStatic
+    fun sealStoredCodes(context: Context) {
+        val app = context.applicationContext
+        execute { WidgetCodes.sealStored(dao(app)) }
     }
 
     @JvmStatic

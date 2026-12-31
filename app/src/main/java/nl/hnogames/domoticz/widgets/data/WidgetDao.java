@@ -39,4 +39,8 @@ public interface WidgetDao {
 
     @Query("UPDATE widgets SET serverId = :serverId, serverName = :serverName WHERE widgetId = :widgetId")
     void pinServer(int widgetId, String serverId, String serverName);
+
+    /** Writes [sealed] only while the row still holds [old]. */
+    @Query("UPDATE widgets SET password = :sealed WHERE widgetId = :widgetId AND password = :old")
+    void replacePassword(int widgetId, String old, String sealed);
 }

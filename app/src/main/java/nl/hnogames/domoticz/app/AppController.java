@@ -1,6 +1,7 @@
 
 package nl.hnogames.domoticz.app;
 
+import nl.hnogames.domoticz.widgets.data.WidgetStore;
 import nl.hnogames.domoticz.utils.StoredHashes;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.sensors.ForegroundRun;
@@ -220,6 +221,8 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
                 "volley-cache-cleanup").start();
         // passwords which an older version stored in clear text
         LoginMigration.runLater(PreferenceManager.getDefaultSharedPreferences(this), getNoBackupFilesDir());
+        // and the passcodes of the widgets
+        WidgetStore.sealStoredCodes(this);
     }
 
     public void HandleSubscriptions() {
