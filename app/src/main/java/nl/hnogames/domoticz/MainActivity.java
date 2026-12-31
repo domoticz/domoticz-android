@@ -5,6 +5,11 @@ import kotlin.Unit;
 import nl.hnogames.domoticz.ui.connection.ConnectionBar;
 import nl.hnogames.domoticz.ui.connection.ConnectionBarModel;
 import nl.hnogames.domoticz.ui.connection.ConnectionMonitor;
+import nl.hnogames.domoticz.ui.connection.OfflineStart;
+import nl.hnogames.domoticz.utils.ListCache;
+import nl.hnogames.domoticzapi.Utils.SessionUtil;
+import nl.hnogames.domoticzapi.Utils.TwoFactor;
+import com.google.gson.reflect.TypeToken;
 import nl.hnogames.domoticz.ui.message.AppMessage;
 import nl.hnogames.domoticz.ui.message.AppMessages;
 import nl.hnogames.domoticz.ui.routines.RoutinesEntry;
@@ -1050,6 +1055,7 @@ public class MainActivity extends AppCompatAssistActivity {
     }
 
     private void GetDomoticzAuthAndConfig() {
+        startRunning = true;
         // Refresh login token
         StaticHelper.getDomoticz(MainActivity.this, true).checkLogin(new LoginReceiver() {
             @Override
@@ -1062,25 +1068,29 @@ public class MainActivity extends AppCompatAssistActivity {
 
                     @Override
                     public void onError(Exception error) {
-                        configException = error;
-                        addFragment(true);
-                        showPausedNotice();
+                        startFailed(error, () -> addFragment(true));
                     }
                 });
             }
 
             @Override
             public void onError(Exception error) {
-                configException = error;
-                addFragment(true);
-                showPausedNotice();
+                startFailed(error, () -> addFragment(true));
             }
         });
     }
 
     private void FinishedGettingConfig() {
+        startRunning = false;
         drawNavigationMenu(mConfigInfo);
-        if (!fromShortcut)
+        if (offlineStart) {
+            // the same page, loaded from the server
+            offlineStart = false;
+            fromShortcut = false;
+            if (latestFragment != null)
+                restoreFragmentName = latestFragment.getClass().getName();
+            addFragment(false);
+        } else if (!fromShortcut)
             addFragment(false);
         else
             fromShortcut = false; // shortcut consumed: later reloads (server switch) behave normally
@@ -1099,7 +1109,7 @@ public class MainActivity extends AppCompatAssistActivity {
     private void GetServerConfig(LoginInfo mLoginInfo) {
         SerializableManager.readSerializedObject(MainActivity.this, "ConfigInfo", ConfigInfo.class, settings -> {
             if (settings != null) {
-                if (MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                if (offlineStart || MainActivity.this.mConfigInfo == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
                         || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                     MainActivity.this.mConfigInfo = settings;
                     if (!fullReload)
@@ -1110,7 +1120,7 @@ public class MainActivity extends AppCompatAssistActivity {
                 UsefulBits.getServerConfigForActiveServer(MainActivity.this, mLoginInfo, new ConfigReceiver() {
                     @Override
                     public void onReceiveConfig(ConfigInfo settings) {
-                        if (MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
+                        if (offlineStart || MainActivity.this.mConfigInfo == null || settings == null || !MainActivity.this.mConfigInfo.toString().equals(settings.toString())
                                 || !MainActivity.this.mConfigInfo.hasSameLocation(settings)) {
                             MainActivity.this.mConfigInfo = settings;
                             if (!fullReload)
@@ -1122,10 +1132,10 @@ public class MainActivity extends AppCompatAssistActivity {
 
                     @Override
                     public void onError(Exception error) {
-                        configException = error;
-                        if (!fromShortcut)
-                            addFragment(true);
-                        showPausedNotice();
+                        startFailed(error, () -> {
+                            if (!fromShortcut)
+                                addFragment(true);
+                        });
                     }
                 }, mConfigInfo);
             }
@@ -1980,6 +1990,9 @@ public class MainActivity extends AppCompatAssistActivity {
         super.onStart();
         ConnectionMonitor.INSTANCE.watch(this, () -> {
             renderConnectionBar();
+            // a request of the page was answered before a new try of the bar
+            if (offlineStart && !isAppLocked() && !ConnectionMonitor.tells())
+                finishOfflineStart();
             return Unit.INSTANCE;
         }, () -> {
             reconnect();
@@ -1994,8 +2007,73 @@ public class MainActivity extends AppCompatAssistActivity {
     /** Loads again for the bar; behind the lock this waits for the unlock. */
     private void reconnect() {
         reconnectWaits = isAppLocked();
-        if (!reconnectWaits)
+        if (reconnectWaits)
+            return;
+        if (offlineStart)
+            finishOfflineStart();
+        else
             refreshFragment();
+    }
+
+    /** The page shows the last known list, as Domoticz was not reached at the start, which is not finished. */
+    private boolean offlineStart;
+    /** The start-up is running. */
+    private boolean startRunning;
+
+    /** Runs the start-up again, one at a time. */
+    private void finishOfflineStart() {
+        if (!startRunning)
+            GetDomoticzAuthAndConfig();
+    }
+
+    /**
+     * The start-up failed with [error]. When Domoticz was only not reached, the page opens with the last known list of
+     * the server; else, and with nothing to show, [otherwise] runs.
+     */
+    private void startFailed(Exception error, Runnable otherwise) {
+        configException = error;
+        startRunning = false;
+        ServerInfo server = StaticHelper.getServerUtil(this).getActiveServer();
+        Runnable errorPage = () -> {
+            offlineStart = false;
+            otherwise.run();
+            showPausedNotice();
+        };
+        if (server == null || !OfflineStart.unreached(error,
+                new SessionUtil(this).getSecondFactor(server.getServerName()) == TwoFactor.State.NEEDED)) {
+            errorPage.run();
+            return;
+        }
+        // the list is there already, and the user may have gone on to another page
+        if (offlineStart)
+            return;
+        String page = fromShortcut && latestFragment != null ? latestFragment.getClass().getName()
+                : restoreFragmentName != null ? restoreFragmentName : mSharedPrefs.getStartupScreenFragment();
+        String cacheKey = OfflineStart.cacheKey(page);
+        ConfigInfo config = server.getConfigInfo(this);
+        if (cacheKey == null || config == null) {
+            errorPage.run();
+            return;
+        }
+        SerializableManager.readSerializedObject(this, ListCache.key(this, cacheKey),
+                new TypeToken<ArrayList<Object>>() {
+                }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<Object>>) list -> {
+                    if (isFinishing() || isDestroyed())
+                        return;
+                    if (list == null || list.isEmpty()) {
+                        errorPage.run();
+                        return;
+                    }
+                    offlineStart = true;
+                    mConfigInfo = config;
+                    drawNavigationMenu(config);
+                    if (!fromShortcut) {
+                        restoreFragmentName = null;
+                        changeFragment(page, true);
+                    }
+                    ConnectionMonitor.INSTANCE.listKept();
+                    showPausedNotice();
+                });
     }
 
     /** The bar under the app bar which says that Domoticz cannot be reached. */
