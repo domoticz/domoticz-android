@@ -27,9 +27,16 @@ data class ConnectionState(
         return copy(phase = next, failures = count)
     }
 
-    /** A list stayed on screen as its request got no answer: the bar has to say so at once. */
+    /**
+     * A list stayed on screen as its request got no answer: the bar has to say so at once. During a new try the outcome
+     * of the request tells it, as the request may be one of before the try.
+     */
     fun unreached(): ConnectionState =
-        if (phase == Phase.NO_NETWORK) this else copy(phase = gone(), failures = maxOf(failures, FAILURES))
+        if (phase == Phase.NO_NETWORK || phase == Phase.RECONNECTING) this
+        else copy(phase = gone(), failures = maxOf(failures, FAILURES))
+
+    /** The server is there, with a certificate which the page tells about: no word of the bar fits. */
+    fun untrusted(): ConnectionState = if (phase == Phase.NO_NETWORK) this else copy(phase = Phase.OK, failures = 0)
 
     /** A network without internet counts too: the server can be in it. */
     fun network(available: Boolean): ConnectionState = when {

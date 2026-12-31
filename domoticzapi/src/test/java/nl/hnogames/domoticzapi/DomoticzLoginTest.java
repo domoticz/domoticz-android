@@ -6,6 +6,8 @@ import static org.junit.Assert.assertTrue;
 import static nl.hnogames.domoticzapi.FakePrefs.server;
 
 import com.android.volley.Answers;
+import com.android.volley.NoConnectionError;
+import com.android.volley.VolleyError;
 import com.android.volley.Request;
 import com.android.volley.RequestQueue;
 
@@ -138,7 +140,7 @@ public class DomoticzLoginTest {
     @Test
     public void aRequestWithItsSecondTryIsReportedOnce() {
         List<String> heard = new ArrayList<>();
-        RequestUtil.connectionListener = (server, answered) -> heard.add(server + " " + answered);
+        RequestUtil.connectionListener = (server, answered, sentAt) -> heard.add(server + " " + answered);
 
         read(domoticz);
         Answers.timeout(queue.next());
@@ -152,12 +154,50 @@ public class DomoticzLoginTest {
     @Test
     public void anAnswerIsReported() {
         List<String> heard = new ArrayList<>();
-        RequestUtil.connectionListener = (server, answered) -> heard.add(server + " " + answered);
+        RequestUtil.connectionListener = (server, answered, sentAt) -> heard.add(server + " " + answered);
 
         read(domoticz);
         Answers.ok(queue.next(), PLANS, null);
 
         assertEquals(Arrays.asList("Home true"), heard);
+    }
+
+    @Test
+    public void aReplyOfTheCacheIsNotReported() {
+        List<String> heard = new ArrayList<>();
+        RequestUtil.connectionListener = (server, answered, sentAt) -> heard.add(server + " " + answered);
+
+        read(domoticz);
+        Request<?> request = queue.next();
+        request.addMarker("cache-queue-take");
+        request.addMarker("cache-hit");
+        Answers.ok(request, PLANS, null);
+        assertTrue(heard.isEmpty());
+
+        // one which went to the server after all
+        read(domoticz);
+        request = queue.next();
+        request.addMarker("cache-hit");
+        request.addMarker("network-queue-take");
+        Answers.ok(request, PLANS, null);
+        assertEquals(Arrays.asList("Home true"), heard);
+    }
+
+    @Test
+    public void anUntrustedCertificateIsToldAsSuch() {
+        List<String> heard = new ArrayList<>();
+        RequestUtil.connectionListener = (server, answered, sentAt) -> heard.add(server + " " + answered);
+
+        read(domoticz);
+        VolleyError untrusted = new NoConnectionError(new javax.net.ssl.SSLHandshakeException("no") {
+            {
+                initCause(new java.security.cert.CertificateException());
+            }
+        });
+        queue.next().deliverError(untrusted);
+        queue.next().deliverError(untrusted);
+
+        assertEquals(Arrays.asList("Home null"), heard);
     }
 
     @Test

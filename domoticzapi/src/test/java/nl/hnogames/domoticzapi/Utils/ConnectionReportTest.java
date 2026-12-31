@@ -33,6 +33,21 @@ public class ConnectionReportTest {
     }
 
     @Test
+    public void aProxyWhichGetsNoAnswerIsNotOne() {
+        for (int status : new int[]{502, 503, 504})
+            assertEquals(false, RequestRules.wasAnswered(new ServerError(reply(status))));
+        assertEquals(true, RequestRules.wasAnswered(new AuthFailureError(reply(403))));
+        assertEquals(true, RequestRules.wasAnswered(new ServerError(reply(501))));
+    }
+
+    @Test
+    public void anUntrustedCertificateIsNeither() {
+        NoConnectionError error = new NoConnectionError(new java.security.cert.CertificateException());
+        assertEquals(true, RequestRules.isCertificateError(error));
+        assertNull(RequestRules.wasAnswered(error));
+    }
+
+    @Test
     public void otherErrorsSayNothing() {
         assertNull(RequestRules.wasAnswered(new VolleyError()));
         assertNull(RequestRules.wasAnswered(new Exception()));

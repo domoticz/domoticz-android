@@ -88,7 +88,10 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
         }
     }
 
-    fun restore(removed: Removed) = edit { it.insert(removed.index, removed.row) }
+    /** During a save the offer is held: it is there again when the save fails. */
+    fun restore(removed: Removed) {
+        if (busy) undo.put(removed) else edit { it.insert(removed.index, removed.row) }
+    }
 
     fun update(index: Int, row: RangeRow) = edit { it.update(index, row) }
 

@@ -1,12 +1,11 @@
 
 package nl.hnogames.domoticz.fragments;
 
-import nl.hnogames.domoticz.ui.dialog.DialogFactory;
+import nl.hnogames.domoticz.ui.dialog.TextInputDialogFragment;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
 
 import androidx.core.util.Consumer;
@@ -37,13 +36,14 @@ import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
 import nl.hnogames.domoticz.utils.RightsBeforeLoad;
 import nl.hnogames.domoticz.utils.UsefulBits;
-import nl.hnogames.domoticz.utils.VariableInput;
 import nl.hnogames.domoticzapi.Containers.UserVariableInfo;
 import nl.hnogames.domoticzapi.Interfaces.UserVariablesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.setCommandReceiver;
 import kotlin.Unit;
 
 public class UserVariables extends DomoticzRecyclerFragment implements DomoticzFragmentListener, UserVariablesClickListener {
+    private static final String INPUT_RESULT = "user_variable_input";
+    private static final String TAG_SPLIT = "\n\n";
     private ArrayList<UserVariableInfo> mUserVariableInfos;
     private Runnable undoRestored;
     private UserVariablesAdapter adapter;
@@ -78,6 +78,15 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
         if (slot.getOnRestored() == undoRestored)
             slot.setOnRestored(null);
         super.onDestroyView();
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        TextInputDialogFragment.listenTagged(getChildFragmentManager(), this, INPUT_RESULT, (tag, text) -> {
+            onInput(tag, text);
+            return Unit.INSTANCE;
+        });
     }
 
     @Override
@@ -189,29 +198,42 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
 
     @Override
     public void onUserVariableClick(final UserVariableInfo clickedVar) {
-        if (access != AdminAccess.State.FULL)
+        String server = UndoBar.server(mContext);
+        if (access != AdminAccess.State.FULL || server == null)
             return;
-        DialogFactory.input(mContext, mContext.getString(R.string.title_vars),
+        // kept over a rotation, with what was typed: which variable of which server it is goes in the tag
+        TextInputDialogFragment.show(getChildFragmentManager(), clickedVar.getIdx() + TAG_SPLIT + server,
+                INPUT_RESULT, mContext.getString(R.string.title_vars),
                 clickedVar.getName() + " -> " + clickedVar.getTypeValue(),
-                null, clickedVar.getValue(), getString(R.string.ok), null,
-                input -> updateUserVariable(input, clickedVar),
-                input -> VariableInput.isValid(input.toString(), clickedVar.getType()),
-                InputType.TYPE_CLASS_TEXT, null,
-                // at the field, while typing
-                (context, input) -> VariableInput.isValid(input.toString(), clickedVar.getType())
-                        ? null : context.getString(R.string.var_input));
+                null, clickedVar.getValue(), false, false, false, false,
+                clickedVar.getType() == null ? "" : clickedVar.getType());
     }
 
-    private void updateUserVariable(String input, UserVariableInfo clickedVar) {
-        final String server = UndoBar.server(mContext);
+    private void onInput(String tag, String input) {
+        String[] parts = tag.split(TAG_SPLIT, 2);
+        if (parts.length == 2)
+            updateUserVariable(input, Integer.parseInt(parts[0]), parts[1]);
+    }
+
+    /** The variable as the list has it, null when it is not there. */
+    private UserVariableInfo listed(int idx) {
+        if (mUserVariableInfos != null)
+            for (UserVariableInfo variable : mUserVariableInfos)
+                if (variable.getIdx() == idx)
+                    return variable;
+        return null;
+    }
+
+    private void updateUserVariable(String input, int idx, String server) {
         // the value as it is now, not as the list has it: that is what Undo must bring back
-        readVariable(clickedVar.getIdx(), now -> {
-            if (server == null || !server.equals(UndoBar.server(mContext))) {
+        readVariable(idx, now -> {
+            // name and type as read now: a rename made elsewhere is not to be reverted
+            UserVariableInfo variable = now != null ? now : listed(idx);
+            if (variable == null || !server.equals(UndoBar.server(mContext))) {
                 showUpdateFailed();
                 return;
             }
-            // name and type as read now: a rename made elsewhere is not to be reverted
-            writeVariable(input, now != null ? now : clickedVar, written -> {
+            writeVariable(input, variable, written -> {
                 if (!written)
                     showUpdateFailed();
                 else if (now != null && now.getValue() != null && !now.getValue().equals(input))

@@ -35,16 +35,26 @@ public class RequestUtil {
 
     /** Hears of every request of the server in use whether it was answered. No address is passed. */
     public interface ConnectionListener {
-        void onOutcome(String server, boolean answered);
+        /**
+         * @param answered null when the certificate of the server was not trusted
+         * @param sentAt   {@link System#nanoTime()} when the request was made
+         */
+        void onOutcome(String server, @Nullable Boolean answered, long sentAt);
     }
 
     public static volatile ConnectionListener connectionListener;
 
-    private static void report(LoginHeaders login, Boolean answered) {
+    private static void report(LoginHeaders login, @Nullable Boolean answered, long sentAt) {
         ConnectionListener listener = connectionListener;
         String server = login.reportsAs();
-        if (listener != null && server != null && answered != null)
-            listener.onOutcome(server, answered);
+        if (listener != null && server != null)
+            listener.onOutcome(server, answered, sentAt);
+    }
+
+    private static void reportFailure(LoginHeaders login, VolleyError error, long sentAt) {
+        Boolean answered = RequestRules.wasAnswered(error);
+        if (answered != null || RequestRules.isCertificateError(error))
+            report(login, answered, sentAt);
     }
 
     /**
@@ -108,11 +118,14 @@ public class RequestUtil {
         if (attempt.cookie == null) attempt.cookie = cookie;
         final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
+        final long sentAt = System.nanoTime();
+        final SafeJsonRequest[] self = new SafeJsonRequest[1];
         SafeJsonRequest jsonObjReq =
                 new SafeJsonRequest(Request.Method.GET,
                         url, response -> {
                     succeeded(url, retryWithBasic, cookie, attempt);
-                    report(login, true);
+                    if (!self[0].fromCache())
+                        report(login, true, sentAt);
                     if (listener != null)
                         listener.onDone(response);
                 }, volleyError -> {
@@ -120,7 +133,7 @@ public class RequestUtil {
                             && (!setCommand || RequestRules.mayResend(true, volleyError));
                     failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
                     if (!retry) {
-                        report(login, RequestRules.wasAnswered(volleyError));
+                        reportFailure(login, volleyError, sentAt);
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -143,6 +156,7 @@ public class RequestUtil {
                     }
                 };
 
+        self[0] = jsonObjReq;
         if (attempt.guard != null) jsonObjReq.stayAtAddress(attempt.guard);
 
         // the URL is the cache key, which is written to disk: a command's URL can carry a passcode
@@ -196,17 +210,20 @@ public class RequestUtil {
         if (attempt.cookie == null) attempt.cookie = cookie;
         final boolean basic = retryWithBasic || BasicOrigins.sendAtOnce(url, cookie);
 
+        final long sentAt = System.nanoTime();
+        final SafeStringRequest[] self = new SafeStringRequest[1];
         SafeStringRequest jsonObjReq =
                 new SafeStringRequest(Request.Method.POST, url,
                         jsonObject -> {
                             succeeded(url, retryWithBasic, cookie, attempt);
-                            report(login, true);
+                            if (!self[0].fromCache())
+                                report(login, true, sentAt);
                             deliver(jsonObject, listener);
                         }, volleyError -> {
                     boolean retry = login.mayRetryWithBasic(basic);
                     failed(volleyError, url, basic, retry, cookie, sessionUtil, attempt);
                     if (!retry) {
-                        report(login, RequestRules.wasAnswered(volleyError));
+                        reportFailure(login, volleyError, sentAt);
                         errorHandling(volleyError);
                         if (listener != null)
                             listener.onError(volleyError);
@@ -233,6 +250,7 @@ public class RequestUtil {
                     }
                 };
 
+        self[0] = jsonObjReq;
         jsonObjReq.setShouldCache(!noCache);
 
         // Adding request to request queue
@@ -267,11 +285,12 @@ public class RequestUtil {
                                   final RequestQueue queue,
                                   final boolean mayRetryWithBasic,
                                   final Runnable onSessionCookie) {
+        final long sentAt = System.nanoTime();
         SafeStringRequest request =
                 new SafeStringRequest(Request.Method.POST, url,
                         reply -> {
                             if (basic && mayRetryWithBasic) BasicOrigins.add(url);
-                            report(login, true);
+                            report(login, true, sentAt);
                             deliver(reply, listener);
                         },
                         volleyError -> {
@@ -282,7 +301,7 @@ public class RequestUtil {
                                 return;
                             }
                             if (refused && basic) BasicOrigins.removeLogin(url);
-                            report(login, RequestRules.wasAnswered(volleyError));
+                            reportFailure(login, volleyError, sentAt);
                             errorHandling(volleyError);
                             listener.onError(volleyError);
                         }) {

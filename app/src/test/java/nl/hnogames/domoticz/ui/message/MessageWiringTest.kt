@@ -108,7 +108,9 @@ class MessageWiringTest {
         assertTrue(panel.contains("pinLayout.error = getString(R.string.security_wrong_code)"))
         assertFalse(panel.contains("toast(R.string.security_wrong_code)"))
         val variables = source("fragments/UserVariables.java")
-        assertTrue(variables.contains("? null : context.getString(R.string.var_input));"))
+        // the dialog which survives a rotation says it on the field, by the type of the variable
+        assertTrue(variables.contains("TextInputDialogFragment.show("))
+        assertTrue(source("ui/dialog/TextInputDialogFragment.kt").contains("null else ctx.getString(R.string.var_input)"))
         assertFalse(variables.contains("showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input),"))
     }
 }

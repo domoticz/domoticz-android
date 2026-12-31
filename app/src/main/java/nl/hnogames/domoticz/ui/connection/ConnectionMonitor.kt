@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.RequestUtil
 
 /** The one [ConnectionTracker] of the process. Everything runs on the main thread. */
@@ -16,12 +17,19 @@ object ConnectionMonitor {
 
     private val main = Handler(Looper.getMainLooper())
     private var callback: ConnectivityManager.NetworkCallback? = null
-    private val giveUp = Runnable { tracker.gaveUp() }
+    private val timedOut: Runnable = Runnable { tracker.gaveUp() }
 
-    private val tracker = ConnectionTracker(
-        server = { StaticHelper.getServerUtil(AppController.getInstance()).activeServer?.serverName.orEmpty() },
+    private val tracker: ConnectionTracker = ConnectionTracker(
+        server = { activeServer()?.serverName.orEmpty() },
         now = System::currentTimeMillis,
+        address = { activeServer()?.let(::addressOf).orEmpty() },
+        giveUp = { start ->
+            main.removeCallbacks(timedOut)
+            if (start) main.postDelayed(timedOut, GIVE_UP_MS)
+        },
     )
+
+    private fun activeServer() = StaticHelper.getServerUtil(AppController.getInstance()).activeServer
 
     val state: ConnectionState get() = tracker.state
 
@@ -31,21 +39,18 @@ object ConnectionMonitor {
 
     @JvmStatic
     fun install() {
-        RequestUtil.connectionListener = RequestUtil.ConnectionListener { server, answered ->
-            main.post { tracker.outcome(server, answered) }
+        RequestUtil.connectionListener = RequestUtil.ConnectionListener { server, answered, sentAt ->
+            main.post { tracker.outcome(server, answered, sentAt) }
         }
     }
 
     /** For the screen which shows the bar, while it is started. The network is only watched then. */
     fun watch(context: Context, onChange: () -> Unit, onReconnect: () -> Unit) {
-        tracker.onChange = {
-            main.removeCallbacks(giveUp)
-            if (state.phase == ConnectionState.Phase.RECONNECTING) main.postDelayed(giveUp, GIVE_UP_MS)
+        tracker.watch(context, {
             onChange()
             // Domoticz answers again without a new try: a list which stayed is still old
             if (state.phase == ConnectionState.Phase.OK && KeptList.pages.takeStale()) main.post(onReconnect)
-        }
-        tracker.onReconnect = {
+        }) {
             KeptList.pages.reloading()
             onReconnect()
         }
@@ -68,16 +73,22 @@ object ConnectionMonitor {
         onChange()
     }
 
+    /** Nothing for a screen which another one took over from, as when a second one starts before the first stops. */
     fun unwatch(context: Context) {
+        if (!tracker.unwatch(context)) return
         callback?.let { context.getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(it) }
         callback = null
-        tracker.onChange = null
-        tracker.onReconnect = null
         KeptList.pages.onChange = null
-        main.removeCallbacks(giveUp)
     }
 
     fun retry() = tracker.retry()
 
     fun listKept() = tracker.unreached()
+
+    /** Where the server is, to tell an edited one from the one before. Only compared. */
+    private fun addressOf(server: ServerInfo): String = listOf(
+        server.remoteServerUrl, server.remoteServerPort, server.remoteServerDirectory, server.remoteServerSecure,
+        server.getIsLocalServerAddressDifferent(),
+        server.localServerUrl, server.localServerPort, server.localServerDirectory, server.localServerSecure,
+    ).joinToString("\n")
 }

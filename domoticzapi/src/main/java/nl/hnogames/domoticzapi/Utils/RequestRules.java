@@ -10,6 +10,10 @@ import com.android.volley.VolleyError;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.security.cert.CertificateException;
+
+import javax.net.ssl.SSLPeerUnverifiedException;
+
 import nl.hnogames.domoticzapi.DomoticzValues;
 import nl.hnogames.domoticzapi.Interfaces.VolleyErrorListener;
 
@@ -57,13 +61,24 @@ public final class RequestRules {
         return false;
     }
 
+    /** Whether the certificate of the server was not trusted somewhere in the causes. */
+    public static boolean isCertificateError(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof SSLPeerUnverifiedException || t instanceof CertificateException) return true;
+        }
+        return false;
+    }
+
     /**
      * Whether a failed request says that the server answered: TRUE with any reply, also a refusal or an error, FALSE
-     * when nothing came back, null when it says neither.
+     * when nothing came back or a proxy said that nothing did (502, 503, 504), null when it says neither, as when the
+     * certificate was not trusted.
      */
     public static Boolean wasAnswered(Throwable error) {
-        if (!(error instanceof VolleyError)) return null;
-        if (((VolleyError) error).networkResponse != null || error instanceof ParseError) return true;
+        if (!(error instanceof VolleyError) || isCertificateError(error)) return null;
+        NetworkResponse reply = ((VolleyError) error).networkResponse;
+        if (reply != null) return reply.statusCode < 502 || reply.statusCode > 504;
+        if (error instanceof ParseError) return true;
         if (error instanceof TimeoutError || error instanceof NetworkError) return false;
         return null;
     }

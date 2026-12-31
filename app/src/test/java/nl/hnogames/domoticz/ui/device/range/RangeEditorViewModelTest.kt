@@ -207,6 +207,22 @@ class RangeEditorViewModelTest {
     }
 
     @Test
+    fun undoDuringASaveIsHeld() {
+        val f = Fakes()
+        f.defer = true
+        val m = edited(f)
+        m.update(1, m.rows[1].copy(fromText = "10", toText = "20"))
+        m.remove(0)
+        val removed = m.undo.peek() as RangeEditorViewModel.Removed
+        m.save()
+        assertTrue(m.undo.take(removed))
+        m.restore(removed)
+        assertEquals(removed, m.undo.peek())
+        f.pendingFetch!!(FetchOutcome.Failed(null))
+        assertEquals(removed, m.undo.peek())
+    }
+
+    @Test
     fun aRemovedRowGoesBackToItsPlace() {
         val m = edited(Fakes())
         m.add()

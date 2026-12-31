@@ -8,6 +8,7 @@ import org.json.JSONObject;
 /** [JsonObjectRequest] that keeps its URL out of the log, see [LogSafeRequest]. */
 class SafeJsonRequest extends JsonObjectRequest implements LogSafeRequest {
     private volatile boolean hideUrl;
+    private volatile boolean fromCache;
     private boolean staysAtAddress;
     private PlainHttpGuard plainHttpGuard;
 
@@ -30,6 +31,19 @@ class SafeJsonRequest extends JsonObjectRequest implements LogSafeRequest {
 
     public boolean staysAtAddress() {
         return staysAtAddress;
+    }
+
+    /** Volley says with its markers where the reply comes from. */
+    @Override
+    public void addMarker(String tag) {
+        super.addMarker(tag);
+        if ("cache-hit".equals(tag)) fromCache = true;
+        else if ("network-queue-take".equals(tag)) fromCache = false;
+    }
+
+    /** Whether the reply at hand is one of the cache, which says nothing about the server now. */
+    boolean fromCache() {
+        return fromCache;
     }
 
     @Override

@@ -811,6 +811,8 @@ public class MainActivity extends AppCompatAssistActivity {
                 runOnUiThread(() -> {
                     AppMessages.unlocked();
                     renderConnectionBar();
+                    if (reconnectWaits)
+                        reconnect();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -852,6 +854,8 @@ public class MainActivity extends AppCompatAssistActivity {
                     mainState.setAuthPending(false);
                     AppMessages.unlocked();
                     renderConnectionBar();
+                    if (reconnectWaits)
+                        reconnect();
                     maybeStartListen();
                     maybeOpenRoutines();
                     maybeShowWidgetUpsell();
@@ -1978,10 +1982,20 @@ public class MainActivity extends AppCompatAssistActivity {
             renderConnectionBar();
             return Unit.INSTANCE;
         }, () -> {
-            refreshFragment();
+            reconnect();
             return Unit.INSTANCE;
         });
         renderConnectionBar();
+    }
+
+    /** A new try of the bar, or Domoticz answers again, while the app was locked. */
+    private boolean reconnectWaits;
+
+    /** Loads again for the bar; behind the lock this waits for the unlock. */
+    private void reconnect() {
+        reconnectWaits = isAppLocked();
+        if (!reconnectWaits)
+            refreshFragment();
     }
 
     /** The bar under the app bar which says that Domoticz cannot be reached. */

@@ -6,8 +6,8 @@ import android.widget.TextView
 import nl.hnogames.domoticz.R
 import java.text.DateFormat
 
-/** What the bar shows. It names no server. */
-data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastUpdate: Long?) {
+/** What the bar shows. It names no server. [ofList] says that [lastUpdate] is the age of the list in view. */
+data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastUpdate: Long?, val ofList: Boolean = false) {
     companion object {
         /**
          * Null for no bar. Nothing shows while the app is [locked], nor over a page which tells the error itself. The
@@ -21,7 +21,9 @@ data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastUpdate:
                 ConnectionState.Phase.UNREACHABLE -> R.string.connection_unreachable
                 ConnectionState.Phase.RECONNECTING -> R.string.connection_connecting
             }
-            return ConnectionBarModel(title, state.phase == ConnectionState.Phase.RECONNECTING, listAt ?: state.lastAnswer)
+            return ConnectionBarModel(
+                title, state.phase == ConnectionState.Phase.RECONNECTING, listAt ?: state.lastAnswer, listAt != null
+            )
         }
     }
 }
@@ -42,7 +44,8 @@ object ConnectionBar {
         time.visibility = if (model.lastUpdate == null) View.GONE else View.VISIBLE
         model.lastUpdate?.let {
             val at = DateUtils.formatSameDayTime(it, System.currentTimeMillis(), DateFormat.MEDIUM, DateFormat.SHORT)
-            time.text = bar.context.getString(R.string.connection_last_update, at)
+            val label = if (model.ofList) R.string.connection_last_update else R.string.connection_last_answer
+            time.text = bar.context.getString(label, at)
         }
         bar.findViewById<View>(R.id.connection_retry).visibility = if (model.busy) View.GONE else View.VISIBLE
         bar.findViewById<View>(R.id.connection_progress).visibility = if (model.busy) View.VISIBLE else View.GONE

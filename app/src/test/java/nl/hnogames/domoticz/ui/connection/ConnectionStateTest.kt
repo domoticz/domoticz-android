@@ -89,10 +89,87 @@ class ConnectionStateTest {
     }
 
     @Test
+    fun aLateFailureDuringANewTryDoesNotRaiseTheBar() {
+        var clock = 100L
+        val tracker = ConnectionTracker({ "home" }, { 5 }, clock = { clock })
+        tracker.network(false)
+        clock = 200
+        tracker.network(true)
+        // made before the network was back; the list which it leaves says nothing either
+        tracker.unreached()
+        tracker.outcome("home", false, sentAt = 150)
+        assertEquals(Phase.RECONNECTING, tracker.state.phase)
+        tracker.outcome("home", false, sentAt = 210)
+        assertEquals(Phase.UNREACHABLE, tracker.state.phase)
+    }
+
+    @Test
+    fun anUntrustedCertificateEndsTheBar() {
+        val tracker = ConnectionTracker({ "home" }, { 5 })
+        tracker.outcome("home", false)
+        tracker.outcome("home", false)
+        tracker.outcome("home", null)
+        assertEquals(Phase.OK, tracker.state.phase)
+        assertNull(tracker.state.lastAnswer)
+    }
+
+    @Test
+    fun anEditedAddressStartsAnew() {
+        var address = "one"
+        var clock = 1L
+        val tracker = ConnectionTracker({ "home" }, { 5 }, { address }, { clock })
+        tracker.outcome("home", false)
+        tracker.outcome("home", false)
+        address = "two"
+        clock = 10
+        tracker.follow()
+        assertEquals(Phase.OK, tracker.state.phase)
+        // of the old address
+        tracker.outcome("home", false, sentAt = 5)
+        tracker.outcome("home", false, sentAt = 5)
+        assertEquals(Phase.OK, tracker.state.phase)
+    }
+
+    @Test
+    fun aNewScreenTakesOverTheTimeOfANewTry() {
+        val times = mutableListOf<Boolean>()
+        val tracker = ConnectionTracker({ "home" }, { 5 }, giveUp = { times += it })
+        val first = Any()
+        val second = Any()
+        tracker.watch(first, {}, {})
+        tracker.outcome("home", false)
+        tracker.outcome("home", false)
+        tracker.retry()
+        assertEquals(true, times.last())
+        // a rotation
+        assertEquals(true, tracker.unwatch(first))
+        assertEquals(false, times.last())
+        tracker.watch(second, {}, {})
+        assertEquals(true, times.last())
+    }
+
+    @Test
+    fun anOldScreenDoesNotRemoveTheNewOne() {
+        var changes = 0
+        val tracker = ConnectionTracker({ "home" }, { 5 })
+        val first = Any()
+        tracker.watch(first, {}, {})
+        tracker.watch(Any(), { changes++ }, {})
+        assertEquals(false, tracker.unwatch(first))
+        tracker.network(false)
+        assertEquals(1, changes)
+    }
+
+    @Test
     fun theTimeOfTheListInViewGoesBeforeTheLastAnswer() {
         val unreachable = ConnectionState().answered(9).noAnswer().noAnswer()
-        assertEquals(3L, ConnectionBarModel.of(unreachable, locked = false, errorPage = false, listAt = 3)?.lastUpdate)
-        assertEquals(9L, ConnectionBarModel.of(unreachable, locked = false, errorPage = false)?.lastUpdate)
+        val ofList = ConnectionBarModel.of(unreachable, locked = false, errorPage = false, listAt = 3)!!
+        assertEquals(3L, ofList.lastUpdate)
+        assertEquals(true, ofList.ofList)
+        // else it is the time of the last answer, and the bar says so
+        val ofAnswer = ConnectionBarModel.of(unreachable, locked = false, errorPage = false)!!
+        assertEquals(9L, ofAnswer.lastUpdate)
+        assertEquals(false, ofAnswer.ofList)
     }
 
     @Test

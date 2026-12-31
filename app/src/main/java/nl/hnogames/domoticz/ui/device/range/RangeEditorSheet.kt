@@ -48,6 +48,7 @@ class RangeEditorSheet : AppBottomSheet() {
     private var behavior: BottomSheetBehavior<*>? = null
     private var back: OnBackPressedCallback? = null
     private var finished = false
+    private var wasBusy = false
 
     override fun getTheme(): Int = R.style.AppTheme_BottomSheetDialog
 
@@ -98,6 +99,7 @@ class RangeEditorSheet : AppBottomSheet() {
 
     private fun offerUndo() {
         val sheet = view ?: return
+        if (model.busy) return
         val removed = model.undo.peek() as? RangeEditorViewModel.Removed ?: return
         UndoBar.show(sheet, getString(R.string.range_editor_row_removed), model.undo, sheet.findViewById(R.id.range_save)) {
             model.restore(removed)
@@ -175,6 +177,9 @@ class RangeEditorSheet : AppBottomSheet() {
         message.visibility = if (text == null) View.GONE else View.VISIBLE
 
         val busy = model.busy
+        // an Undo which was held during the save is offered again
+        if (wasBusy && !busy) view.post { offerUndo() }
+        wasBusy = busy
         view.findViewById<LinearProgressIndicator>(R.id.range_progress).visibility = if (busy) View.VISIBLE else View.INVISIBLE
         view.findViewById<MaterialButton>(R.id.range_save).isEnabled = model.canSave
         view.findViewById<View>(R.id.range_cancel).isEnabled = !busy
