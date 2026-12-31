@@ -4,6 +4,7 @@ package nl.hnogames.domoticz;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.MenuItem;
 
@@ -132,49 +133,39 @@ public class SettingsActivity extends AppCompatAssistActivity {
             finish();
             return;
         }
+        if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null)
+            onFilePicked(requestCode, data.getData());
+    }
+
+    /** What happens with the file of the export or the import. */
+    private void onFilePicked(int requestCode, Uri uri) {
         if (requestCode == EXPORT_SETTINGS) {
-            switch (resultCode) {
-                case Activity.RESULT_OK:
-                    if (data != null && data.getData() != null) {
-                        if ((new SharedPrefUtil(this)).saveSharedPreferencesToFile(data.getData()))
-                            fragment.showSnackbar(getString(R.string.settings_exported), MessageKind.SUCCESS);
-                        else
-                            fragment.showSnackbar(getString(R.string.settings_export_failed), MessageKind.ERROR);
-                    }
-                    break;
-                case Activity.RESULT_CANCELED:
-                    break;
-            }
+            if ((new SharedPrefUtil(this)).saveSharedPreferencesToFile(uri))
+                fragment.showSnackbar(getString(R.string.settings_exported), MessageKind.SUCCESS);
+            else
+                fragment.showSnackbar(getString(R.string.settings_export_failed), MessageKind.ERROR);
         }
         if (requestCode == IMPORT_SETTINGS) {
-            switch (resultCode) {
-                case Activity.RESULT_OK:
-                    if (data != null && data.getData() != null) {
-                        SharedPrefUtil imported = new SharedPrefUtil(this);
-                        if (!imported.loadSharedPreferencesFromFile(data.getData())) {
-                            if (imported.getImportRefusal() == null)
-                                fragment.showSnackbar(getString(R.string.settings_import_failed), MessageKind.ERROR);
-                            else if (imported.getImportWayOut() != ImportWayOut.NONE)
-                                RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_WAY_OUT,
-                                        imported.getImportWayOut().name(), getString(R.string.settings_import_failed),
-                                        imported.getImportRefusal(), getString(imported.getImportWayOut().getLabel()));
-                            else
-                                RoutineConfirmDialog.notice(getSupportFragmentManager(),
-                                        getString(R.string.settings_import_failed), imported.getImportRefusal());
-                        } else if (imported.getImportWaiting() > 0)
-                            RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_REVIEW, "",
-                                    getString(R.string.settings_imported), imported.getImportNotice(),
-                                    getString(R.string.routine_repair_review));
-                        else if (imported.getImportNotice() == null)
-                            fragment.showSnackbar(getString(R.string.settings_imported), MessageKind.SUCCESS);
-                        else
-                            RoutineConfirmDialog.notice(getSupportFragmentManager(),
-                                    getString(R.string.settings_imported), imported.getImportNotice());
-                    }
-                    break;
-                case Activity.RESULT_CANCELED:
-                    break;
-            }
+            SharedPrefUtil imported = new SharedPrefUtil(this);
+            if (!imported.loadSharedPreferencesFromFile(uri)) {
+                if (imported.getImportRefusal() == null)
+                    fragment.showSnackbar(getString(R.string.settings_import_failed), MessageKind.ERROR);
+                else if (imported.getImportWayOut() != ImportWayOut.NONE)
+                    RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_WAY_OUT,
+                            imported.getImportWayOut().name(), getString(R.string.settings_import_failed),
+                            imported.getImportRefusal(), getString(imported.getImportWayOut().getLabel()));
+                else
+                    RoutineConfirmDialog.notice(getSupportFragmentManager(),
+                            getString(R.string.settings_import_failed), imported.getImportRefusal());
+            } else if (imported.getImportWaiting() > 0)
+                RoutineConfirmDialog.show(getSupportFragmentManager(), ACTION_REVIEW, "",
+                        getString(R.string.settings_imported), imported.getImportNotice(),
+                        getString(R.string.routine_repair_review));
+            else if (imported.getImportNotice() == null)
+                fragment.showSnackbar(getString(R.string.settings_imported), MessageKind.SUCCESS);
+            else
+                RoutineConfirmDialog.notice(getSupportFragmentManager(),
+                        getString(R.string.settings_imported), imported.getImportNotice());
         }
     }
 
