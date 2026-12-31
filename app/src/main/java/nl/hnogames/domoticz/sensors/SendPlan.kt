@@ -8,7 +8,7 @@ import java.time.format.DateTimeParseException
 /** What a device last took, and when. */
 class Sent(
     val nvalue: Int, val svalue: String, val at: Long,
-    /** Where a sent address was looked up. */
+    /** Where a sent address was looked up, or which moment a sent time told. */
     val addressAt: String? = null,
 )
 
@@ -34,6 +34,10 @@ object SendPlan {
         if (last == null) return Due.CHANGED
         if (sensor == PhoneSensor.LAST_RESTART && sameRestart(last.svalue, next.svalue)) return null
         if (sensor == PhoneSensor.COORDINATES && !LocationRule.moved(last.svalue, next.svalue, next.accuracy)) return null
+        // the same moment in another zone of the phone
+        if ((sensor == PhoneSensor.LAST_FELL_ASLEEP || sensor == PhoneSensor.LAST_WOKE_UP) &&
+            next.addressAt != null && next.addressAt == last.addressAt
+        ) return null
         val threshold = sensor.threshold
             ?: return Due.CHANGED.takeIf { last.nvalue != next.nvalue || last.svalue != next.svalue }
         val old = SensorValue.numberOf(last.svalue) ?: return Due.CHANGED

@@ -16,6 +16,7 @@ import nl.hnogames.domoticz.sensors.health
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.roundToLong
 
 /** INSTALL: Health Connect is not installed or out of date. */
@@ -141,15 +142,18 @@ fun lastReading(kind: HealthKind, value: Double): SensorReading? = when {
 /** A value of the last night, in the unit of its sensor; null when the night does not tell it. */
 fun sleepReading(kind: HealthKind, sleep: SleepSums, zone: ZoneId): SensorReading? {
     fun minutes(value: Long?) = value?.let { SensorReading.Whole(it) }
-    fun time(at: Instant) = SensorReading.Words.of(LocalDateTime.ofInstant(at, zone).format(SensorEncoder.TIME))
+    // without a zone of its own the moment goes along, so that another zone of the phone sends nothing again
+    fun time(at: Instant, offset: ZoneOffset?) = SensorReading.Moment(
+        LocalDateTime.ofInstant(at, offset ?: zone).format(SensorEncoder.TIME), at.toString().takeIf { offset == null },
+    )
     return when (kind) {
         HealthKind.SLEEP_DURATION -> minutes(sleep.duration)
         HealthKind.DEEP_SLEEP -> minutes(sleep.deep)
         HealthKind.LIGHT_SLEEP -> minutes(sleep.light)
         HealthKind.REM_SLEEP -> minutes(sleep.rem)
         HealthKind.AWAKE_IN_SLEEP -> minutes(sleep.awake)
-        HealthKind.FELL_ASLEEP -> time(sleep.fellAsleep)
-        HealthKind.WOKE_UP -> time(sleep.wokeUp)
+        HealthKind.FELL_ASLEEP -> time(sleep.fellAsleep, sleep.fellAsleepOffset)
+        HealthKind.WOKE_UP -> time(sleep.wokeUp, sleep.wokeUpOffset)
         else -> null
     }
 }

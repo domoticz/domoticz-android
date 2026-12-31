@@ -149,16 +149,16 @@ class SensorUi(
                 R.string.sensors_name_last_sleep_duration, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
             )
             PhoneSensor.LAST_DEEP_SLEEP -> SensorUi(
-                R.string.sensors_name_last_deep_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
+                R.string.sensors_name_last_deep_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
             )
             PhoneSensor.LAST_LIGHT_SLEEP -> SensorUi(
-                R.string.sensors_name_last_light_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
+                R.string.sensors_name_last_light_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
             )
             PhoneSensor.LAST_REM_SLEEP -> SensorUi(
-                R.string.sensors_name_last_rem_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
+                R.string.sensors_name_last_rem_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
             )
             PhoneSensor.LAST_AWAKE_TIME -> SensorUi(
-                R.string.sensors_name_last_awake_time, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,
+                R.string.sensors_name_last_awake_time, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
             )
             PhoneSensor.LAST_FELL_ASLEEP -> SensorUi(
                 R.string.sensors_name_last_fell_asleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,

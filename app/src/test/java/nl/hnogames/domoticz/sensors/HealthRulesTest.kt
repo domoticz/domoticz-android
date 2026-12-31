@@ -7,6 +7,7 @@ import org.junit.Test
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 class HealthRulesTest {
     private val amsterdam = ZoneId.of("Europe/Amsterdam")
@@ -126,6 +127,112 @@ class HealthRulesTest {
         assertSame(staged, HealthRules.lastSleep(listOf(plain, awake, staged), now))
         assertSame(awake, HealthRules.lastSleep(listOf(plain, awake), now))
         assertNull(HealthRules.lastSleep(listOf(sleep("2026-06-10T07:00:00Z", "2026-06-10T07:00:00Z")), now))
+    }
+
+    private fun written(app: String, from: String, to: String, vararg stages: SleepStage) =
+        SleepSession(at(from), at(to), stages.toList(), app)
+
+    private fun deep(from: String, to: String) = stage(SleepPhase.DEEP, from, to)
+
+    private fun last(now: String, vararg sessions: SleepSession) = HealthRules.lastSleep(sessions.toList(), at(now))
+
+    private val noon = "2026-06-10T12:00:00Z"
+
+    @Test
+    fun aLittleMoreDetailDoesNotDropTheNight() {
+        val night = written("phone", "2026-06-09T23:00:00Z", "2026-06-10T07:00:00Z")
+        val watch = written(
+            "watch", "2026-06-10T05:30:00Z", "2026-06-10T07:00:00Z",
+            deep("2026-06-10T05:30:00Z", "2026-06-10T07:00:00Z"),
+        )
+        assertSame(night, last(noon, night, watch))
+        val doze = written(
+            "watch", "2026-06-09T22:30:00Z", "2026-06-09T23:05:00Z",
+            deep("2026-06-09T22:30:00Z", "2026-06-09T23:05:00Z"),
+        )
+        assertSame(night, last(noon, doze, night))
+        // half of the less detailed one is enough
+        val half = written(
+            "watch", "2026-06-10T03:00:00Z", "2026-06-10T07:00:00Z",
+            deep("2026-06-10T03:00:00Z", "2026-06-10T07:00:00Z"),
+        )
+        assertSame(half, last(noon, night, half))
+    }
+
+    @Test
+    fun aSplitNightIsOneNightAndTheGapIsNoSleep() {
+        val first = written("watch", "2026-06-09T23:00:00Z", "2026-06-10T03:00:00Z")
+        val second = written("watch", "2026-06-10T04:00:00Z", "2026-06-10T07:00:00Z")
+        val sums = HealthRules.sums(last(noon, second, first)!!)
+        assertEquals(420L, sums.duration)
+        assertNull(sums.awake)
+        assertEquals(first.start to second.end, sums.fellAsleep to sums.wokeUp)
+        // two hours apart are two sleeps, and so are those of two apps
+        val late = written("watch", "2026-06-10T05:00:00Z", "2026-06-10T08:00:00Z")
+        assertSame(first, last(noon, first, written("watch", "2026-06-10T05:00:00Z", "2026-06-10T07:00:00Z")))
+        assertSame(late, last(noon, first, late))
+        assertSame(first, last(noon, first, written("phone", "2026-06-10T04:00:00Z", "2026-06-10T06:00:00Z")))
+    }
+
+    @Test
+    fun noMinuteCountsTwice() {
+        val growing = written(
+            "watch", "2026-06-09T23:00:00Z", "2026-06-10T03:00:00Z",
+            deep("2026-06-09T23:00:00Z", "2026-06-10T01:00:00Z"),
+        )
+        val grown = written(
+            "watch", "2026-06-09T23:00:00Z", "2026-06-10T07:00:00Z",
+            deep("2026-06-09T23:00:00Z", "2026-06-10T02:00:00Z"),
+        )
+        val sums = HealthRules.sums(last(noon, grown, growing)!!)
+        assertEquals(480L, sums.duration)
+        assertEquals(180L, sums.deep)
+        val other = written("phone", "2026-06-09T23:00:00Z", "2026-06-10T06:00:00Z")
+        assertEquals(480L, HealthRules.sums(last(noon, other, written("watch", "2026-06-09T23:00:00Z", "2026-06-10T07:00:00Z"))!!).duration)
+    }
+
+    @Test
+    fun threeAppsWhichRecordOneNight() {
+        val phone = written("phone", "2026-06-09T22:50:00Z", "2026-06-10T07:10:00Z")
+        val ring = written(
+            "ring", "2026-06-09T23:00:00Z", "2026-06-10T07:00:00Z",
+            stage(SleepPhase.AWAKE, "2026-06-10T01:00:00Z", "2026-06-10T01:10:00Z"),
+        )
+        // in two parts, neither of which alone covers half of the others
+        val first = written(
+            "watch", "2026-06-09T23:00:00Z", "2026-06-10T02:30:00Z",
+            deep("2026-06-09T23:00:00Z", "2026-06-10T00:00:00Z"),
+        )
+        val second = written(
+            "watch", "2026-06-10T03:00:00Z", "2026-06-10T06:30:00Z",
+            deep("2026-06-10T03:00:00Z", "2026-06-10T04:00:00Z"),
+        )
+        val sums = HealthRules.sums(last(noon, phone, second, ring, first)!!)
+        assertEquals(420L, sums.duration)
+        assertEquals(120L, sums.deep)
+    }
+
+    @Test
+    fun aShiftWorkersLaterSleepWins() {
+        val day = written("watch", "2026-06-09T09:00:00Z", "2026-06-09T17:00:00Z")
+        val night = written("watch", "2026-06-09T23:00:00Z", "2026-06-10T06:30:00Z")
+        assertSame(night, last(noon, day, night))
+        // while it is still being written: of less than three hours it does not yet replace the day sleep
+        val begun = written("watch", "2026-06-09T23:00:00Z", "2026-06-10T01:00:00Z")
+        assertSame(day, last("2026-06-10T01:00:00Z", day, begun))
+        val longer = written("watch", "2026-06-09T23:00:00Z", "2026-06-10T02:00:00Z")
+        assertSame(longer, last("2026-06-10T02:00:00Z", day, longer))
+    }
+
+    @Test
+    fun aNightWithTheClockGoingForward() {
+        val night = SleepSession(
+            at("2026-03-28T22:00:00Z"), at("2026-03-29T05:00:00Z"),
+            startOffset = ZoneOffset.ofHours(1), endOffset = ZoneOffset.ofHours(2),
+        )
+        val sums = HealthRules.sums(last("2026-03-29T10:00:00Z", night)!!)
+        assertEquals(420L, sums.duration)
+        assertEquals(ZoneOffset.ofHours(1) to ZoneOffset.ofHours(2), sums.fellAsleepOffset to sums.wokeUpOffset)
     }
 
     @Test

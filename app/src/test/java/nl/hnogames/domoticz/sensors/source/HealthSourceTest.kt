@@ -21,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 class HealthSourceTest {
     private class Link(
@@ -69,6 +70,35 @@ class HealthSourceTest {
 
     private fun sent(sensor: PhoneSensor, source: HealthSource): String? =
         sensor.health?.let(source::reading)?.let { SensorEncoder.encode(sensor, it) }?.svalue
+
+    @Test
+    fun aTimeIsInTheZoneOfItsSessionAndNotSentAgainForAnotherOne() {
+        val sensors = listOf(PhoneSensor.LAST_FELL_ASLEEP, PhoneSensor.LAST_WOKE_UP)
+        val start = Instant.parse("2026-03-28T22:00:00Z")
+        val end = Instant.parse("2026-03-29T05:00:00Z")
+        fun values(session: SleepSession, zone: String): List<SensorValue> {
+            val link = Link()
+            link.sessions = HealthAnswer.Value(listOf(session))
+            val source = LinkHealth(link, { ZoneId.of(zone) }, { Instant.parse("2026-03-29T10:00:00Z") })
+            source.prepare(sensors)
+            return sensors.map { SensorEncoder.encode(it, source.reading(it.health!!)!!)!! }
+        }
+        // the night in which the clock went forward
+        val own = SleepSession(start, end, startOffset = ZoneOffset.ofHours(1), endOffset = ZoneOffset.ofHours(2))
+        for (zone in listOf("Europe/Amsterdam", "America/New_York")) {
+            assertEquals(listOf("2026-03-28 23:00", "2026-03-29 07:00"), values(own, zone).map { it.svalue })
+        }
+        val bare = SleepSession(start, end)
+        val sent = values(bare, "Europe/Amsterdam")
+        val moved = values(bare, "America/New_York")
+        assertEquals(listOf("2026-03-28 18:00", "2026-03-29 01:00"), moved.map { it.svalue })
+        val next = values(SleepSession(start.plusSeconds(60), end.plusSeconds(60)), "America/New_York")
+        sensors.forEachIndexed { i, sensor ->
+            val last = Sent(0, sent[i].svalue, 0, sent[i].addressAt)
+            assertNull(SendPlan.due(sensor, last, moved[i], 1))
+            assertEquals(SendPlan.Due.CHANGED, SendPlan.due(sensor, last, next[i], 1))
+        }
+    }
 
     private fun read(link: Link): String? {
         val source = source(link)

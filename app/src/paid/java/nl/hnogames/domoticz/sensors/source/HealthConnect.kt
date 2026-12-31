@@ -7,6 +7,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.aggregate.AggregationResult
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.BloodPressureRecord
@@ -71,9 +72,17 @@ object HealthConnect {
         else -> null
     }
 
+    /**
+     * Health Connect may estimate a total, of calories for one, where no app wrote anything: that names no origin,
+     * and is no data.
+     */
+    internal fun total(kind: HealthKind, result: AggregationResult, metric: AggregateMetric<Any>): Double? =
+        if (result.dataOrigins.isEmpty()) null else number(kind, result[metric])
+
     internal fun session(record: SleepSessionRecord) = SleepSession(
         record.startTime, record.endTime,
         record.stages.map { SleepStage(phase(it.stage), it.startTime, it.endTime) },
+        record.metadata.dataOrigin.packageName, record.startZoneOffset, record.endZoneOffset,
     )
 
     private fun phase(stage: Int) = when (stage) {
@@ -174,7 +183,7 @@ object HealthConnect {
                     runBlocking {
                         withTimeout(timeoutMs) {
                             val request = AggregateRequest(setOf(metric), TimeRangeFilter.between(from, to))
-                            number(kind, client.aggregate(request)[metric])
+                            total(kind, client.aggregate(request), metric)
                         }
                     }
                 }

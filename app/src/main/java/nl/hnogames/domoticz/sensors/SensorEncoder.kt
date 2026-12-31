@@ -77,6 +77,9 @@ sealed class SensorReading {
         val addressAt: String? = null,
     ) : SensorReading()
 
+    /** A time as text. [instant] is set when the text depends on the zone of the phone. No toString. */
+    class Moment(val text: String, val instant: String?) : SensorReading()
+
     /** A number without decimals. */
     class Whole(val value: Long) : SensorReading()
 
@@ -109,7 +112,7 @@ class SensorValue(
     val accuracy: Float = 0f,
     /** Gives way to what was sent before. Not stored. */
     val unsure: Boolean = false,
-    /** Where this address was looked up, kept with what was sent. */
+    /** Where this address was looked up, or which moment a time tells, kept with what was sent. */
     val addressAt: String? = null,
 ) {
     /** What a threshold looks at; an svalue can hold more than the number, as "1013.2;1" does. */
@@ -148,6 +151,7 @@ object SensorEncoder {
             when (reading) {
                 is SensorReading.Text -> SensorValue(0, reading.value.sent)
                 is SensorReading.Words -> SensorValue(0, reading.text)
+                is SensorReading.Moment -> SensorValue(0, reading.text, addressAt = reading.instant)
                 is SensorReading.Place -> SensorValue(0, reading.text, reading.accuracy, addressAt = reading.addressAt)
                 else -> null
             }

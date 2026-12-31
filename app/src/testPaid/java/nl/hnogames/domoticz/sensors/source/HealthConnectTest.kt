@@ -1,5 +1,10 @@
 package nl.hnogames.domoticz.sensors.source
 
+import android.annotation.SuppressLint
+import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.aggregate.AggregationResult
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
 import androidx.health.connect.client.records.BasalMetabolicRateRecord
 import androidx.health.connect.client.records.BloodGlucoseRecord
 import androidx.health.connect.client.records.BloodPressureRecord
@@ -39,6 +44,22 @@ class HealthConnectTest {
         assertEquals(12.0, number(HealthKind.STEPS, 12L)!!, 0.0)
         assertEquals(2.5, number(HealthKind.FLOORS, 2.5)!!, 0.0)
         assertNull(number(HealthKind.STEPS, null))
+    }
+
+    @Test
+    fun anEstimateWithoutAnyRecordIsNoData() {
+        @Suppress("UNCHECKED_CAST")
+        val metric = TotalCaloriesBurnedRecord.ENERGY_TOTAL as AggregateMetric<Any>
+        @SuppressLint("RestrictedApi")
+        fun total(vararg origins: String) = HealthConnect.total(
+            HealthKind.TOTAL_CALORIES,
+            AggregationResult(
+                emptyMap(), mapOf(metric.metricKey to 1500.0), origins.map { DataOrigin(it) }.toSet(),
+            ),
+            metric,
+        )
+        assertNull(total())
+        assertEquals(1500.0, total("app")!!, 1e-9)
     }
 
     @Test
@@ -92,6 +113,7 @@ class HealthConnectTest {
             ),
         )
         assertEquals(start to end, session.start to session.end)
+        assertNull(session.startOffset)
         assertEquals(
             listOf(
                 SleepPhase.OTHER, SleepPhase.AWAKE, SleepPhase.OTHER, SleepPhase.AWAKE, SleepPhase.LIGHT,
