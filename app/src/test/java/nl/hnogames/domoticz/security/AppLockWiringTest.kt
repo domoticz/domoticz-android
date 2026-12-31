@@ -83,6 +83,8 @@ class AppLockWiringTest {
         "ui/routines/AddStarterFlowFragment.kt" to "ui/routines/RoutinesActivity.kt",
         // opens the settings of the system, from whatever screen asks for a permission
         "permissions/PermissionManager.kt" to "onboarding/OnboardingActivity.java",
+        // the contract of Health Connect's permission sheet, which the sensor pages launch
+        "sensors/source/HealthSource.kt" to "ui/sensors/SensorsActivity.kt",
     )
 
     @Test

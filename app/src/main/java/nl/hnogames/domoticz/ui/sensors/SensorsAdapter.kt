@@ -173,6 +173,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         SensorCategory.CAR -> R.string.sensors_group_car
         SensorCategory.WATCH -> R.string.sensors_group_watch
         SensorCategory.MOVEMENT -> R.string.sensors_group_movement
+        SensorCategory.HEALTH -> R.string.sensors_group_health
         SensorCategory.LOCATION -> R.string.sensors_group_location
     }
 
@@ -322,6 +323,13 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.PHONE_APP -> context.getString(R.string.sensors_status_phone_app)
             SensorStatus.NO_WRIST -> context.getString(R.string.sensors_status_no_wrist)
             SensorStatus.WATCH_AWAY -> context.getString(R.string.sensors_status_watch_away)
+            SensorStatus.HEALTH_CONFIRM -> context.getString(R.string.sensors_health_confirm)
+            SensorStatus.HEALTH_APP -> context.getString(R.string.sensors_health_app)
+            SensorStatus.HEALTH_PERMISSION -> context.getString(R.string.sensors_health_permission)
+            SensorStatus.HEALTH_BACKGROUND -> context.getString(R.string.sensors_health_background)
+            SensorStatus.HEALTH_FAILED -> context.getString(R.string.sensors_health_failed)
+            SensorStatus.HEALTH_NO_DATA -> context.getString(R.string.sensors_health_no_data)
+            SensorStatus.HEALTH_REFUSED -> context.getString(R.string.sensors_health_refused)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

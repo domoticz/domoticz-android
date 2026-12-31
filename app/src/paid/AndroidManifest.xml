@@ -52,6 +52,10 @@
         android:required="false" />
 
 
+    <!-- Health Connect: only this flavour offers it -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+
     <application
         android:allowBackup="false"
         android:name="nl.hnogames.domoticz.app.AppController"
@@ -333,12 +337,33 @@
                 android:resource="@xml/searchable" />
         </activity>
 
+        <!-- Health Connect opens this to tell why the app reads health data; up to Android 13 -->
+        <activity
+            android:name="nl.hnogames.domoticz.ui.sensors.HealthRationaleActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
+        </activity>
+        <!-- The same from Android 14 on, which only the system may open -->
+        <activity-alias
+            android:name="nl.hnogames.domoticz.ui.sensors.HealthPermissionUsage"
+            android:exported="true"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:targetActivity="nl.hnogames.domoticz.ui.sensors.HealthRationaleActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
+
         <uses-library
             android:name="org.apache.http.legacy"
             android:required="false" />
     </application>
 
     <queries>
+        <package android:name="com.google.android.apps.healthdata" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

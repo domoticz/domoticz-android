@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.sensors
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.fragment.app.FragmentActivity
@@ -11,6 +12,11 @@ import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.permissions.PermissionRegistry
 import nl.hnogames.domoticz.sensors.Consent
+import nl.hnogames.domoticz.sensors.HealthConsent
+import nl.hnogames.domoticz.sensors.source.HealthAccess
+import nl.hnogames.domoticz.sensors.source.HealthAvailability
+import nl.hnogames.domoticz.sensors.source.HealthConnect
+import nl.hnogames.domoticz.sensors.source.HealthPermissions
 import nl.hnogames.domoticz.sensors.PhoneFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorGate
@@ -18,16 +24,33 @@ import nl.hnogames.domoticz.sensors.SensorNeeds
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.needs
+import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.AppMessages
+import nl.hnogames.domoticz.ui.message.MessageKind
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 
 /** What is still to be asked before a sensor goes on. */
-enum class AskStep { WARNING, PERMISSION, NONE }
+enum class AskStep { WARNING, PERMISSION, NONE, HEALTH_APP, HEALTH_WARNING, HEALTH_PERMISSION }
 
-/** The warning comes first, then the permission. [usable] says whether a feature has all it needs. */
-fun askStep(needs: SensorNeeds, consented: Boolean, usable: (Feature) -> Boolean): AskStep = when {
+/** For a health sensor: what Health Connect allows, and whether its group's warning was agreed to. */
+class HealthAsk(val access: HealthAccess, val consented: Boolean)
+
+/**
+ * The warning comes first, then the permission. [usable] says whether a feature has all it needs. Without [health]
+ * something is asked for a health sensor, as nothing is known.
+ */
+fun askStep(
+    needs: SensorNeeds, consented: Boolean, health: HealthAsk? = null, usable: (Feature) -> Boolean,
+): AskStep = when {
+    needs.health != null -> when {
+        health == null -> AskStep.HEALTH_PERMISSION
+        health.access.availability != HealthAvailability.AVAILABLE -> AskStep.HEALTH_APP
+        !health.consented -> AskStep.HEALTH_WARNING
+        health.access.missing.isNotEmpty() -> AskStep.HEALTH_PERMISSION
+        else -> AskStep.NONE
+    }
     needs.location && !consented -> AskStep.WARNING
     needs.feature?.let { !usable(it) } == true -> AskStep.PERMISSION
     else -> AskStep.NONE
@@ -40,6 +63,8 @@ class SensorAccess(
     /** The activity's only manager; it passes the results of other features than its own to [permission]. */
     private val manager: PermissionManager,
     saved: Bundle?,
+    /** Holds what Health Connect allows. */
+    private val readings: SensorsViewModel,
     /** All is allowed now. With a sensor when one was waiting to go on. */
     private val allowed: (PhoneSensor?) -> Unit,
 ) {
@@ -47,7 +72,36 @@ class SensorAccess(
     private var pending: PhoneSensor? =
         saved?.getString(STATE_PENDING)?.let { id -> PhoneSensor.values().firstOrNull { it.id == id } }
 
+    private val link = HealthConnect.link(activity)
+
+    // registered while the activity is created, as the result may arrive right after it was made again
+    private val healthRequest =
+        link?.let { activity.registerForActivityResult(it.permissionContract()) { granted -> healthAnswered(granted) } }
+
+    /** What was asked from Health Connect, and whether reading was allowed before. */
+    private var asked: Set<String> = saved?.getStringArray(STATE_ASKED).orEmpty().toSet()
+    private var hadRead = saved?.getBoolean(STATE_HAD_READ) == true
+
     fun listen() {
+        HealthWarningSheet.listen(activity.supportFragmentManager, activity) { agreed, id, name, group ->
+            if (!agreed || group == null) {
+                pending = null
+                return@listen
+            }
+            val server = ServerMatch.find(ServerUtil(activity).serverList.orEmpty(), id, name)
+            val hosts = server?.let(SensorGate::hosts).orEmpty()
+            store.setHealthConsent(group, HealthConsent(HealthConsent.VERSION, id, name, System.currentTimeMillis(), hosts))
+            // not known after the app was ended meanwhile: the next tap asks
+            val access = readings.health.value
+            when {
+                access == null -> {
+                    pending = null
+                    readings.loadHealth()
+                }
+                access.missing.isNotEmpty() -> requestHealth(access)
+                else -> done()
+            }
+        }
         LocationWarningSheet.listen(activity.supportFragmentManager, activity) { agreed, id, name ->
             if (!agreed) {
                 pending = null
@@ -65,7 +119,11 @@ class SensorAccess(
         }
     }
 
-    fun save(out: Bundle) = out.putString(STATE_PENDING, pending?.id)
+    fun save(out: Bundle) {
+        out.putString(STATE_PENDING, pending?.id)
+        out.putStringArray(STATE_ASKED, asked.toTypedArray())
+        out.putBoolean(STATE_HAD_READ, hadRead)
+    }
 
     /**
      * Asks what is still missing; [sensor] is the one which goes on after that, null for those chosen already. True
@@ -77,16 +135,79 @@ class SensorAccess(
             return false
         }
         val consented = SensorGate.consented(store.state()?.consent, server, servers)
-        val step = askStep(needs, consented) { PermissionGate.isUsable(activity, it) }
+        val group = needs.health?.group
+        var access: HealthAccess? = null
+        if (group != null) {
+            access = readings.health.value
+            // still being asked, which takes a moment only
+            if (access == null) {
+                readings.loadHealth()
+                return false
+            }
+        }
+        val health = access?.let {
+            HealthAsk(it, group != null && store.state()?.healthConsented(group, server, servers) == true)
+        }
+        val step = askStep(needs, consented, health) { PermissionGate.isUsable(activity, it) }
         if (step == AskStep.NONE) return true
         pending = sensor
-        if (step == AskStep.WARNING) {
-            LocationWarningSheet.show(activity.supportFragmentManager, server.serverUniqueId, server.serverName.orEmpty())
-        } else {
-            needs.feature?.let { manager.request(it) }
+        when (step) {
+            AskStep.WARNING -> LocationWarningSheet.show(
+                activity.supportFragmentManager, server.serverUniqueId, server.serverName.orEmpty(),
+            )
+            AskStep.HEALTH_WARNING -> HealthWarningSheet.show(
+                activity.supportFragmentManager, server.serverUniqueId, server.serverName.orEmpty(), group!!,
+            )
+            AskStep.HEALTH_PERMISSION -> requestHealth(access!!)
+            AskStep.HEALTH_APP -> {
+                pending = null
+                healthStore()
+            }
+            else -> needs.feature?.let { manager.request(it) }
         }
         return false
     }
+
+    private fun requestHealth(access: HealthAccess) {
+        asked = access.missing
+        hadRead = access.read
+        try {
+            healthRequest?.launch(asked)
+        } catch (e: ActivityNotFoundException) {
+            pending = null
+        }
+    }
+
+    private fun healthAnswered(granted: Set<String>) {
+        val read = hadRead || HealthPermissions.READ_STEPS in granted
+        val refused = !read || asked.none { it in granted }
+        readings.expire()
+        readings.expireHealth()
+        if (read) done() else pending = null
+        // after two refusals Health Connect shows its question no more
+        if (refused) {
+            offer(R.string.sensors_health_refused_offer, R.string.sensors_health_open) { link?.settings() }
+        }
+    }
+
+    /** Offers the store page of Health Connect. */
+    fun healthStore() = offer(R.string.sensors_health_app, R.string.sensors_health_get) {
+        Intent(Intent.ACTION_VIEW, Uri.parse(HEALTH_STORE))
+    }
+
+    private fun offer(text: Int, label: Int, intent: () -> Intent?) = AppMessages.offer(
+        activity.findViewById(R.id.coordinatorLayout),
+        AppMessage(
+            activity.getString(text), MessageKind.INFO, true, activity.getString(label),
+            Runnable {
+                try {
+                    intent()?.let(activity::startActivity)
+                } catch (e: ActivityNotFoundException) {
+                    // a device without that page
+                }
+            },
+        ),
+    )
 
     fun permission(granted: Boolean) {
         if (granted) done() else pending = null
@@ -108,6 +229,10 @@ class SensorAccess(
 
     companion object {
         private const val STATE_PENDING = "pending_sensor"
+        private const val STATE_ASKED = "health_asked"
+        private const val STATE_HAD_READ = "health_had_read"
+        private const val HEALTH_STORE =
+            "market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"
 
         /** For what is asked for the location sensors as a whole. */
         val LOCATION = SensorNeeds(location = true, feature = Feature.SENSOR_LOCATION)

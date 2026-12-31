@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors.source
 
 import android.content.Context
+import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.HomeRule
 import nl.hnogames.domoticz.sensors.LocationRule
 import nl.hnogames.domoticz.sensors.PhoneSensor
@@ -43,6 +44,7 @@ class SensorReader(
     private val addresses: AddressSource = object : AddressSource {},
     private val events: EventSource = object : EventSource {},
     private val watch: WatchSource = object : WatchSource {},
+    private val health: HealthSource = object : HealthSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /** Whether there is a position; a location sensor can have nothing to say with one. */
@@ -58,7 +60,7 @@ class SensorReader(
 
     /** The same phone with another answer about home. */
     fun withHome(home: HomeSource) = SensorReader(
-        source, system, screen, audio, network, motion, current, location, home, places, addresses, events, watch, zone,
+        source, system, screen, audio, network, motion, current, location, home, places, addresses, events, watch, health, zone,
     )
 
     private fun fromHome(reading: (Fix, Position) -> SensorReading): SensorReading? {
@@ -90,6 +92,7 @@ class SensorReader(
         try {
             if (motions.isNotEmpty()) motion.prepare(motions)
             watch.prepare(sensors)
+            health.prepare(sensors)
         } catch (e: RuntimeException) {
             // some phones refuse a system service
         } catch (e: LinkageError) {
@@ -216,6 +219,7 @@ class SensorReader(
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
             PhoneSensor.CALL_STATE -> network.callState()?.let(PhoneMapping::callState)
             PhoneSensor.STEPS -> motion.value(Motion.STEPS)?.let(NetworkMapping::steps)
+            PhoneSensor.STEPS_TODAY -> health.count(HealthKind.STEPS)?.let { SensorReading.Whole(it) }
             PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }
             PhoneSensor.SLEEP_DURATION -> events.event(sensor)?.let { SensorReading.Whole(it) }
@@ -256,6 +260,7 @@ class SensorReader(
             home: HomeSource = PageHome(context),
             addresses: AddressSource = LastRunAddress,
             watch: WatchSource = LastRunWatch,
+            health: HealthSource = LinkHealth(HealthConnect.link(context)),
         ) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
@@ -270,6 +275,7 @@ class SensorReader(
             places = RoutinePlaces(context),
             addresses = addresses,
             watch = watch,
+            health = health,
             events = SensorStore.of(context).let { store ->
                 object : EventSource {
                     override fun event(sensor: PhoneSensor) = store.event(sensor)

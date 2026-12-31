@@ -14,8 +14,11 @@ enum class HealthKind(val group: HealthGroup) {
     WEIGHT(BODY), LEAN_MASS(BODY), BONE_MASS(BODY), BODY_WATER(BODY), HEIGHT(BODY), BASAL_METABOLIC_RATE(BODY),
     VO2_MAX(BODY), BODY_FAT(BODY), HEART_RATE(BODY), RESTING_HEART_RATE(BODY), HEART_RATE_VARIABILITY(BODY),
     BREATHING_RATE(BODY), OXYGEN_SATURATION(BODY), BODY_TEMPERATURE(BODY),
-    SYSTOLIC_PRESSURE(MEDICAL), DIASTOLIC_PRESSURE(MEDICAL), BLOOD_GLUCOSE(MEDICAL),
+    SYSTOLIC_PRESSURE(MEDICAL), DIASTOLIC_PRESSURE(MEDICAL), BLOOD_GLUCOSE(MEDICAL);
+
+    /** A value of one moment or night, not a total of today. */
+    val lastReading: Boolean get() = group != ACTIVITY
 }
 
-/** What a sensor reads from Health Connect; none does yet. */
-val PhoneSensor.health: HealthKind? get() = null
+/** What a sensor reads from Health Connect. */
+val PhoneSensor.health: HealthKind? get() = if (this == PhoneSensor.STEPS_TODAY) HealthKind.STEPS else null

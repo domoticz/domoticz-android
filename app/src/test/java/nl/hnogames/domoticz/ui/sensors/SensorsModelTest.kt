@@ -192,6 +192,10 @@ class SensorsModelTest {
             SensorBlock.NOT_HOME to SensorStatus.NOT_HOME,
             SensorBlock.NO_HOME_WIFI to SensorStatus.NO_HOME_WIFI,
             SensorBlock.VPN to SensorStatus.VPN,
+            SensorBlock.HEALTH_APP to SensorStatus.HEALTH_APP,
+            SensorBlock.HEALTH_CONSENT to SensorStatus.HEALTH_CONFIRM,
+            SensorBlock.HEALTH_PERMISSION to SensorStatus.HEALTH_PERMISSION,
+            SensorBlock.HEALTH_BACKGROUND to SensorStatus.HEALTH_BACKGROUND,
         )
         assertEquals(SensorBlock.values().toSet(), expected.keys)
         expected.forEach { (block, status) ->

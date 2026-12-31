@@ -10,6 +10,8 @@ import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorBlock
 import nl.hnogames.domoticz.sensors.SensorNeeds
 import nl.hnogames.domoticz.sensors.needs
+import nl.hnogames.domoticz.sensors.health
+import nl.hnogames.domoticz.sensors.source.HealthProblem
 import nl.hnogames.domoticz.sensors.SensorBackoff
 import nl.hnogames.domoticz.sensors.SensorCategory
 import nl.hnogames.domoticz.sensors.SensorIdentity
@@ -47,7 +49,9 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
-    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE, PHONE_APP, NO_WRIST, WATCH_AWAY }
+    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE, PHONE_APP, NO_WRIST, WATCH_AWAY,
+    HEALTH_CONFIRM, HEALTH_APP, HEALTH_PERMISSION, HEALTH_BACKGROUND, HEALTH_FAILED, HEALTH_NO_DATA, HEALTH_REFUSED,
+}
 
 enum class SensorsSetting { SERVER, PHONE_NAME, WATCH, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
 
@@ -295,7 +299,7 @@ object SensorsModel {
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 // one which is off may lack its permission only
-                seen != null && seen.value == null && !sensor.location && !sensor.kept && !sensor.watch && (chosen || needs(sensor).feature == null) ->
+                seen != null && seen.value == null && !sensor.location && !sensor.kept && !sensor.watch && sensor.health == null && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && sensor in state.notListening -> SensorStatus.NOT_LISTENING
@@ -303,6 +307,7 @@ object SensorsModel {
                 state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
                 state.on && chosen && sensor == PhoneSensor.ADDRESS && state.noAddress -> SensorStatus.NO_ADDRESS
                 state.on && chosen && watchStatus(state, sensor) != null -> watchStatus(state, sensor)!!
+                state.on && chosen && healthStatus(state, sensor) != null -> healthStatus(state, sensor)!!
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
@@ -345,6 +350,19 @@ object SensorsModel {
         return rows
     }
 
+    /** Why the last read of Health Connect gave [sensor] nothing. */
+    fun healthStatus(state: SensorState, sensor: PhoneSensor): SensorStatus? =
+        if (sensor.health == null) {
+            null
+        } else {
+            when (state.healthProblem) {
+                HealthProblem.FAILED -> SensorStatus.HEALTH_FAILED
+                HealthProblem.NO_DATA -> SensorStatus.HEALTH_NO_DATA
+                HealthProblem.REFUSED -> SensorStatus.HEALTH_REFUSED
+                null -> null
+            }
+        }
+
     /** Why the watch gave [sensor] nothing. Whether it is connected is told by the phone, so that one is not held. */
     fun watchStatus(state: SensorState, sensor: PhoneSensor): SensorStatus? =
         state.watch?.takeIf { sensor.watch && sensor != PhoneSensor.WATCH_CONNECTED }?.let {
@@ -371,7 +389,7 @@ object SensorsModel {
      */
     fun fixable(
         sensor: PhoneSensor, chosen: Boolean, paused: Boolean, needs: SensorNeeds = sensor.needs,
-    ): Boolean = SensorPolicy.sends(sensor, chosen, paused) && (needs.location || needs.feature != null)
+    ): Boolean = SensorPolicy.sends(sensor, chosen, paused) && (needs.location || needs.feature != null || needs.health != null)
 
     /** How a row tells a block; null for one which is nothing to tell, as the next run tries again. */
     fun statusOf(block: SensorBlock): SensorStatus? = when (block) {
@@ -385,6 +403,10 @@ object SensorsModel {
         SensorBlock.NO_HOME_WIFI -> SensorStatus.NO_HOME_WIFI
         SensorBlock.VPN -> SensorStatus.VPN
         SensorBlock.ADDRESS_UNKNOWN -> null
+        SensorBlock.HEALTH_APP -> SensorStatus.HEALTH_APP
+        SensorBlock.HEALTH_CONSENT -> SensorStatus.HEALTH_CONFIRM
+        SensorBlock.HEALTH_PERMISSION -> SensorStatus.HEALTH_PERMISSION
+        SensorBlock.HEALTH_BACKGROUND -> SensorStatus.HEALTH_BACKGROUND
     }
 
     /** What a sensor's own page tells about something which keeps it back, and its button when there is one. */
@@ -396,6 +418,10 @@ object SensorsModel {
         !available -> BlockedCard(R.string.sensors_status_unavailable)
         else -> when (block) {
             SensorBlock.CONSENT -> BlockedCard(R.string.sensors_status_confirm, R.string.sensors_review)
+            SensorBlock.HEALTH_APP -> BlockedCard(R.string.sensors_health_app, R.string.sensors_health_get)
+            SensorBlock.HEALTH_CONSENT -> BlockedCard(R.string.sensors_health_confirm, R.string.sensors_review)
+            SensorBlock.HEALTH_PERMISSION -> BlockedCard(R.string.sensors_health_permission, R.string.perm_fix)
+            SensorBlock.HEALTH_BACKGROUND -> BlockedCard(R.string.sensors_health_background, R.string.perm_fix)
             SensorBlock.PERMISSION -> BlockedCard(R.string.sensors_status_permission, R.string.perm_fix)
             SensorBlock.PRECISE -> BlockedCard(R.string.sensors_status_precise, R.string.perm_fix)
             SensorBlock.BACKGROUND -> BlockedCard(R.string.sensors_status_background, R.string.perm_fix)
@@ -411,9 +437,10 @@ object SensorsModel {
     /** Those of [sensors] which can go on as they are, and those for which something is to be asked first. */
     fun withoutQuestions(
         sensors: List<PhoneSensor>, consented: Boolean, needs: (PhoneSensor) -> SensorNeeds = { it.needs },
+        health: (SensorNeeds) -> HealthAsk? = { null },
         usable: (Feature) -> Boolean,
     ): Pair<List<PhoneSensor>, List<PhoneSensor>> =
-        sensors.partition { askStep(needs(it), consented, usable) == AskStep.NONE }
+        sensors.partition { askStep(needs(it), consented, health(needs(it)), usable) == AskStep.NONE }
 
     /** A group is changed as a whole or not at all. */
     fun mayChangeAll(sensors: List<PhoneSensor>, premium: Boolean, on: Boolean): Boolean =

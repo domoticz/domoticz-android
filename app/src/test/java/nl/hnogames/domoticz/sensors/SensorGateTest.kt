@@ -72,6 +72,7 @@ class SensorGateTest {
                 it.group == SensorCategory.CAR && it != PhoneSensor.ANDROID_AUTO ->
                     SensorNeeds(feature = Feature.SENSOR_CAR_FUEL)
                 it.group == SensorCategory.MOVEMENT -> SensorNeeds(feature = Feature.SENSOR_ACTIVITY)
+                it == PhoneSensor.STEPS_TODAY -> SensorNeeds(health = HealthKind.STEPS)
                 else -> SensorNeeds()
             }
             assertEquals(it.name, expected, it.needs)
@@ -114,10 +115,14 @@ class SensorGateTest {
     @Test
     fun aHealthSensorNeedsItsConsentItsPermissionAndASafeAddress() {
         val health = SensorNeeds(health = HealthKind.STEPS)
-        val permitted = PhoneFacts(permission = true)
+        val permitted = PhoneFacts(permission = true, background = true, healthApp = true)
         assertNull(block(health, phone = permitted))
-        assertEquals(SensorBlock.CONSENT, block(health, consent = false, phone = permitted))
-        assertEquals(SensorBlock.PERMISSION, block(health, phone = PhoneFacts()))
+        // nothing known is nothing allowed
+        assertEquals(SensorBlock.HEALTH_APP, block(health, phone = PhoneFacts()))
+        assertEquals(SensorBlock.HEALTH_CONSENT, block(health, consent = false, phone = permitted))
+        assertEquals(SensorBlock.HEALTH_PERMISSION, block(health, phone = permitted.copy(permission = false)))
+        assertEquals(SensorBlock.HEALTH_BACKGROUND, block(health, phone = permitted.copy(background = false)))
+        assertNull(block(health, phone = permitted, address = AddressVerdict.SAFE))
         assertEquals(SensorBlock.NOT_SECURE, block(health, phone = permitted, address = AddressVerdict.NOT_SECURE))
         assertEquals(SensorBlock.NOT_HOME, block(health, phone = permitted, address = AddressVerdict.NOT_HOME))
     }

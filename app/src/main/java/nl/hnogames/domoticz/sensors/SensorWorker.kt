@@ -31,6 +31,9 @@ import nl.hnogames.domoticz.sensors.source.homeKey
 import nl.hnogames.domoticz.sensors.source.RunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticz.sensors.source.LastRunWatch
+import nl.hnogames.domoticz.sensors.source.HealthAccess
+import nl.hnogames.domoticz.sensors.source.HealthConnect
+import nl.hnogames.domoticz.sensors.source.LinkHealth
 import nl.hnogames.domoticz.sensors.source.RunHome
 import nl.hnogames.domoticz.sensors.source.RunLocation
 import nl.hnogames.domoticz.sensors.source.RunWatch
@@ -89,6 +92,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
                     addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
                     watch = RunWatch(AndroidWatchLink(context), store.watchMemory, LastRunWatch::keep),
+                    health = LinkHealth(HealthConnect.link(context), keep = { store.healthProblem(it) }),
                 ),
                 home = { of, ask ->
                     server = of
@@ -179,6 +183,8 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
 
         /** What the phone allows now, for a sensor with these needs. */
         fun phoneFacts(context: Context, needs: SensorNeeds): PhoneFacts {
+            // blocks: the pages ask Health Connect away from the main thread
+            if (needs.health != null) return HealthAccess.of(HealthConnect.link(context)).facts()
             fun granted(permission: String) =
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             val location = context.getSystemService(LocationManager::class.java)

@@ -15,6 +15,8 @@ import nl.hnogames.domoticz.sensors.SafeAddress
 import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.source.AndroidWatchLink
+import nl.hnogames.domoticz.sensors.source.HealthAccess
+import nl.hnogames.domoticz.sensors.source.HealthConnect
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticz.sensors.source.WatchChoice
 import nl.hnogames.domoticz.sensors.source.WatchSearch
@@ -34,6 +36,28 @@ class SensorsViewModel(application: Application) : AndroidViewModel(application)
     private val searcher = Executors.newSingleThreadExecutor()
     private val search = MutableLiveData<WatchSearch>()
     private var searching = false
+
+    private val healthAccess = MutableLiveData<HealthAccess?>()
+    private var healthRound = 0
+
+    /** What Health Connect allows; no value until [loadHealth] answered. */
+    val health: LiveData<HealthAccess?> get() = healthAccess
+
+    /** Asks Health Connect away from the main thread; does nothing in an app without it. */
+    fun loadHealth() {
+        val link = HealthConnect.link(getApplication()) ?: return
+        val round = ++healthRound
+        searcher.execute {
+            val access = HealthAccess.of(link)
+            main.post { if (round == healthRound) healthAccess.value = access }
+        }
+    }
+
+    /** What was known does not hold any more. */
+    fun expireHealth() {
+        healthAccess.value = null
+        loadHealth()
+    }
 
     /** The watches which are connected; no value until [findWatches] was asked. */
     val watches: LiveData<WatchSearch> get() = search

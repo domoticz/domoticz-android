@@ -1,6 +1,7 @@
 package nl.hnogames.domoticz.sensors
 
 import nl.hnogames.domoticz.sensors.source.Fix
+import nl.hnogames.domoticz.sensors.source.HealthProblem
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.json.JSONObject
@@ -469,6 +470,23 @@ class SensorStoreTest {
 
     private fun consented(group: HealthGroup, server: ServerInfo = home, list: List<ServerInfo> = servers) =
         healthStore.state()!!.healthConsented(group, server, list)
+
+    @Test
+    fun whatAReadOfHealthConnectSaidGoesWithItsSensor() {
+        fun problem() = healthStore.state()!!.healthProblem
+        healthStore.setOn(true)
+        healthStore.setChoice(PhoneSensor.FREE_STORAGE, true)
+        healthStore.healthProblem(HealthProblem.NO_DATA)
+        assertEquals(HealthProblem.NO_DATA, problem())
+        healthStore.setChoice(PhoneSensor.FREE_STORAGE, false)
+        assertNull(problem())
+        healthStore.healthProblem(HealthProblem.FAILED)
+        healthStore.setOn(false)
+        assertNull(problem())
+        healthStore.healthProblem(HealthProblem.REFUSED)
+        healthStore.forgetInstall()
+        assertNull(problem())
+    }
 
     @Test
     fun aHealthConsentIsForOneGroupAndNotTheLocationOne() {

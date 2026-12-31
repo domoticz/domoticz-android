@@ -36,6 +36,10 @@ import nl.hnogames.domoticz.sensors.source.WatchLine
 import nl.hnogames.domoticz.sensors.source.WatchSearch
 import nl.hnogames.domoticz.sensors.AddressVerdict
 import nl.hnogames.domoticz.sensors.GateFacts
+import nl.hnogames.domoticz.sensors.HealthGroup
+import nl.hnogames.domoticz.sensors.health
+import nl.hnogames.domoticz.sensors.source.HealthAvailability
+import nl.hnogames.domoticz.sensors.source.HealthConnect
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorBlock
 import nl.hnogames.domoticz.sensors.SensorGate
@@ -108,6 +112,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
         readings.read.observe(this) { refresh() }
         readings.watches.observe(this) { refresh() }
+        readings.health.observe(this) { refresh() }
         WatchChoiceSheet.listen(supportFragmentManager, this) { node ->
             store.chooseWatch(node)
             if (store.state()?.on == true) SensorScheduler.runNow(this)
@@ -119,7 +124,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
             if (store.state()?.on == true) SensorScheduler.runNow(this)
             refresh()
         }
-        access = SensorAccess(this, store, manager, savedInstanceState, ::allowed)
+        access = SensorAccess(this, store, manager, savedInstanceState, readings, ::allowed)
         access.listen()
         adapter = SensorsAdapter(this)
         findViewById<RecyclerView>(R.id.sensor_list).apply {
@@ -216,6 +221,8 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         // the phone may have changed while the page was away
         readings.expire()
         if (usesWatch(store.state())) readings.findWatches()
+        // it may have been changed in the settings of Health Connect
+        readings.loadHealth()
         refresh()
     }
 
@@ -325,12 +332,26 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
 
     private fun block(sensor: PhoneSensor, target: ServerInfo?, consented: Boolean): SensorBlock? {
         val needs = sensor.needs
-        if (!needs.location && needs.feature == null) return null
+        if (!needs.private && needs.feature == null) return null
         // nothing is looked up for a sensor which needs no safe address
-        val address = if (needs.location) target?.let(readings::address) else null
+        val address = if (needs.private) target?.let(readings::address) else null
+        val health = needs.health?.let { healthAsk(it.group) ?: return null }
         return SensorGate.block(
-            needs, GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE),
+            needs,
+            GateFacts(
+                health?.consented ?: consented, health?.access?.facts() ?: SensorAccess.facts(this, needs),
+                address ?: AddressVerdict.SAFE,
+            ),
         )
+    }
+
+    /** Null until Health Connect answered. */
+    private fun healthAsk(group: HealthGroup): HealthAsk? {
+        val access = readings.health.value ?: return null
+        val state = store.state()
+        val servers = servers()
+        val server = warned(state, servers)
+        return HealthAsk(access, server != null && state?.healthConsented(group, server, servers) == true)
     }
 
     /** All is allowed: the sensor which waited for that goes on. */
@@ -341,9 +362,15 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         refresh()
     }
 
+    /** Not offered in an app or on a phone without Health Connect. */
+    private val healthAvailability by lazy {
+        HealthConnect.link(this)?.availability() ?: HealthAvailability.UNSUPPORTED
+    }
+
     private fun supported(sensor: PhoneSensor): Boolean = Build.VERSION.SDK_INT >= sensor.minApi &&
         SensorHardware.feature(sensor)?.let { packageManager.hasSystemFeature(it) } != false &&
-        (!SensorHardware.needsPlayServices(sensor) || PlayServices.isAvailable(this))
+        (!SensorHardware.needsPlayServices(sensor) || PlayServices.isAvailable(this)) &&
+        (sensor.health == null || healthAvailability != HealthAvailability.UNSUPPORTED)
 
     private fun available(sensor: PhoneSensor): Boolean =
         sensor.feature?.let { PermissionGate.isAvailable(this, it) } != false
@@ -561,7 +588,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
     /** False while the warning or a permission is being asked for [sensor], which then stays off. */
     private fun mayAsk(sensor: PhoneSensor, state: SensorState): Boolean {
         val needs = sensor.needs
-        if (!needs.location && needs.feature == null) return true
+        if (!needs.private && needs.feature == null) return true
         val servers = servers()
         val server = warned(state, servers)
         if (server == null) {
@@ -624,7 +651,9 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         if (!on) return changed to 0
         val sensors = changed.filter(::available)
         val consented = consented(state, servers())
-        val (ready, asking) = SensorsModel.withoutQuestions(sensors, consented) { PermissionGate.isUsable(this, it) }
+        val (ready, asking) = SensorsModel.withoutQuestions(
+            sensors, consented, health = { needs -> needs.health?.let { healthAsk(it.group) } },
+        ) { PermissionGate.isUsable(this, it) }
         return ready to asking.size
     }
 

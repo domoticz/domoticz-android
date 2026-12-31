@@ -167,6 +167,7 @@ class SensorEncoderTest {
                 "activity|Activity|f313|null",
                 "sleep_confidence|Sleep confidence|f306|null",
                 "sleep_duration|Sleep duration|f31f|1;min",
+                "steps_today|Steps today|f31f|1;steps",
                 "watch_battery_level|Watch battery level|f306|null",
                 "watch_charging|Watch charging|f449|null",
                 "watch_on_wrist|Watch on wrist|f449|null",

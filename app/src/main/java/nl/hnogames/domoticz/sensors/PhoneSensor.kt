@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, HEALTH, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -187,6 +187,9 @@ enum class PhoneSensor(
         SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY),
     SLEEP_DURATION("sleep_duration", true, SensorDeviceType.custom("min"), "Sleep duration", 1.0,
         SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY),
+    // read from Health Connect, which the phone says whether it has
+    STEPS_TODAY("steps_today", true, SensorDeviceType.custom("steps"), "Steps today", 50.0, SensorCategory.HEALTH,
+        minApi = 28),
     // the watch is asked when the phone sends, see WatchSource
     WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
         SensorCategory.WATCH),
@@ -209,7 +212,7 @@ enum class PhoneSensor(
     val watch: Boolean get() = group == SensorCategory.WATCH
 
     /** Its value is only of the moment it was told, so an unchanged one is not sent again. */
-    val neverRepeated: Boolean get() = car || watch
+    val neverRepeated: Boolean get() = car || watch || health?.lastReading == true
 
     /** Its value was told and kept, the phone is not asked for it. */
     val kept: Boolean get() = fromEvent || car

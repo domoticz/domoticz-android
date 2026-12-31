@@ -8,6 +8,7 @@ import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunHome
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticz.sensors.source.LastRunWatch
+import nl.hnogames.domoticz.sensors.source.HealthProblem
 import nl.hnogames.domoticz.sensors.source.WatchMemory
 import nl.hnogames.domoticz.sensors.source.WatchStatus
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -159,6 +160,8 @@ class SensorState(
     /** How long updates had stopped, in milliseconds, as the user still has to see it; else 0. */
     val stopped: Long = 0,
     private val healthConsents: Map<HealthGroup, HealthConsent> = emptyMap(),
+    /** Why the last run which read Health Connect got no value; null when it did. */
+    val healthProblem: HealthProblem? = null,
 ) {
     fun healthConsent(group: HealthGroup): HealthConsent? = healthConsents[group]
 
@@ -191,6 +194,7 @@ class SensorStore(
         if (!on) forgetValues(it, PhoneSensor.values().asList())
         if (!on) forgetEvents(it, PhoneSensor.values().asList())
         if (!on) forgetWatch(it)
+        if (!on) it.remove(HEALTH_PROBLEM)
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
         if (on) hear(it) else it.remove(HEARD)
@@ -214,6 +218,8 @@ class SensorStore(
         it.put(CHOICES, choices)
         if (!chosen) forgetValues(it, sensors)
         if (!chosen) forgetHealthConsents(it, sensors)
+        // what a read said is of no use once its sensor is off
+        if (!chosen && sensors.any { sensor -> health(sensor) != null }) it.remove(HEALTH_PROBLEM)
         if (!chosen) forgetEvents(it, sensors)
         if (!chosen && sensors.any { sensor -> sensor.watch }) forgetWatch(it)
     }
@@ -436,7 +442,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE, WATCH_LAST).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, HEALTH_PROBLEM, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE, WATCH_LAST).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -535,6 +541,10 @@ class SensorStore(
         val json = JSONObject().put(VERSION, consent.version).put(ID, consent.serverId)
         json.put(HOSTS, JSONArray(consent.hosts.toList()))
         it.put(CONSENT, json.put(NAME, consent.serverName).put(AT, consent.time))
+    }
+
+    fun healthProblem(problem: HealthProblem?): Boolean = write {
+        if (problem == null) it.remove(HEALTH_PROBLEM) else it.put(HEALTH_PROBLEM, problem.name)
     }
 
     /** Lenient: what is not understood is no consent. */
@@ -705,6 +715,8 @@ class SensorStore(
             notListening = notListening(document),
             stopped = document.optJSONObject(GAP)?.takeIf { !it.optBoolean(DISMISSED) }?.optLong(MILLIS) ?: 0L,
             healthConsents = healthConsents(document),
+            healthProblem = document.optString(HEALTH_PROBLEM)
+                .let { name -> HealthProblem.values().firstOrNull { it.name == name } },
         )
     }
 
@@ -845,6 +857,7 @@ class SensorStore(
         private const val BATTERY_TOLD = "batteryTold"
         private const val CONSENT = "consent"
         private const val HEALTH_CONSENT = "healthConsent"
+        private const val HEALTH_PROBLEM = "healthProblem"
         private const val HOSTS = "hosts"
         private const val SILENT = "silent"
         private const val VERSION = "version"

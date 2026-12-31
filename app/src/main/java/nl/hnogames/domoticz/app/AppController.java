@@ -80,6 +80,7 @@ import nl.hnogames.domoticz.routines.engine.RoutineDispatcher;
 import nl.hnogames.domoticz.BuildConfig;
 import nl.hnogames.domoticz.MainActivity;
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.security.NotTheApp;
 import nl.hnogames.domoticz.billing.EntitlementRepository;
 import nl.hnogames.domoticz.billing.EntitlementRules;
 import nl.hnogames.domoticz.billing.PrefsEntitlementStore;
@@ -647,6 +648,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
 
         @Override
         public void onActivityStarted(@NonNull Activity activity) {
+            if (activity instanceof NotTheApp) return;
             if (numStarted == 0) {
                 if (isInBackground) {
                     if (activity instanceof MainActivity && !MainActivity.fromSettings) {
@@ -665,6 +667,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         @Override
         public void onActivityStopped(@NonNull Activity activity) {
             AppMessages.INSTANCE.stopped(activity);
+            if (activity instanceof NotTheApp) return;
             numStarted--;
             if (numStarted == 0) {
                 isInBackground = true;

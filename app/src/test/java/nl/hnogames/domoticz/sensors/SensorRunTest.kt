@@ -186,7 +186,8 @@ class SensorRunTest {
 
     private var wifi = true
     private var needs: (PhoneSensor) -> SensorNeeds = { it.needs }
-    private var facts = PhoneFacts(permission = true, precise = true, background = true, locationOn = true)
+    private var facts =
+        PhoneFacts(permission = true, precise = true, background = true, locationOn = true, healthApp = true)
     private var verdict = AddressVerdict.SAFE
     private var lookups = 0
 

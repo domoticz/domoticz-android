@@ -26,6 +26,7 @@ import nl.hnogames.domoticz.sensors.needs
 import nl.hnogames.domoticz.sensors.SensorScheduler
 import nl.hnogames.domoticz.sensors.SensorWorker
 import nl.hnogames.domoticz.sensors.SensorStore
+import nl.hnogames.domoticz.sensors.health
 import nl.hnogames.domoticz.ui.routines.RoutineConfirmDialog
 import nl.hnogames.domoticz.utils.SharedPrefUtil
 import nl.hnogames.domoticz.utils.UsefulBits
@@ -61,19 +62,19 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         setTitle(ui.name)
         text(R.id.sensor_name, getString(ui.name))
         text(R.id.sensor_premium, if (sensor.premium) getString(R.string.sensors_premium) else null)
-        val history = if (sensor.location) getString(R.string.sensors_location_history) else null
-        text(R.id.sensor_note, listOfNotNull(ui.note?.let(::getString), history).joinToString("\n").ifEmpty { null })
         // only numbers have an amount they change by
         findViewById<View>(R.id.change_card).visibility = if (sensor.threshold != null) View.VISIBLE else View.GONE
         findViewById<View>(R.id.wifi_card).visibility = if (sensor.mayWaitForWifi) View.VISIBLE else View.GONE
 
         readings = ViewModelProvider(this)[SensorsViewModel::class.java]
+        showNote()
         readings.read.observe(this) { refresh() }
+        readings.health.observe(this) { refresh() }
         removal = RemovalFlow(this) { refresh() }
         RoutineConfirmDialog.listen(supportFragmentManager, this) { action, _ -> removal.confirmed(action) }
         removal.listen()
         val manager = PermissionManager.forActivity(this) { _, granted -> access.permission(granted) }
-        access = SensorAccess(this, store, manager, savedInstanceState) {
+        access = SensorAccess(this, store, manager, savedInstanceState, readings) {
             if (store.state()?.on == true) SensorScheduler.runNow(this)
             refresh()
         }
@@ -104,6 +105,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         super.onResume()
         getSharedPreferences(SensorStore.FILE, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(stored)
         readings.expire()
+        if (sensor.health != null) readings.loadHealth()
         refresh()
     }
 
@@ -146,6 +148,13 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                         else -> R.string.sensors_status_watch_unreachable
                     },
                 )
+                state.on && state.chosen(sensor) && SensorsModel.healthStatus(state, sensor) != null -> getString(
+                    when (SensorsModel.healthStatus(state, sensor)) {
+                        SensorStatus.HEALTH_NO_DATA -> R.string.sensors_health_no_data
+                        SensorStatus.HEALTH_REFUSED -> R.string.sensors_health_refused
+                        else -> R.string.sensors_health_failed
+                    },
+                )
                 sensor.location || sensor.kept || sensor.watch -> getString(R.string.sensors_not_yet)
                 else -> getString(R.string.sensors_no_reading)
             },
@@ -170,7 +179,17 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         }
         findViewById<MaterialSwitch>(R.id.wifi_only).isChecked = options.wifiOnly
         showBlock()
+        if (sensor.health != null) showNote()
         readings.want(listOf(sensor))
+    }
+
+    /** The sensor's note, with what its history keeps and how this phone reads it. */
+    private fun showNote() {
+        val history = if (sensor.needs.private) getString(R.string.sensors_location_history) else null
+        val openOnly = readings.health.value?.takeIf { sensor.health != null && it.openOnly }
+            ?.let { getString(R.string.sensors_health_open_only) }
+        val note = SensorUi.of(sensor).note?.let(::getString)
+        text(R.id.sensor_note, listOfNotNull(note, openOnly, history).joinToString("\n").ifEmpty { null })
     }
 
     /** What keeps this sensor from being sent; only for one which is on. */
@@ -182,10 +201,13 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         val server = SensorsModel.serverToUse(state.server, servers)
         val consented = server?.let { SensorGate.consented(state.consent, it, servers) } == true
         val target = SensorsModel.target(state.server, servers)
-        val address = if (needs.location) target?.let(readings::address) else null
-        return SensorGate.block(
-            needs, GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE),
-        )
+        val address = if (needs.private) target?.let(readings::address) else null
+        val facts = needs.health?.let { kind ->
+            val access = readings.health.value ?: return null
+            val agreed = server != null && state.healthConsented(kind.group, server, servers)
+            GateFacts(agreed, access.facts(), address ?: AddressVerdict.SAFE)
+        } ?: GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE)
+        return SensorGate.block(needs, facts)
     }
 
     private fun showBlock() {
@@ -202,7 +224,9 @@ class SensorDetailActivity : AppCompatAssistActivity() {
 
     private fun unblock(manager: PermissionManager) {
         when (block()) {
-            SensorBlock.CONSENT -> {
+            SensorBlock.CONSENT, SensorBlock.HEALTH_APP, SensorBlock.HEALTH_CONSENT,
+            SensorBlock.HEALTH_PERMISSION, SensorBlock.HEALTH_BACKGROUND,
+            -> {
                 val servers = ServerUtil(this).serverList.orEmpty()
                 val server = SensorsModel.serverToUse(store.state()?.server, servers) ?: return
                 if (access.ask(null, sensor.needs, server, servers)) refresh()
