@@ -15,6 +15,9 @@ object SystemMapping {
     /** No phone charges or drains faster; such a number is in another unit. */
     private const val MOST_WATTS = 200.0
 
+    /** Android's hidden STANDBY_BUCKET_EXEMPTED: battery use is not restricted. */
+    private const val BUCKET_EXEMPTED = 5
+
     /** The constant which only newer versions name. */
     private const val BUCKET_RESTRICTED = 45
 
@@ -95,6 +98,7 @@ object SystemMapping {
     fun memory(kilobytes: Long): SensorReading? = if (kilobytes <= 0) null else megabytes(kilobytes * 1024)
 
     fun standbyGroup(bucket: Int): SensorReading? = when (bucket) {
+        BUCKET_EXEMPTED -> SensorText.UNRESTRICTED
         UsageStatsManager.STANDBY_BUCKET_ACTIVE -> SensorText.ACTIVE
         UsageStatsManager.STANDBY_BUCKET_WORKING_SET -> SensorText.WORKING_SET
         UsageStatsManager.STANDBY_BUCKET_FREQUENT -> SensorText.FREQUENT

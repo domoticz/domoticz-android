@@ -36,6 +36,7 @@ enum class SensorText(val sent: String) {
     DISCHARGING("Discharging"),
     NOT_CHARGING("Not charging"),
     FULL("Full"),
+    UNRESTRICTED("Unrestricted"),
     ACTIVE("Active"),
     WORKING_SET("Working set"),
     FREQUENT("Frequent"),

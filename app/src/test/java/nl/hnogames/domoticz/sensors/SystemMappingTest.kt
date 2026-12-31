@@ -82,6 +82,13 @@ class SystemMappingTest {
         assertNull(SystemMapping.batteryState(BatteryRaw()))
     }
 
+    /** Bucket 5, which Android does not name: without a text the last one would stay in Domoticz. */
+    @Test
+    fun anAppWithoutBatteryLimitsIsUnrestricted() {
+        val reading = SystemMapping.standbyGroup(5) as SensorReading.Text?
+        assertEquals("Unrestricted", reading?.value?.sent)
+    }
+
     @Test
     fun theStatusGivesThePowerItsSign() {
         fun watts(current: Int, status: Int) =
