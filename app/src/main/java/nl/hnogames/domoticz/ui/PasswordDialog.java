@@ -2,6 +2,8 @@ package nl.hnogames.domoticz.ui;
 
 import android.content.Context;
 
+import androidx.appcompat.app.AlertDialog;
+
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.ui.dialog.DialogFactory;
 import nl.hnogames.domoticzapi.Domoticz;
@@ -21,14 +23,14 @@ public class PasswordDialog {
         this.mContext = c;
     }
 
-    public void show() {
-        show(null);
+    public AlertDialog show() {
+        return show(null);
     }
 
     /** [message] is told above the field. */
-    public void show(String message) {
+    public AlertDialog show(String message) {
         String title = mContext.getString(R.string.welcome_remote_server_password);
-        DialogFactory.password(mContext, title, message, title,
+        return DialogFactory.password(mContext, title, message, title,
                 mContext.getString(android.R.string.ok), mContext.getString(android.R.string.cancel),
                 password -> {
                     if (dismissListener != null)

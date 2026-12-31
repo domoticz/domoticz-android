@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.security
 
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import java.security.MessageDigest
 
 /**
@@ -36,6 +37,17 @@ class LockPasswords private constructor(
             ).filter { it.isNotEmpty() },
             unreadable,
         )
+
+        /** Those of the active [server], which is null when there is none. */
+        fun of(server: ServerInfo?, unreadable: Boolean): LockPasswords = server?.let {
+            of(
+                it.localServerPassword,
+                it.remoteServerPassword,
+                it.useOnlyLocal,
+                it.isLocalServerAddressDifferent,
+                unreadable,
+            )
+        } ?: none(unreadable)
 
         /** No active server, or none which can be read. */
         fun none(unreadable: Boolean) = LockPasswords(emptyList(), unreadable)

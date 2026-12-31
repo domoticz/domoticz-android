@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.security
 
+import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,5 +55,20 @@ class LockPasswordsTest {
     fun unreadableIsKept() {
         assertTrue(LockPasswords.none(true).unreadable)
         assertEquals(false, of("a", "b").unreadable)
+    }
+
+    @Test
+    fun thePasswordsOfTheSavedServerAreTheOnesWhichItUses() {
+        val server = ServerInfo()
+        server.setRemoteServerPassword("away")
+        server.setLocalServerPassword("home")
+        assertTrue(LockPasswords.of(server, false).accepts("away"))
+        assertFalse(LockPasswords.of(server, false).accepts("home"))
+        server.setIsLocalServerAddressDifferent(true)
+        assertTrue(LockPasswords.of(server, false).accepts("home"))
+        server.setUseOnlyLocal(true)
+        assertFalse(LockPasswords.of(server, false).accepts("away"))
+        assertTrue(LockPasswords.of(server, true).unreadable)
+        assertFalse(LockPasswords.of(null as ServerInfo?, false).isSet)
     }
 }

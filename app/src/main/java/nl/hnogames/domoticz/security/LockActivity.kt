@@ -3,8 +3,11 @@ package nl.hnogames.domoticz.security
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.View
+import android.widget.TextView
 import androidx.activity.addCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
@@ -30,6 +33,7 @@ class LockActivity : AppCompatAssistActivity() {
     private var asking = false
     private var wrongCode = false
     private var dialogShown = false
+    private val tries by lazy { PasswordTries(PasswordTries.Prefs(this), SystemClock::elapsedRealtime) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,15 +118,7 @@ class LockActivity : AppCompatAssistActivity() {
     private fun serverPasswords(): LockPasswords = runCatching {
         val servers = StaticHelper.getServerUtil(this)
         val unreadable = servers.isServerListDamaged || servers.hasUnreadableServers()
-        servers.activeServer?.let {
-            LockPasswords.of(
-                it.localServerPassword,
-                it.remoteServerPassword,
-                it.useOnlyLocal,
-                it.isLocalServerAddressDifferent,
-                unreadable,
-            )
-        } ?: LockPasswords.none(unreadable)
+        LockPasswords.of(servers.activeServer, unreadable)
     }.getOrElse { LockPasswords.none(unreadable = true) }
 
     private fun render(way: UnlockWay, unreadable: Boolean) {
@@ -157,15 +153,50 @@ class LockActivity : AppCompatAssistActivity() {
         if (dialogShown) return
         dialogShown = true
         val dialog = PasswordDialog(this, null)
-        dialog.show(if (wrong) getString(R.string.security_wrong_code) else null)
+        val shown = dialog.show(passwordMessage(wrong, tries.waitMs()))
+        countDown(shown, wrong)
         dialog.onDismissListener(object : PasswordDialog.DismissListener {
             override fun onDismiss(password: String?) {
                 answered()
-                if (serverPasswords().accepts(password)) unlock() else askPassword(true)
+                when {
+                    // not looked at during the wait
+                    tries.waitMs() > 0 -> askPassword(wrong)
+                    serverPasswords().accepts(password) -> unlock()
+                    else -> {
+                        tries.wrong()
+                        askPassword(true)
+                    }
+                }
             }
 
             override fun onCancel() = answered()
         })
+    }
+
+    private fun passwordMessage(wrong: Boolean, waitMs: Long): String? {
+        val code = if (wrong) getString(R.string.security_wrong_code) else null
+        if (waitMs <= 0) return code
+        val seconds = ((waitMs + 999) / 1000).toInt()
+        val minutes = (seconds + 59) / 60
+        val wait = if (seconds <= 60) resources.getQuantityString(R.plurals.app_lock_wait_seconds, seconds, seconds)
+        else resources.getQuantityString(R.plurals.app_lock_wait_minutes, minutes, minutes)
+        return listOfNotNull(code, wait).joinToString("\n")
+    }
+
+    /** OK stays off during a wait, and the dialog counts it down. TalkBack reads the text when the dialog opens. */
+    private fun countDown(dialog: AlertDialog, wrong: Boolean) {
+        if (tries.waitMs() <= 0) return
+        val message = dialog.findViewById<TextView>(R.id.dialog_input_message) ?: return
+        object : Runnable {
+            override fun run() {
+                if (!dialog.isShowing) return
+                val left = tries.waitMs()
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.isEnabled = left <= 0
+                val text = if (left > 0) passwordMessage(wrong, left) else getString(R.string.app_lock_wait_over)
+                if (message.text.toString() != text) message.text = text
+                if (left > 0) message.postDelayed(this, 1000)
+            }
+        }.run()
     }
 
     private fun answered() {
@@ -174,6 +205,7 @@ class LockActivity : AppCompatAssistActivity() {
     }
 
     private fun unlock() {
+        tries.reset()
         AppLock.unlocked()
         AppMessages.unlocked()
         finish()

@@ -25,8 +25,18 @@ class AppLockWiringTest {
     @Test
     fun aWrongCodeIsToldInTheDialog() {
         val lock = source("security/LockActivity.kt")
-        assertTrue("else askPassword(true)" in lock)
-        assertTrue("dialog.show(if (wrong) getString(R.string.security_wrong_code) else null)" in lock)
+        assertTrue("askPassword(true)" in lock)
+        assertTrue("val code = if (wrong) getString(R.string.security_wrong_code) else null" in lock)
+        assertTrue("dialog.show(passwordMessage(wrong, tries.waitMs()))" in lock)
+    }
+
+    @Test
+    fun wrongPasswordsAreCountedAndAnUnlockStartsAnew() {
+        val lock = source("security/LockActivity.kt")
+        // nothing is looked at during a wait
+        assertTrue(lock.indexOf("tries.waitMs() > 0 -> askPassword(wrong)") in 0 until lock.indexOf("serverPasswords().accepts("))
+        assertTrue("tries.wrong()" in lock)
+        assertTrue("tries.reset()" in lock.substringAfter("private fun unlock() {").substringBefore("}"))
     }
 
     @Test
@@ -61,8 +71,10 @@ class AppLockWiringTest {
     @Test
     fun everyCallerForAResultIsKnown() {
         val calls = Regex(
-            "\\bstartActivityForResult\\(|ActivityResultContracts\\.(StartActivityForResult|StartIntentSenderForResult|" +
-                "Open\\w*Document|CreateDocument|Get\\w*Content|TakePicture)",
+            "\\bstartActivityForResult\\(|ActivityResultContracts\\.(StartActivityForResult|" +
+                "Open\\w*Document|CreateDocument|Get\\w*Content|TakePicture|PickContact|Pick\\w*VisualMedia|CaptureVideo)|" +
+                // a contract of our own
+                "\\bActivityResultContract\\b",
         )
         val found = sources.walk().filter { it.isFile && calls.containsMatchIn(it.readText()) }
             .map { it.relativeTo(sources).invariantSeparatorsPath }
@@ -70,6 +82,13 @@ class AppLockWiringTest {
             .toSortedSet()
         // OnboardingActivity is found for its own override
         assertEquals((forResult.keys + "onboarding/OnboardingActivity.java").toSortedSet(), found)
+    }
+
+    /** The hook does not see a start for an IntentSender: a listed host would pass wrongly. */
+    @Test
+    fun nothingStartsAnIntentSenderForAResult() {
+        val used = sources.walk().filter { it.isFile && "IntentSenderForResult" in it.readText() }.map { it.name }.toList()
+        assertEquals(emptyList<String>(), used)
     }
 
     @Test
