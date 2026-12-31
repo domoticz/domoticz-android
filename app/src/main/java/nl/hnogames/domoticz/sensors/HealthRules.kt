@@ -84,6 +84,14 @@ object HealthRules {
     fun newest(records: List<HealthRecord>, now: Instant): HealthRecord? =
         records.filter { recent(it.at, now) }.maxByOrNull { it.at }
 
+    private fun counted(sessions: List<SleepSession>, now: Instant) = sessions.filter {
+        it.end.isAfter(it.start) && Duration.between(it.start, it.end) <= LONGEST && recent(it.end, now)
+    }
+
+    /** Whether there is no last sleep yet only because a session which counts may still grow. */
+    fun settling(sessions: List<SleepSession>, now: Instant): Boolean =
+        counted(sessions, now).any { it.end.isAfter(now.minus(SETTLED)) }
+
     /**
      * The last sleep, by these rules.
      *
@@ -99,10 +107,8 @@ object HealthRules {
      * Without any of 3 hours it is the longest sleep, and of equal ones the latest.
      */
     fun lastSleep(sessions: List<SleepSession>, now: Instant): SleepSession? {
-        val counted = sessions.filter {
-            it.end.isAfter(it.start) && Duration.between(it.start, it.end) <= LONGEST && recent(it.end, now)
-        }
-        if (counted.any { it.end.isAfter(now.minus(SETTLED)) }) return null
+        if (settling(sessions, now)) return null
+        val counted = counted(sessions, now)
         val all = nights(counted)
         val best = whole(all.filter { night ->
             all.none { detail(it) > detail(night) && half(shared(it, night), covered(night)) }
@@ -216,7 +222,7 @@ object HealthRules {
         // without any sleep depth, no depth is known; with one, a missing one took no time
         val depths = depths(session)
         val whole = depths && !session.partly
-        val awakeKnown = depths || session.stages.any { it.phase == SleepPhase.AWAKE }
+        val awakeKnown = !session.partly && (depths || session.stages.any { it.phase == SleepPhase.AWAKE })
         fun minutes(phase: SleepPhase) = time(session, phase).toMinutes()
         // in from the bounds over time awake only: time which no stage tells counts as sleep
         val awake = session.stages.filter { it.phase == SleepPhase.AWAKE }

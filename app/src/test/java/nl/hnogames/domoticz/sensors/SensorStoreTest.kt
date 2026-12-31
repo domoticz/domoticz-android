@@ -2,6 +2,8 @@ package nl.hnogames.domoticz.sensors
 
 import nl.hnogames.domoticz.sensors.source.Fix
 import nl.hnogames.domoticz.sensors.source.HealthProblem
+import nl.hnogames.domoticz.ui.sensors.SensorStatus
+import nl.hnogames.domoticz.ui.sensors.SensorsModel
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.json.JSONObject
@@ -494,6 +496,11 @@ class SensorStoreTest {
         note(HealthProblem.REFUSED)
         healthStore.forgetInstall()
         assertNull(problem())
+        note(HealthProblem.SETTLING)
+        assertEquals(
+            SensorStatus.HEALTH_SETTLING,
+            SensorsModel.healthStatus(healthStore.state()!!, PhoneSensor.STEPS_TODAY),
+        )
     }
 
     @Test

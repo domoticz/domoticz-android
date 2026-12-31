@@ -1,8 +1,10 @@
 package nl.hnogames.domoticz.sensors
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -281,7 +283,8 @@ class HealthRulesTest {
         )
         val bare = written("watch", "2026-06-10T03:30:00Z", "2026-06-10T07:00:00Z")
         val sums = HealthRules.sums(last(noon, bare, staged)!!)
-        assertEquals(listOf(450L, null, null, null, 0L), values(sums))
+        // time awake of a part only would look like that of the whole night
+        assertEquals(listOf(450L, null, null, null, null), values(sums))
         assertEquals(staged.start to bare.end, sums.fellAsleep to sums.wokeUp)
         // a short part without stages after a long one with them
         val long = written(
@@ -293,6 +296,17 @@ class HealthRulesTest {
         assertEquals(450L, both.duration)
         assertNull(both.deep)
         assertEquals(tail.end, both.wokeUp)
+    }
+
+    @Test
+    fun aNightWhichMayStillGrowIsSettling() {
+        val night = sleep("2026-06-09T23:00:00Z", "2026-06-10T07:00:00Z")
+        fun settling(now: String) = HealthRules.settling(listOf(night), at(now))
+        assertTrue(settling("2026-06-10T07:29:00Z"))
+        assertFalse(settling("2026-06-10T07:30:00Z"))
+        // what does not count holds nothing back
+        assertFalse(HealthRules.settling(listOf(sleep("2026-06-09T07:00:00Z", "2026-06-10T07:00:00Z")), at("2026-06-10T07:10:00Z")))
+        assertFalse(HealthRules.settling(emptyList(), at(noon)))
     }
 
     @Test

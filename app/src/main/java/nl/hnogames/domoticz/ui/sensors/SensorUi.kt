@@ -158,7 +158,7 @@ class SensorUi(
                 R.string.sensors_name_last_rem_sleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
             )
             PhoneSensor.LAST_AWAKE_TIME -> SensorUi(
-                R.string.sensors_name_last_awake_time, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep_stage,
+                R.string.sensors_name_last_awake_time, R.drawable.wb_sunny_24px, R.string.sensors_note_last_awake,
             )
             PhoneSensor.LAST_FELL_ASLEEP -> SensorUi(
                 R.string.sensors_name_last_fell_asleep, R.drawable.wb_sunny_24px, R.string.sensors_note_last_sleep,

@@ -163,6 +163,22 @@ class HealthSourceTest {
     }
 
     @Test
+    fun aNightWhichMayStillGrowIsNotToldAsNothingRecorded() {
+        val link = Link()
+        val sensors = PhoneSensor.values().filter { it.health?.group == HealthGroup.SLEEP }
+        val start = Instant.parse("2026-03-29T01:00:00Z")
+        link.sessions = HealthAnswer.Value(listOf(SleepSession(start, Instant.parse("2026-03-29T09:50:00Z"))))
+        val source = source(link)
+        source.prepare(sensors)
+        assertEquals(sensors.map { null }, sensors.map { sent(it, source) })
+        assertEquals(sensors.map { HealthProblem.SETTLING }, sensors.map { problems.last()[it.health] })
+        val later = source(link, at = "2026-03-29T10:20:00Z")
+        later.prepare(sensors)
+        assertEquals("530", sent(PhoneSensor.LAST_SLEEP_DURATION, later))
+        assertNull(problems.last()[HealthKind.SLEEP_DURATION])
+    }
+
+    @Test
     fun theNewestReadingHasItsUnitAndPrecision() {
         val readings = mapOf(
             PhoneSensor.LAST_WEIGHT to (80.04 to "80.0"),

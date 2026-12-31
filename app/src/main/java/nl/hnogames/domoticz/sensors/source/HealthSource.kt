@@ -23,7 +23,7 @@ import kotlin.math.roundToLong
 enum class HealthAvailability { AVAILABLE, INSTALL, UNSUPPORTED }
 
 /** Why the last read gave no value. */
-enum class HealthProblem { FAILED, NO_DATA, REFUSED }
+enum class HealthProblem { FAILED, NO_DATA, REFUSED, SETTLING }
 
 /** What a read gave. The value is in no toString. */
 sealed class HealthAnswer<out T> {
@@ -31,6 +31,9 @@ sealed class HealthAnswer<out T> {
     object NoData : HealthAnswer<Nothing>()
     object Refused : HealthAnswer<Nothing>()
     object Failed : HealthAnswer<Nothing>()
+
+    /** There is sleep, but it may still grow. */
+    object Settling : HealthAnswer<Nothing>()
 }
 
 /** The names of the permissions besides those of [HealthKind], as the free app must not declare them. */
@@ -207,6 +210,7 @@ class LinkHealth(
                 HealthAnswer.NoData -> HealthProblem.NO_DATA
                 HealthAnswer.Refused -> HealthProblem.REFUSED
                 HealthAnswer.Failed -> HealthProblem.FAILED
+                HealthAnswer.Settling -> HealthProblem.SETTLING
             }
         }
         keep(problems)
@@ -250,8 +254,12 @@ class LinkHealth(
     /** One read for all sensors of the night. */
     private fun night(link: HealthLink): HealthAnswer<SleepSums> = night ?: run {
         val at = now()
-        timed { link.sleep(at.minus(HealthRules.SLEEP_READ_BACK), at.plus(HealthRules.SLACK), it) }
-            .then { sessions -> HealthRules.lastSleep(sessions, at)?.let(HealthRules::sums) }
+        val read = timed { link.sleep(at.minus(HealthRules.SLEEP_READ_BACK), at.plus(HealthRules.SLACK), it) }
+        if (read is HealthAnswer.Value && HealthRules.settling(read.value, at)) {
+            HealthAnswer.Settling
+        } else {
+            read.then { sessions -> HealthRules.lastSleep(sessions, at)?.let(HealthRules::sums) }
+        }
     }.also { night = it }
 
     /** A call with its share of the time which is left for all of them. */
@@ -267,6 +275,7 @@ class LinkHealth(
         HealthAnswer.NoData -> HealthAnswer.NoData
         HealthAnswer.Refused -> HealthAnswer.Refused
         HealthAnswer.Failed -> HealthAnswer.Failed
+        HealthAnswer.Settling -> HealthAnswer.Settling
     }
 
     override fun reading(kind: HealthKind): SensorReading? = values[kind]

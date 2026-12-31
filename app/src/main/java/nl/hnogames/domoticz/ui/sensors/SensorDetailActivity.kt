@@ -161,6 +161,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                             R.string.sensors_health_no_data
                         }
                         SensorStatus.HEALTH_REFUSED -> R.string.sensors_health_refused
+                        SensorStatus.HEALTH_SETTLING -> R.string.sensors_health_settling
                         else -> R.string.sensors_health_failed
                     },
                 )

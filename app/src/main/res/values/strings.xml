@@ -2329,6 +2329,7 @@
     <string name="sensors_name_last_woke_up">Last woke up</string>
     <string name="sensors_note_last_sleep">Of the last sleep in Health Connect. It is sent from 30 minutes after it ended.</string>
     <string name="sensors_note_last_sleep_stage">Of the last sleep in Health Connect. A night without sleep stages for all of it sends nothing here, so the device keeps an earlier night.</string>
+    <string name="sensors_note_last_awake">Of the last sleep in Health Connect. A night with neither sleep stages nor time awake, or with sleep stages for only part of it, sends nothing here, so the device keeps an earlier night.</string>
     <string name="sensors_name_last_weight">Last weight</string>
     <string name="sensors_name_last_lean_body_mass">Last lean body mass</string>
     <string name="sensors_name_last_bone_mass">Last bone mass</string>
@@ -2362,6 +2363,7 @@
     <string name="sensors_health_no_data">Nothing recorded today</string>
     <string name="sensors_health_no_reading">No recent reading in Health Connect</string>
     <string name="sensors_health_refused">Health Connect refused the reading. Open the app to try again.</string>
+    <string name="sensors_health_settling">The last sleep is read half an hour after it ended</string>
     <string name="sensors_health_open_only">This phone reads Health Connect only while the app is open.</string>
     <string name="sensors_health_refused_offer">Health Connect did not allow access. You can allow it in its settings.</string>
     <string name="sensors_health_open">Open Health Connect</string>
