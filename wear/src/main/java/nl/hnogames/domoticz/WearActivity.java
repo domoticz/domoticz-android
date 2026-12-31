@@ -60,11 +60,10 @@ public class WearActivity extends DomoticzActivity
                 switches.add(new DevicesInfo(new JSONObject(s)));
             }
         } catch (JSONException e) {
-            e.printStackTrace();
-            Log.v("WEAR", "Parsing error: " + e.getMessage());
+            Log.v("WEAR", "Parsing error: " + e.getClass().getSimpleName());
         }
 
-        Log.v("WEAR", "Parsing information: " + switches.toString());
+        Log.v("WEAR", "Parsed devices: " + switches.size());
         ListAdapter adapter = new ListAdapter(this, switches);
         adapter.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -96,7 +95,7 @@ public class WearActivity extends DomoticzActivity
                 else
                     sendData = switchJSON.toString();
             } catch (JSONException e) {
-                e.printStackTrace();
+                Log.v("WEAR", "Parsing error: " + e.getClass().getSimpleName());
             }
 
             intent.putExtra("SWITCH", sendData);

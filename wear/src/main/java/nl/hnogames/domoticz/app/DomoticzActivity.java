@@ -60,7 +60,7 @@ public class DomoticzActivity extends Activity implements
 
     @Override
     public void onMessageReceived(final MessageEvent messageEvent) {
-        Log.d(TAG, "onMessageReceived " + messageEvent);
+        Log.d(TAG, "onMessageReceived " + messageEvent.getPath());
         receiveOnce = true;
     }
 
@@ -73,17 +73,19 @@ public class DomoticzActivity extends Activity implements
     }
 
     public void sendMessage(final String path, final String text) {
-        Log.d(TAG, "Send: " + text);
+        Log.d(TAG, "Send: " + path);
         new Thread(() -> {
             NodeApi.GetConnectedNodesResult nodes = Wearable.NodeApi.getConnectedNodes(mApiClient).await();
             for (Node node : nodes.getNodes()) {
                 MessageApi.SendMessageResult result = Wearable.MessageApi.sendMessage(
                         mApiClient, node.getId(), path, text.getBytes()).await();
                 if (result.getStatus().isSuccess()) {
-                    Log.v(TAG, "Message: {" + "my object" + "} sent to: " + node.getDisplayName() + ". " + result.getRequestId());
+                    Log.v(TAG, "Message sent: " + path);
                 } else {
                     Log.v(TAG, "ERROR: failed to send Message");
-                    Toast.makeText(getApplicationContext(), "Connection to phone failed", Toast.LENGTH_LONG).show();
+                    // a toast needs the main thread
+                    runOnUiThread(() ->
+                            Toast.makeText(getApplicationContext(), "Connection to phone failed", Toast.LENGTH_LONG).show());
                 }
             }
         }).start();
