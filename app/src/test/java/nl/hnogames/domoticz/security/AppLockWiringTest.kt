@@ -111,6 +111,8 @@ class AppLockWiringTest {
         assertTrue("FLAG_ACTIVITY_NEW_TASK" !in cover)
         val unlocked = lock.substringAfter("fun unlocked() {").substringBefore("\n    }")
         assertTrue("hidden.toList().forEach(::reveal)" in unlocked)
+        // every lock screen closes with it
+        assertTrue("covers.toList().forEach { it.finish() }" in unlocked)
     }
 
     @Test
@@ -149,6 +151,9 @@ class AppLockWiringTest {
     @Test
     fun theHealthPermissionIsAnnouncedAsATrip() {
         assertTrue(Regex("it\\.launch\\(asked\\)[\\s\\S]{0,200}?AppLock\\.tripStarted\\(\\)")
+            .containsMatchIn(source("ui/sensors/SensorAccess.kt")))
+        // and ends with the answer, which can come without a screen
+        assertTrue(Regex("fun healthAnswered\\(granted: Set<String>\\) \\{[^}]*?AppLock\\.tripAnswered\\(\\)")
             .containsMatchIn(source("ui/sensors/SensorAccess.kt")))
     }
 

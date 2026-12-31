@@ -64,7 +64,7 @@ class SpeechLaunchTest {
         assertEquals(ShortcutChange.NONE, SpeechLaunch.shortcutChange(false, true, 1, false, false))
     }
 
-    @Test fun authPendingAlwaysWaits() {
+    @Test fun lockedAlwaysWaits() {
         for (fin in bools) for (w in bools) for (saved in bools) {
             val g = SpeechLaunch.gate(true, fin, w, true, saved, 0L)
             assertNotEquals(Gate.CHECK, g)

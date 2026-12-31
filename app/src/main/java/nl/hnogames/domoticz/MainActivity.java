@@ -2029,7 +2029,7 @@ public class MainActivity extends AppCompatAssistActivity {
                     }
                     mainState.getStartUp().openedOffline();
                     mConfigInfo = config;
-                        // a rotation keeps the list
+                    // a rotation keeps the list
                     if (!fullReload)
                         mainState.setConfig(config);
                     drawNavigationMenu(config);

@@ -61,6 +61,11 @@ class AppLockState(private val now: () -> Long, private val enabled: () -> Boole
         trip = true
     }
 
+    /** The answer of a trip is in. One which left the app has its allowance by now; else none was needed. */
+    fun tripAnswered() {
+        trip = false
+    }
+
     fun unlocked() {
         open = true
         screenOffAt = null

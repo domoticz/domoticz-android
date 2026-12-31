@@ -205,6 +205,8 @@ class SensorAccess(
     }
 
     private fun healthAnswered(granted: Set<String>) {
+        // it can come without a screen having opened
+        AppLock.tripAnswered()
         val read = hadRead || kind?.permission in granted
         val refused = !read || asked.none { it in granted }
         readings.expire()

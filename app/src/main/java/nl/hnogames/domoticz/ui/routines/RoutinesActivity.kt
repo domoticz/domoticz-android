@@ -36,8 +36,8 @@ object RoutinesOpenGate {
     fun fromIntent(asked: Boolean, flags: Int): Boolean = asked && flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
 
     @JvmStatic
-    fun open(pending: Boolean, finishing: Boolean, destroyed: Boolean, authPending: Boolean): Boolean =
-        pending && !finishing && !destroyed && !authPending
+    fun open(pending: Boolean, finishing: Boolean, destroyed: Boolean, locked: Boolean): Boolean =
+        pending && !finishing && !destroyed && !locked
 }
 
 /** Who may open the hub. */

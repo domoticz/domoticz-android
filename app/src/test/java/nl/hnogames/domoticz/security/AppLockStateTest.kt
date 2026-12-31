@@ -112,6 +112,24 @@ class AppLockStateTest {
     }
 
     @Test
+    fun aTripAnsweredWithoutLeavingIsNoTrip() {
+        unlockedInFront()
+        state.tripStarted()
+        state.tripAnswered()
+        assertTrue(lockedAfterAway(AppLockState.AWAY_MS))
+    }
+
+    @Test
+    fun anAnswerDoesNotShortenATripWhichIsRunning() {
+        unlockedInFront()
+        state.tripStarted()
+        state.stopped(exempt = false)
+        state.tripAnswered()
+        time += AppLockState.TRIP_MS - 1
+        assertFalse(state.isLocked())
+    }
+
+    @Test
     fun screenOffLocksAtOnce() {
         unlockedInFront()
         state.screenOff()

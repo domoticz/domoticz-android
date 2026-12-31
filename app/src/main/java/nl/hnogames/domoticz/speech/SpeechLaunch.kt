@@ -44,13 +44,13 @@ object SpeechLaunch {
         }
     }
 
-    /** When a pending listen request may open the sheet. A pending app lock always waits. */
+    /** When a pending listen request may open the sheet. A locked app always waits. */
     @JvmStatic
-    fun gate(pending: Boolean, finishing: Boolean, welcomeDone: Boolean, authPending: Boolean, stateSaved: Boolean, ageMs: Long): Gate = when {
+    fun gate(pending: Boolean, finishing: Boolean, welcomeDone: Boolean, locked: Boolean, stateSaved: Boolean, ageMs: Long): Gate = when {
         !pending -> Gate.NONE
         ageMs < 0 || ageMs > LISTEN_MAX_AGE_MS -> Gate.DROP
         finishing || !welcomeDone -> Gate.DROP
-        authPending || stateSaved -> Gate.WAIT
+        locked || stateSaved -> Gate.WAIT
         else -> Gate.CHECK
     }
 }

@@ -96,11 +96,11 @@ class RoutineQuestionTest {
         assertTrue(RoutinesOpenGate.fromIntent(true, Intent.FLAG_ACTIVITY_NEW_TASK))
         assertFalse(RoutinesOpenGate.fromIntent(true, Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
         assertFalse(RoutinesOpenGate.fromIntent(false, 0))
-        assertTrue(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = false, authPending = false))
-        assertFalse(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = false, authPending = true))
-        assertFalse(RoutinesOpenGate.open(pending = false, finishing = false, destroyed = false, authPending = false))
-        assertFalse(RoutinesOpenGate.open(pending = true, finishing = true, destroyed = false, authPending = false))
-        assertFalse(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = true, authPending = false))
+        assertTrue(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = false, locked = false))
+        assertFalse(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = false, locked = true))
+        assertFalse(RoutinesOpenGate.open(pending = false, finishing = false, destroyed = false, locked = false))
+        assertFalse(RoutinesOpenGate.open(pending = true, finishing = true, destroyed = false, locked = false))
+        assertFalse(RoutinesOpenGate.open(pending = true, finishing = false, destroyed = true, locked = false))
     }
 
     @Test fun whoCameFromTheNoticeSeesTheStateAlsoAfterTheStartersWereConverted() {

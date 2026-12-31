@@ -131,6 +131,10 @@ object AppLock {
     @Synchronized
     fun tripStarted() = state.tripStarted()
 
+    /** See [AppLockState.tripAnswered]. */
+    @Synchronized
+    fun tripAnswered() = state.tripAnswered()
+
     /** Also closes every lock screen: with two tasks each has its own. */
     @Synchronized
     fun unlocked() {
