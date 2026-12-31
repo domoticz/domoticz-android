@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Set;
 
 import nl.hnogames.domoticzapi.Domoticz;
+import nl.hnogames.domoticzapi.Utils.LoginVault;
+import nl.hnogames.domoticzapi.Utils.LoginVaults;
 import nl.hnogames.domoticzapi.Utils.SerializableManager;
 import nl.hnogames.domoticzapi.Utils.UsefulBits;
 
@@ -69,6 +71,11 @@ public class ServerInfo {
     private String SHARED_SERVER_ID;
     @Expose
     private String PIN_NAME;
+    /* The name a sealed login is bound to, and the sealed text while it is not opened: the passwords are then empty */
+    @Expose
+    private String LOGIN_ID;
+    @Expose
+    private String LOGIN_SEALED;
 
     /* Saved in a separate file because GSON can't serialize this */
     private ServerUpdateInfo serverUpdateInfo;
@@ -136,6 +143,7 @@ public class ServerInfo {
     }
 
     public void setRemoteServerPassword(String remoteServerPassword) {
+        typed(remoteServerPassword);
         REMOTE_SERVER_PASSWORD = remoteServerPassword;
     }
 
@@ -226,7 +234,67 @@ public class ServerInfo {
     }
 
     public void setLocalServerPassword(String localServerPassword) {
+        typed(localServerPassword);
         LOCAL_SERVER_PASSWORD = localServerPassword;
+    }
+
+    /** A password which is typed replaces a login which could not be opened. */
+    private void typed(String password) {
+        if (LOGIN_SEALED != null && !UsefulBits.isEmpty(password)) {
+            LOGIN_SEALED = null;
+            LOGIN_ID = null;
+        }
+    }
+
+    public String getLoginId() {
+        return LOGIN_ID;
+    }
+
+    public void setLoginId(String loginId) {
+        LOGIN_ID = loginId;
+    }
+
+    /** The sealed text of a login which is not opened, or null. */
+    public String getSealedLogin() {
+        return LOGIN_SEALED;
+    }
+
+    /** Takes a stored sealed text as it is. Call after the passwords are set: one in clear text counts instead. */
+    public void setSealedLogin(String sealed) {
+        if (UsefulBits.isEmpty(REMOTE_SERVER_PASSWORD) && UsefulBits.isEmpty(LOCAL_SERVER_PASSWORD))
+            LOGIN_SEALED = UsefulBits.isEmpty(sealed) ? null : sealed;
+    }
+
+    /** True while there is a password which cannot be read. */
+    public boolean hasUnreadableLogin() {
+        return LOGIN_SEALED != null;
+    }
+
+    /**
+     * Tries to read the sealed login; what cannot be read stays as it is.
+     *
+     * @return true when the passwords were read now
+     */
+    public boolean openLogin() {
+        LoginVault.Logins logins = readableLogin();
+        if (logins == null)
+            return false;
+        REMOTE_SERVER_PASSWORD = logins.remotePassword == null ? "" : logins.remotePassword;
+        LOCAL_SERVER_PASSWORD = logins.localPassword == null ? "" : logins.localPassword;
+        LOGIN_SEALED = null;
+        return true;
+    }
+
+    /** What {@link #openLogin()} would read, or null; changes nothing. */
+    public LoginVault.Logins readableLogin() {
+        String sealed = LOGIN_SEALED;
+        if (sealed == null)
+            return null;
+        LoginVault.Opened opened = LoginVaults.get().open("login:" + LOGIN_ID, sealed);
+        // a token is of a later version: nothing here can use it, so the text stays whole
+        if (opened.status != LoginVault.Status.OPENED || !UsefulBits.isEmpty(opened.logins.token))
+            return null;
+        return opened.logins;
     }
 
     public String getLocalServerUrl() {

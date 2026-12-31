@@ -186,4 +186,17 @@ class ConnectionTestRunTest {
         assertEquals("real", original.serverUniqueId)
         assertEquals("away-pw", original.remoteServerPassword)
     }
+
+    // so a refused test never counts as a login which cannot be read, and no code is asked for by that rule
+    @Test fun aTestOfAnUnreadableLoginTakesNoKeptTextAlong() {
+        val original = ServerInfo().apply {
+            serverName = "Home"
+            remoteServerUrl = "away.example.org"
+            remoteServerUsername = "away"
+            setSealedLogin("v1:1:00:00")
+        }
+        val server = testServer(ServerDraft.from(original), original, TestedAddress.REMOTE, "test")
+        assertFalse(server.hasUnreadableLogin())
+        assertTrue(original.hasUnreadableLogin())
+    }
 }

@@ -63,6 +63,9 @@ public class ServerUtil {
      */
     private boolean pinned = false;
 
+    /** False for a reader which only looks at names and addresses: sealed logins are then left closed. */
+    private boolean openLogins = true;
+
     /**
      * True when the last load of the persisted server list could not read all of it. A pinned save
      * must not write then.
@@ -218,7 +221,16 @@ public class ServerUtil {
         }
         if (!serverListDamaged)
             splitSharedIds(mServerList, mActiveServer, unreadableEntries);
+        takeListLoginId();
         seenActive = activeAsJson();
+    }
+
+    /** The copy of the server in use carries the login id of its entry. */
+    private void takeListLoginId() {
+        int i = activeIndex();
+        // a sealed text stays with the id it is bound to
+        if (i >= 0 && !mActiveServer.hasUnreadableLogin() && mServerList.get(i).getLoginId() != null)
+            mActiveServer.setLoginId(mServerList.get(i).getLoginId());
     }
 
     /**
@@ -354,7 +366,12 @@ public class ServerUtil {
      * nothing recovered. Null when the list holds no server that can be read.
      */
     public static StoredServers readStored(String list, String active) {
+        return readStored(list, active, false);
+    }
+
+    private static StoredServers readStored(String list, String active, boolean openLogins) {
         ServerUtil reader = new ServerUtil((SharedPreferences) null);
+        reader.openLogins = openLogins;
         List<ServerInfo> entries = new ArrayList<>();
         // the names are taken before the list gives a second entry of one name a suffix
         List<String[]> readable = new ArrayList<>();
@@ -397,10 +414,20 @@ public class ServerUtil {
         return json.isNull(key) ? null : String.valueOf(json.opt(key));
     }
 
+    /** The server in use in a comparable form. */
     private String activeAsJson() {
         if (mActiveServer != null)
             mActiveServer.getServerUniqueId(); // made on first use, which is not a change
-        return gson.toJson(mActiveServer);
+        return comparable(mActiveServer);
+    }
+
+    /** Without the login id: the same login sealed and in clear text is no change. */
+    private String comparable(ServerInfo server) {
+        if (server == null)
+            return gson.toJson(server);
+        ServerInfo copy = copyOf(server);
+        copy.setLoginId(null);
+        return gson.toJson(copy);
     }
 
     private ServerInfo readStoredActiveServer() {
@@ -433,7 +460,7 @@ public class ServerUtil {
             if (server == null)
                 return stored;
             server.getServerUniqueId();
-            return reader.gson.toJson(server);
+            return reader.comparable(server);
         } catch (JSONException e) {
             return stored;
         }
@@ -449,6 +476,7 @@ public class ServerUtil {
         try {
             JSONArray list = new JSONArray(stored);
             ServerUtil reader = new ServerUtil((SharedPreferences) null);
+            reader.openLogins = false;
             for (int i = 0; i < list.length(); i++) {
                 Object entry = list.opt(i);
                 if (entry instanceof JSONObject && reader.parseServer((JSONObject) entry) != null)
@@ -490,6 +518,11 @@ public class ServerUtil {
             server.setLocalServerDirectory(string(json, "LOCAL_SERVER_DIRECTORY"));
             server.setLocalServerSecure(bool(json, "LOCAL_SERVER_SECURE", false));
             server.setLocalServerAuthentication(bool(json, "LOCAL_SERVER_AUTHENTICATION_METHOD", false));
+            if (!json.isNull("LOGIN_ID"))
+                server.setLoginId(json.getString("LOGIN_ID"));
+            server.setSealedLogin(string(json, "LOGIN_SEALED"));
+            if (openLogins)
+                server.openLogin();
             if (!json.isNull("LOCAL_SERVER_SSID")) {
                 JSONArray jsonSSIDList = json.getJSONArray("LOCAL_SERVER_SSID");
                 List<String> ssidList = new ArrayList<>();
@@ -681,11 +714,12 @@ public class ServerUtil {
             editor = prefs.edit();
         String list = serializedList();
         seenActive = activeAsJson();
-        editor.putString(SERVER_PREFS_ACTIVE, seenActive)
+        String active = gson.toJson(mActiveServer);
+        editor.putString(SERVER_PREFS_ACTIVE, active)
                 .putString(SERVER_PREFS, list)
                 .apply();
         seenList = list;
-        seenStoredActive = seenActive;
+        seenStoredActive = active;
     }
 
     private String serializedList() {
@@ -755,6 +789,9 @@ public class ServerUtil {
                 server.setServerUniqueId(UUID.randomUUID().toString());
             server.setSharedIdentity(null, null);
             ServerInfo added = copyOf(server);
+            // a copy gets a login id of its own, except where the sealed text is bound to the one it has
+            if (!added.hasUnreadableLogin())
+                added.setLoginId(null);
             mServerList.add(added);
             if (!isPlaceholder(server))
                 dropPlaceholders(added);
@@ -780,7 +817,8 @@ public class ServerUtil {
     private static boolean isPlaceholder(ServerInfo s) {
         for (String typed : new String[]{s.getServerName(), s.getRemoteServerUrl(), s.getRemoteServerDirectory(),
                 s.getRemoteServerUsername(), s.getRemoteServerPassword(), s.getLocalServerUrl(),
-                s.getLocalServerDirectory(), s.getLocalServerUsername(), s.getLocalServerPassword()})
+                s.getLocalServerDirectory(), s.getLocalServerUsername(), s.getLocalServerPassword(),
+                s.getSealedLogin()})
             if (!UsefulBits.isEmpty(typed))
                 return false;
         return s.getLocalServerSsid() == null || s.getLocalServerSsid().isEmpty();
@@ -820,6 +858,9 @@ public class ServerUtil {
             edited.setServerUniqueId(current.getServerUniqueId());
             edited.setSharedIdentity(current.getSharedServerId(), current.getPinName());
             edited.setEnabled(current.isEnabled());
+            // a sealed text stays with its own id, and a password typed over one gets a new id
+            if (!edited.hasUnreadableLogin() && !current.hasUnreadableLogin())
+                edited.setLoginId(current.getLoginId());
             // a stored cookie is for that name, address and login alone
             if (!sessionTarget(current).equals(sessionTarget(edited))) {
                 forgetSession(current.getServerName());
@@ -877,8 +918,8 @@ public class ServerUtil {
         Set<String> stale = new HashSet<>();
         if (Objects.equals(oldList, newList) && Objects.equals(oldActive, newActive))
             return stale;
-        StoredServers before = readStored(oldList, oldActive);
-        StoredServers after = readStored(newList, newActive);
+        StoredServers before = readStored(oldList, oldActive, true);
+        StoredServers after = readStored(newList, newActive, true);
         if (before == null || after == null) {
             for (String key : stored)
                 if (SessionUtil.isSessionKey(key))
@@ -918,7 +959,8 @@ public class ServerUtil {
                 s.getRemoteServerDirectory(), s.getRemoteServerSecure(), s.getRemoteServerUsername(),
                 s.getRemoteServerPassword(), s.getIsLocalServerAddressDifferent(), s.getUseOnlyLocal(),
                 s.getLocalServerUrl(), s.getLocalServerPort(), s.getLocalServerDirectory(),
-                s.getLocalServerSecure(), s.getLocalServerUsername(), s.getLocalServerPassword());
+                s.getLocalServerSecure(), s.getLocalServerUsername(), s.getLocalServerPassword(),
+                s.getSealedLogin());
     }
 
     /**
@@ -1019,6 +1061,20 @@ public class ServerUtil {
         if (mActiveServer == null)
             mActiveServer = new ServerInfo();
         return mActiveServer;
+    }
+
+    /** Reads the login of the server in use once more, when it could not be read before. Stores nothing. */
+    public void openActiveLogin() {
+        ServerInfo active = mActiveServer;
+        // the keys are asked before the lock is taken; what was read is remembered
+        if (active == null || active.readableLogin() == null)
+            return;
+        synchronized (LOCK) {
+            // reading it is not a change of this instance
+            boolean unchanged = activeAsJson().equals(seenActive);
+            if (active.openLogin() && unchanged && active == mActiveServer)
+                seenActive = activeAsJson();
+        }
     }
 
     /**

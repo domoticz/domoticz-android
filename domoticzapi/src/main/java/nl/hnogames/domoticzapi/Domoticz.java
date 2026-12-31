@@ -370,6 +370,8 @@ public class Domoticz {
         if (credential.equals(Authentication.USERNAME)
                 || credential.equals(Authentication.PASSWORD)) {
 
+            // a login which could not be read is tried again, so an instance which lives long recovers
+            getServerUtil().openActiveLogin();
             String username, password;
             if (isUserOnLocalWifi()) {
                 username = getServerUtil().getActiveServer().getLocalServerUsername();
@@ -682,6 +684,12 @@ public class Domoticz {
         final boolean mayLogIn = login().mayLogIn();
         if (mayLogIn && refused && signedInSince(attempt.cookie())) {
             resend.run();
+            return;
+        }
+        // there is no password to log in with, and a code would not replace it: nobody is asked for one
+        if (refused && getServerUtil().getActiveServer().hasUnreadableLogin()) {
+            if (parser != null)
+                parser.onError(new SignInNeededException());
             return;
         }
         TwoFactor.OnFailure next = TwoFactor.onFailure(mSessionUtil.getSecondFactor(server), refused);
