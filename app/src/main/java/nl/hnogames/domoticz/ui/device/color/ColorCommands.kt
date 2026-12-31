@@ -7,6 +7,7 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.ui.Haptics
 import nl.hnogames.domoticz.ui.PasswordDialog
 import nl.hnogames.domoticz.ui.device.DeviceJson
 import nl.hnogames.domoticz.ui.message.CommandAnswer
@@ -81,7 +82,7 @@ class ColorCommands(
     /**
      * Sets the dim level [raw] (on the device's own scale) of [device], the way the cards do (switches, dim level). A
      * protected device asks for its password when [password] is null. A refusal or an error puts the old state back and
-     * is reported to [outcome] first; a success refreshes the device and is announced when nobody showed it.
+     * is reported to [outcome] first; a success refreshes the device and gives a short vibration when nobody showed it.
      */
     fun level(device: DevicesInfo, raw: Int, password: String?, outcome: ColorOutcome? = null) {
         if (device.isProtected && password == null) {
@@ -93,9 +94,7 @@ class ColorCommands(
             object : CommandAnswer() {
                 override fun taken(result: String) {
                     sync()?.refreshDevice(device.idx)
-                    if (outcome == null || !outcome.onResult(true, "")) {
-                        announce(context.getString(R.string.color_brightness) + ": " + device.name)
-                    }
+                    if (outcome == null || !outcome.onResult(true, "")) Haptics.confirm(anchor())
                 }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome, true)
@@ -103,27 +102,27 @@ class ColorCommands(
     }
 
     fun night(device: DevicesInfo, outcome: ColorOutcome? = null) =
-        light(device, DomoticzValues.Json.Url.Set.NIGHTLIGHT, R.string.switch_night, outcome)
+        light(device, DomoticzValues.Json.Url.Set.NIGHTLIGHT, outcome)
 
     fun full(device: DevicesInfo, outcome: ColorOutcome? = null) =
-        light(device, DomoticzValues.Json.Url.Set.FULLLIGHT, R.string.switch_full, outcome)
+        light(device, DomoticzValues.Json.Url.Set.FULLLIGHT, outcome)
 
-    private fun light(device: DevicesInfo, jsonUrl: Int, label: Int, outcome: ColorOutcome?) {
+    private fun light(device: DevicesInfo, jsonUrl: Int, outcome: ColorOutcome?) {
         if (device.isProtected) {
-            withPassword { password -> sendLight(device, jsonUrl, label, password, outcome) }
+            withPassword { password -> sendLight(device, jsonUrl, password, outcome) }
         } else {
-            sendLight(device, jsonUrl, label, null, outcome)
+            sendLight(device, jsonUrl, null, outcome)
         }
     }
 
-    private fun sendLight(device: DevicesInfo, jsonUrl: Int, label: Int, password: String?, outcome: ColorOutcome?) {
+    private fun sendLight(device: DevicesInfo, jsonUrl: Int, password: String?, outcome: ColorOutcome?) {
         sync()?.previewColor(device.idx, ColorValue.Kelvin(DeviceJson.NEUTRAL_KELVIN))
         StaticHelper.getDomoticz(context).setAction(
             device.idx, jsonUrl, DomoticzValues.Device.Switch.Action.ON, 0, password,
             object : CommandAnswer() {
                 override fun taken(result: String) {
                     sync()?.refreshDevice(device.idx)
-                    if (outcome == null || !outcome.onResult(true, "")) announce(context.getString(label) + ": " + device.name)
+                    if (outcome == null || !outcome.onResult(true, "")) Haptics.confirm(anchor())
                 }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure, outcome)
@@ -189,7 +188,7 @@ class ColorCommands(
                 if (step == ColorRecord.Step.RECORD) runCatching { RecentColorStore.of(context, server).add(value) }
                 sync()?.refreshDevice(device.idx)
                 if (outcome == null || !outcome.onResult(true, "")) {
-                    announce(context.getString(R.string.color_set) + ": " + device.name, R.string.color_set)
+                    Haptics.taken(activity(), anchor(), context.getString(R.string.color_set))
                 }
             }
 
@@ -216,12 +215,6 @@ class ColorCommands(
         UsefulBits.showSnackbar(context, anchor(), resId, Snackbar.LENGTH_SHORT)
         val host = activity()
         if (host is MainActivity) host.Talk(resId)
-    }
-
-    private fun announce(text: String, spoken: Int = 0) {
-        UsefulBits.showSnackbar(context, anchor(), text, Snackbar.LENGTH_SHORT)
-        val host = activity()
-        if (host is MainActivity && spoken != 0) host.Talk(spoken)
     }
 
     companion object {

@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import nl.hnogames.domoticz.MainActivity;
+import nl.hnogames.domoticz.ui.Haptics;
 import nl.hnogames.domoticz.ui.message.CommandAnswer;
 import nl.hnogames.domoticz.ui.message.CommandFailure;
 import nl.hnogames.domoticz.ui.message.CommandFailures;
@@ -435,15 +436,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         if (adapter != null)
             adapter.setFavorite(DeviceCardModels.keyOf(mSwitch), isFavorite);
 
-        if (isFavorite) {
-            UsefulBits.showSnackbar(mContext, frameLayout, mSwitch.getName() + " " + mContext.getString(R.string.favorite_added), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.favorite_added);
-        } else {
-            UsefulBits.showSnackbar(mContext, frameLayout, mSwitch.getName() + " " + mContext.getString(R.string.favorite_removed), Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.favorite_removed);
-        }
 
         int jsonAction;
         int jsonUrl = DomoticzValues.Json.Url.Set.FAVORITE;
@@ -458,6 +450,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         StaticHelper.getDomoticz(mContext).setAction(mSwitch.getIdx(), jsonUrl, jsonAction, 0, null, new CommandAnswer() {
             @Override
             protected void taken(String result) {
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(isFavorite ? R.string.favorite_added : R.string.favorite_removed));
                 successHandling(result, false);
                 mSwitch.setFavoriteBoolean(isFavorite);
                 // the list may hold a newer object than mSwitch after a refresh
@@ -510,15 +503,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     private void toggleSwitch(DevicesInfo clickedSwitch, boolean checked, final String password) {
-        if (checked) {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_on);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_on) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-        } else {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_off);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_off) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-        }
         int idx = clickedSwitch.getIdx();
         if (clickedSwitch.getIdx() > 0) {
             int jsonAction;
@@ -534,6 +518,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
                 @Override
                 protected void taken(String result) {
+                    Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off));
                     successHandling(result, false);
                     DeviceStateUpdater.applySwitch(clickedSwitch, checked);
                     refreshCard(clickedSwitch);
@@ -578,15 +563,6 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
     }
 
     private void toggleButton(DevicesInfo clickedSwitch, boolean checked, final String password) {
-        if (checked) {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_on);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_on) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-        } else {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_off);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_off) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-        }
 
         int idx = clickedSwitch.getIdx();
         int jsonAction;
@@ -605,6 +581,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         StaticHelper.getDomoticz(mContext).setAction(idx, jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(checked ? R.string.switch_on : R.string.switch_off));
                 successHandling(result, false);
                 if (isScene)
                         DeviceStateUpdater.applySwitch(clickedSwitch, checked);
@@ -794,9 +771,7 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
                 new CommandAnswer() {
             @Override
             protected void taken(String result) {
-                UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.state_set) + ": " + device.getName(), Snackbar.LENGTH_SHORT);
-                if (getActivity() instanceof MainActivity)
-                    ((MainActivity) getActivity()).Talk(R.string.state_set);
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(R.string.state_set));
                 processDashboard();
             }
 
@@ -845,15 +820,13 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
         final DeviceStateUpdater.Snapshot previous = DeviceStateUpdater.applyBlind(clickedSwitch, jsonAction);
         final int messageRes = BlindActions.isUp(jsonAction) ? R.string.blind_up
                 : BlindActions.isDown(jsonAction) ? R.string.blind_down : R.string.blind_stop;
-        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(messageRes) + ": " + clickedSwitch.getName(), Snackbar.LENGTH_SHORT);
-        if (getActivity() instanceof MainActivity)
-            ((MainActivity) getActivity()).Talk(messageRes);
         refreshCard(clickedSwitch);
 
         int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
         StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(messageRes));
                 successHandling(result, false);
                 refreshCard(clickedSwitch);
             }
@@ -927,17 +900,15 @@ public class Dashboard extends DomoticzDashboardFragment implements DomoticzFrag
             String text = String.format(mContext.getString(R.string.set_level_switch),
                     clickedSwitch.getName(),
                     !selector ? (value) : ((value) / 10) + 1);
-            UsefulBits.showSnackbar(mContext, frameLayout, text, Snackbar.LENGTH_SHORT);
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(text);
             int jsonUrl = DomoticzValues.Json.Url.Set.SWITCHES;
             int jsonAction = DomoticzValues.Device.Dimmer.Action.DIM_LEVEL;
 
             StaticHelper.getDomoticz(mContext).setAction(clickedSwitch.getIdx(), jsonUrl, jsonAction, !selector ? (value) : (value) + 10, password, new CommandAnswer() {
                 @Override
                 protected void taken(String result) {
-                                            successHandling(result, false);
-                                            // what the server now has, so the card keeps what the user set
+                    Haptics.taken(getActivity(), frameLayout, text);
+                    successHandling(result, false);
+                    // what the server now has, so the card keeps what the user set
                     if (selector) {
                         DeviceStateUpdater.applySelector(clickedSwitch, value + 10, AndroidLabelSource.INSTANCE);
                     } else {

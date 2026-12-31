@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Encenent l\'interruptor</string>
     <string name="switch_off">Apagant l\'interruptor</string>
-    <string name="switch_night">Canvia a llum de nit</string>
-    <string name="switch_full">Canvia a llum plena</string>
     <string name="blind_up">Pujant cortines</string>
     <string name="blind_down">Baixant cortines</string>
     <string name="blind_stop">Atura cortines</string>

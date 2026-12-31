@@ -68,4 +68,21 @@ class MessageWiringTest {
         assertTrue(Regex("""if \(last\.owner !== activity\) return\s+shown = null""").containsMatchIn(messages))
         assertTrue(Regex("""if \(last\.owner !== sheet\) return\s+shown = null""").containsMatchIn(messages))
     }
+
+    /** A command which worked is shown by its card and felt, not told in a message ahead of the answer. */
+    @Test
+    fun noCommandIsEchoedInAMessage() {
+        val echo = Regex("R\\.string\\.(switch_on|switch_off|blind_|set_level_switch|favorite_added|favorite_removed|state_set)")
+        val pages = listOf(
+            "fragments/Switches.java", "fragments/Dashboard.java", "fragments/Plan.java", "fragments/Scenes.java",
+            "fragments/SensorCardsFragment.kt", "ui/device/color/ColorCommands.kt"
+        )
+        for (page in pages) {
+            val source = source(page)
+            val told = source.lines().filter { it.contains("showSnackbar(") && echo.containsMatchIn(it) }
+            assertTrue("$page $told", told.isEmpty())
+            assertTrue(page, source.contains("Haptics."))
+        }
+        assertFalse(source("ui/device/color/ColorCommands.kt").contains("fun announce("))
+    }
 }

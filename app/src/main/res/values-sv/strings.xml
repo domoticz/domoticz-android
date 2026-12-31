@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Slår på brytare</string>
     <string name="switch_off">Slår av brytare</string>
-    <string name="switch_night">Växla om till nattljus</string>
-    <string name="switch_full">Växla om till fullt ljus</string>
     <string name="blind_up">Rullar upp rullgardinen</string>
     <string name="blind_down">Rullar ner rullgardinen</string>
     <string name="blind_stop">Stoppa rullgardinen</string>

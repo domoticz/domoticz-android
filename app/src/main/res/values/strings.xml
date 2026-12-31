@@ -136,8 +136,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Turning switch on</string>
     <string name="switch_off">Turning switch off</string>
-    <string name="switch_night">Turning switch to night light</string>
-    <string name="switch_full">Turning switch to full light</string>
     <string name="blind_up">Turning blind up</string>
     <string name="blind_down">Turning blind down</string>
     <string name="blind_stop">Stop blind</string>

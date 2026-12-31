@@ -6,6 +6,7 @@ import android.view.View
 import androidx.annotation.StringRes
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
+import nl.hnogames.domoticz.ui.Haptics
 import nl.hnogames.domoticz.ui.device.KeySource
 import nl.hnogames.domoticz.ui.device.card.DeviceCardModels
 import nl.hnogames.domoticz.ui.device.color.ColorDeviceSync
@@ -36,6 +37,7 @@ object CommandFailures {
             text, MessageKind.ERROR, long = true, generic = context.getString(R.string.server_error_no_message)
         )
         AppMessages.show(context, message, anchor)
+        Haptics.reject(anchor)
         if (host is MainActivity) host.Talk(text)
     }
 

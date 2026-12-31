@@ -74,8 +74,6 @@
     <string name="remove_last_server">Poslední server v seznamu nelze odebrat.</string>
     <string name="switch_on">Zapnout přepínač</string>
     <string name="switch_off">Vypnout přepínač</string>
-    <string name="switch_night">Otáčením přepínače na noční světlo</string>
-    <string name="switch_full">Otáčením přepínače do plného světla</string>
     <string name="blind_up">Vytáhnout žaluzie</string>
     <string name="blind_down">Stáhnout žaluzie</string>
     <string name="blind_stop">Zastavit žaluzie</string>

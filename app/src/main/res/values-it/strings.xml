@@ -74,8 +74,6 @@
     <string name="remove_last_server">Non è possibile rimuovere l\'ultimo server nella lista.</string>
     <string name="switch_on">Interruttore on</string>
     <string name="switch_off">Interruttore off</string>
-    <string name="switch_night">Commutazione alla luce notturna</string>
-    <string name="switch_full">Commutatore di commutazione a luce piena</string>
     <string name="blind_up">Tapparella su</string>
     <string name="blind_down">Tapparella giu</string>
     <string name="blind_stop">Ferma la tapparella</string>

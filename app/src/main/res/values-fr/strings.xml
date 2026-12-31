@@ -74,8 +74,6 @@
     <string name="remove_last_server">Vous ne pouvez pas supprimer le dernier serveur de la liste. </string>
     <string name="switch_on">Allumer</string>
     <string name="switch_off">Éteindre</string>
-    <string name="switch_night">Basculer vers la lumière nocturne</string>
-    <string name="switch_full">Allumer en pleine lumière</string>
     <string name="blind_up">Ouvrir les stores</string>
     <string name="blind_down">Fermer les stores</string>
     <string name="blind_stop">Arrêter les stores</string>

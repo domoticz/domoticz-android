@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">打开开关</string>
     <string name="switch_off">关闭开关</string>
-    <string name="switch_night">Turning switch to night light</string>
-    <string name="switch_full">Turning switch to full light</string>
     <string name="blind_up">打开百叶窗</string>
     <string name="blind_down">关闭百叶窗</string>
     <string name="blind_stop">停止百叶窗</string>

@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Kytkin päälle</string>
     <string name="switch_off">Kytkin pois päältä</string>
-    <string name="switch_night">Turning switch to night light</string>
-    <string name="switch_full">Turning switch to full light</string>
     <string name="blind_up">Kaihdin ylös</string>
     <string name="blind_down">Kaihdin alas</string>
     <string name="blind_stop">Pysäytä kaihdin</string>

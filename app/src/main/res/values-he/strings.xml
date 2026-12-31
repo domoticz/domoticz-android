@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">הפעלת מתג</string>
     <string name="switch_off">כיבוי מתג</string>
-    <string name="switch_night">Turning switch to night light</string>
-    <string name="switch_full">Turning switch to full light</string>
     <string name="blind_up">הרמת תריס</string>
     <string name="blind_down">הורדת תריס</string>
     <string name="blind_stop">עצירת תריס</string>

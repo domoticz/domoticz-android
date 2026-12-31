@@ -74,8 +74,6 @@
     <string name="remove_last_server">Nie można usunąć ostatniego serwera z listy.</string>
     <string name="switch_on">Przełącznik przełączony na wł.</string>
     <string name="switch_off">Przełącznik przełączony na wył.</string>
-    <string name="switch_night">Przełącz na światło nocne</string>
-    <string name="switch_full">Przełącz na światło pełne</string>
     <string name="blind_up">Przełaczenie na odsłanianie rolety</string>
     <string name="blind_down">Przełaczenie na zasłanianie rolety</string>
     <string name="blind_stop">Zatrzymaj roletę</string>

@@ -74,8 +74,6 @@
     <string name="remove_last_server">Ви не можете видалити останній сервер зі списку.</string>
     <string name="switch_on">Перемикач ввімкнено</string>
     <string name="switch_off">Перемикач вимкнено</string>
-    <string name="switch_night">Переведення вимикача у нічне освітлення</string>
-    <string name="switch_full">Переведення вимикача у повне освітлення</string>
     <string name="blind_up">Жалюзі вгору</string>
     <string name="blind_down">Жалюзі вниз</string>
     <string name="blind_stop">Жалюзі вгору</string>

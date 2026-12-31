@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Включение переключателя</string>
     <string name="switch_off">Выключение переключателя</string>
-    <string name="switch_night">Переключить в ночной свет</string>
-    <string name="switch_full">Переключить в полный свет</string>
     <string name="blind_up">Поднять занавески</string>
     <string name="blind_down">Опустить занавески</string>
     <string name="blind_stop">Остановить занавески</string>

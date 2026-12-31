@@ -74,8 +74,6 @@
     <string name="remove_last_server">Nem törölheti az utolsó szervert a listáról.</string>
     <string name="switch_on">Kapcsoló bekapcsolása</string>
     <string name="switch_off">Kapcsoló kikapcsolása</string>
-    <string name="switch_night">Kapcsolás éjszakai fényre</string>
-    <string name="switch_full">Kapcsolás teljes fényerőre</string>
     <string name="blind_up">Redőny felhúzása</string>
     <string name="blind_down">Redőny leengedése</string>
     <string name="blind_stop">Redőny megállítása</string>

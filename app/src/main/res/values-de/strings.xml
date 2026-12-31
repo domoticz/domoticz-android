@@ -74,8 +74,6 @@
     <string name="remove_last_server">Du kannst den letzten Server in der Liste nicht löschen</string>
     <string name="switch_on">Schalte ein</string>
     <string name="switch_off">Schalte aus</string>
-    <string name="switch_night">Auf Nachtlicht umschalten</string>
-    <string name="switch_full">Auf Volllicht umschalten</string>
     <string name="blind_up">Ziehe Vorhang hoch</string>
     <string name="blind_down">Lasse Vorhang herunter</string>
     <string name="blind_stop">Halte Vorhang an</string>

@@ -74,8 +74,6 @@
     <string name="remove_last_server">No se puede eliminar el último servidor de la lista.</string>
     <string name="switch_on">Encender el interruptor</string>
     <string name="switch_off">Apagar el interruptor</string>
-    <string name="switch_night">Interruptor para luz de noche</string>
-    <string name="switch_full">Interruptor para luz a plena potencia</string>
     <string name="blind_up">Subir persianas</string>
     <string name="blind_down">Bajar persianas</string>
     <string name="blind_stop">Parar persianas</string>

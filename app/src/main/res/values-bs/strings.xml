@@ -74,8 +74,6 @@
     <string name="remove_last_server">Ne možete ukloniti zadnji server s popisa.</string>
     <string name="switch_on">Uključi prekidač</string>
     <string name="switch_off">Isključi prekidač</string>
-    <string name="switch_night">Prebacivanje na noćno svjetlo</string>
-    <string name="switch_full">Prebacivanje na puno svjetlo</string>
     <string name="blind_up">Podigni zavjese</string>
     <string name="blind_down">Spusti zavjese</string>
     <string name="blind_stop">Zaustavi zavjese</string>

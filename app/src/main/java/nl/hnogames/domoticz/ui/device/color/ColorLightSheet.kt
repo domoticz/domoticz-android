@@ -1,12 +1,11 @@
 package nl.hnogames.domoticz.ui.device.color
 
+import nl.hnogames.domoticz.ui.Haptics
 import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.AppMessages
 import nl.hnogames.domoticz.ui.message.MessageKind
 import android.content.DialogInterface
-import android.os.Build
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -274,7 +273,7 @@ class ColorLightSheet : AppBottomSheet() {
     private fun behavior() = (dialog as? BottomSheetDialog)?.behavior
 
     private fun confirm(root: View) {
-        root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.KEYBOARD_TAP)
+        Haptics.confirm(root)
         showResult(root, getString(R.string.color_applied))
         // the value is recorded by now: it is a chip of its own
         refreshChips?.invoke()
@@ -288,7 +287,7 @@ class ColorLightSheet : AppBottomSheet() {
     }
 
     private fun reject(root: View, reason: String, brightness: Boolean = false) {
-        root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.KEYBOARD_TAP)
+        Haptics.reject(root)
         val text = when {
             brightness && reason.isEmpty() -> getString(R.string.error_brightness)
             brightness -> getString(R.string.error_brightness_reason, reason)

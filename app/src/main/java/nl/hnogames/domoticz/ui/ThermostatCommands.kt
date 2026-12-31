@@ -87,7 +87,10 @@ class ThermostatCommands(
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.TEMP, action, value, password,
             object : CommandAnswer() {
-                override fun taken(result: String) = onSent(result)
+                override fun taken(result: String) {
+                    Haptics.confirm(anchor())
+                    onSent(result)
+                }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
@@ -99,7 +102,10 @@ class ThermostatCommands(
         StaticHelper.getDomoticz(context).setDeviceUsed(
             device.idx, device.name, device.description, params,
             object : CommandAnswer() {
-                override fun taken(result: String) = onSent(result)
+                override fun taken(result: String) {
+                    Haptics.confirm(anchor())
+                    onSent(result)
+                }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })
@@ -109,7 +115,10 @@ class ThermostatCommands(
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.THERMOSTAT, DomoticzValues.Device.Thermostat.Action.TMODE, mode, password,
             object : CommandAnswer() {
-                override fun taken(result: String) = onSent(result)
+                override fun taken(result: String) {
+                    Haptics.confirm(anchor())
+                    onSent(result)
+                }
 
                 override fun failed(failure: CommandFailure) = commandFailed(device, failure)
             })

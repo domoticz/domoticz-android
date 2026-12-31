@@ -21,6 +21,7 @@ import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener
 import nl.hnogames.domoticz.interfaces.switchesClickListener
+import nl.hnogames.domoticz.ui.Haptics
 import nl.hnogames.domoticz.ui.message.CommandAnswer
 import nl.hnogames.domoticz.ui.message.CommandFailure
 import nl.hnogames.domoticz.ui.message.CommandFailures
@@ -303,15 +304,15 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
         addDebugText("Set idx ${device.idx} favorite to $isFavorite")
         // show the new state at once; reverted when the server does not take it
         adapter?.setFavorite(DeviceCardModels.keyOf(device), isFavorite)
-        val shown = context.getString(if (isFavorite) R.string.favorite_added else R.string.favorite_removed)
-        UsefulBits.showSnackbar(context, frameLayout, "${device.name} $shown", Snackbar.LENGTH_SHORT)
-        (activity as? MainActivity)?.Talk(if (isFavorite) R.string.favorite_added else R.string.favorite_removed)
-
         val action = if (isFavorite) DomoticzValues.Device.Favorite.ON else DomoticzValues.Device.Favorite.OFF
         StaticHelper.getDomoticz(context).setAction(
             device.idx, DomoticzValues.Json.Url.Set.FAVORITE, action, 0, null,
             object : CommandAnswer() {
                 override fun taken(result: String) {
+                    Haptics.taken(
+                        activity, frameLayout,
+                        context.getString(if (isFavorite) R.string.favorite_added else R.string.favorite_removed)
+                    )
                     successHandling(result, false)
                     device.favoriteBoolean = isFavorite
                     // the list may hold a newer object than device after a refresh

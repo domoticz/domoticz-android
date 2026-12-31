@@ -26,6 +26,7 @@ import nl.hnogames.domoticz.app.DomoticzRecyclerFragment;
 import nl.hnogames.domoticz.helpers.SimpleItemTouchHelperCallback;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
+import nl.hnogames.domoticz.ui.Haptics;
 import nl.hnogames.domoticz.ui.message.CommandAnswer;
 import nl.hnogames.domoticz.ui.message.CommandFailure;
 import nl.hnogames.domoticz.ui.message.CommandFailures;
@@ -287,15 +288,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         if (adapter != null)
             adapter.setFavorite(mSceneInfo.getIdx(), isFavorite);
 
-        if (isFavorite) {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.favorite_added);
-            UsefulBits.showSnackbar(mContext, frameLayout, mSceneInfo.getName() + " " + mContext.getString(R.string.favorite_added), Snackbar.LENGTH_SHORT);
-        } else {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.favorite_removed);
-            UsefulBits.showSnackbar(mContext, frameLayout, mSceneInfo.getName() + " " + mContext.getString(R.string.favorite_removed), Snackbar.LENGTH_SHORT);
-        }
 
         int jsonAction;
         int jsonUrl = DomoticzValues.Json.Url.Set.SCENEFAVORITE;
@@ -306,6 +298,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         StaticHelper.getDomoticz(mContext).setAction(mSceneInfo.getIdx(), jsonUrl, jsonAction, 0, null, new CommandAnswer() {
             @Override
             protected void taken(String result) {
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(isFavorite ? R.string.favorite_added : R.string.favorite_removed));
                 successHandling(result, false);
                 mSceneInfo.setFavoriteBoolean(isFavorite);
             }
@@ -376,15 +369,6 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     }
 
     public void setScene(SceneInfo clickedScene, boolean action, String password) {
-        if (action) {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_on);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_on) + ": " + clickedScene.getName(), Snackbar.LENGTH_SHORT);
-        } else {
-            if (getActivity() instanceof MainActivity)
-                ((MainActivity) getActivity()).Talk(R.string.switch_off);
-            UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.switch_off) + ": " + clickedScene.getName(), Snackbar.LENGTH_SHORT);
-        }
 
         int jsonAction;
         int jsonUrl = DomoticzValues.Json.Url.Set.SCENES;
@@ -395,6 +379,7 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
         StaticHelper.getDomoticz(mContext).setAction(clickedScene.getIdx(), jsonUrl, jsonAction, 0, password, new CommandAnswer() {
             @Override
             protected void taken(String result) {
+                Haptics.taken(getActivity(), frameLayout, mContext.getString(action ? R.string.switch_on : R.string.switch_off));
                 processScenes();
             }
 

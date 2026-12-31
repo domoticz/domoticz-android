@@ -74,8 +74,6 @@
     <string name="remove_last_server">You can\'t remove the last server in the list.</string>
     <string name="switch_on">Tænder switch</string>
     <string name="switch_off">Slukker switch</string>
-    <string name="switch_night">Turning switch to night light</string>
-    <string name="switch_full">Turning switch to full light</string>
     <string name="blind_up">Ruller persienner op</string>
     <string name="blind_down">Ruller persienner ned</string>
     <string name="blind_stop">Stop persienner</string>
