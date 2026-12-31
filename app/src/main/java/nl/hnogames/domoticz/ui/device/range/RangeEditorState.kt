@@ -24,6 +24,11 @@ class RangeEditorState(initial: List<RangeStop>) {
         if (index in _rows.indices) _rows.removeAt(index)
     }
 
+    /** Puts a removed row back at its old place. */
+    fun insert(index: Int, row: RangeRow) {
+        _rows.add(index.coerceIn(0, _rows.size), row)
+    }
+
     fun update(index: Int, row: RangeRow) {
         if (index in _rows.indices) _rows[index] = row
     }

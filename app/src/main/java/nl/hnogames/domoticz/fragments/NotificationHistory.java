@@ -13,6 +13,7 @@ import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.lifecycle.ViewModelProvider;
 import androidx.appcompat.widget.SearchView;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.view.MenuItemCompat;
@@ -37,6 +38,9 @@ import nl.hnogames.domoticzapi.Containers.ConfigInfo;
 import nl.hnogames.domoticzapi.Containers.NotificationTypeInfo;
 import nl.hnogames.domoticzapi.Containers.UserInfo;
 import nl.hnogames.domoticzapi.Domoticz;
+import nl.hnogames.domoticz.ui.message.UndoBar;
+import nl.hnogames.domoticz.ui.message.UndoSlot;
+import nl.hnogames.domoticz.ui.message.UndoViewModel;
 import nl.hnogames.domoticzapi.Interfaces.NotificationTypesReceiver;
 import nl.hnogames.domoticzapi.Interfaces.SendNotificationReceiver;
 
@@ -79,7 +83,27 @@ public class NotificationHistory extends Fragment {
         });
 
         CreateList(notifications);
+        // after a rotation the offer to undo a clear is made again
+        root.post(this::offerUndo);
         return root;
+    }
+
+    private UndoSlot undoSlot() {
+        // of the activity: it makes a new fragment each time it is made
+        return new ViewModelProvider(requireActivity()).get("undo_history", UndoViewModel.class).getSlot();
+    }
+
+    private void offerUndo() {
+        if (!isAdded() || coordinatorLayout == null)
+            return;
+        Object offered = undoSlot().peek();
+        if (!(offered instanceof SharedPrefUtil.ClearedNotifications))
+            return;
+        UndoBar.show(coordinatorLayout, context.getString(R.string.notification_history_cleared), undoSlot(), () -> {
+            mSharedPrefs.restoreNotifications((SharedPrefUtil.ClearedNotifications) offered);
+            notifications = mSharedPrefs.getLoggedNotifications();
+            CreateList(notifications);
+        });
     }
 
     private void CreateList(List<NotificationInfo> n) {
@@ -160,8 +184,13 @@ public class NotificationHistory extends Fragment {
                 getActivity().finish();
             return true;
         } else if (itemId == R.id.delete) {
-            mSharedPrefs.clearPreviousNotification();
+            SharedPrefUtil.ClearedNotifications cleared = mSharedPrefs.clearPreviousNotification();
+            notifications = null;
             CreateList(null);
+            if (!cleared.isEmpty()) {
+                undoSlot().put(cleared);
+                offerUndo();
+            }
             return true;
         } else if (itemId == R.id.action_add) {
             SendNotificationDialog dialog = new SendNotificationDialog(context, mNotificationTypes);

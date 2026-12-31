@@ -8,6 +8,8 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.view.View;
 
+import androidx.core.util.Consumer;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -22,6 +24,13 @@ import nl.hnogames.domoticz.helpers.MarginItemDecoration;
 import nl.hnogames.domoticz.helpers.StaticHelper;
 import nl.hnogames.domoticz.interfaces.DomoticzFragmentListener;
 import nl.hnogames.domoticz.interfaces.UserVariablesClickListener;
+import nl.hnogames.domoticz.ui.message.AppMessage;
+import nl.hnogames.domoticz.ui.message.AppMessages;
+import nl.hnogames.domoticz.ui.message.MessageKind;
+import nl.hnogames.domoticz.ui.message.UndoBar;
+import nl.hnogames.domoticz.ui.message.UndoSlot;
+import nl.hnogames.domoticz.ui.message.UndoViewModel;
+import nl.hnogames.domoticz.ui.message.VariableChange;
 import nl.hnogames.domoticz.utils.AdminAccess;
 import nl.hnogames.domoticz.utils.AfterRights;
 import nl.hnogames.domoticz.utils.AdminRightsCheck;
@@ -53,6 +62,8 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
         // The separate activity has no frame of its own to show messages on
         if (frameLayout == null)
             frameLayout = root;
+        // after a rotation the offer to undo a change is made again
+        root.post(this::showUndo);
     }
 
     @Override
@@ -199,24 +210,108 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
         return true;
     }
 
-    private boolean updateUserVariable(String input, UserVariableInfo clickedVar) {
-        StaticHelper.getDomoticz(mContext).setUserVariableValue(input, clickedVar, new setCommandReceiver() {
+    private void updateUserVariable(String input, UserVariableInfo clickedVar) {
+        final String server = UndoBar.server(mContext);
+        // the value as it is now, not as the list has it: that is what Undo must bring back
+        readVariable(clickedVar.getIdx(), now -> {
+            if (server == null || !server.equals(UndoBar.server(mContext))) {
+                showUpdateFailed();
+                return;
+            }
+            writeVariable(input, clickedVar, () -> {
+                if (now != null && now.getValue() != null && !now.getValue().equals(input))
+                    offerUndo(new VariableChange(server, now.getIdx(), now.getName(), now.getType(),
+                            now.getValue(), input));
+            });
+        });
+    }
+
+    private void writeVariable(String value, UserVariableInfo var, Runnable written) {
+        StaticHelper.getDomoticz(mContext).setUserVariableValue(value, var, new setCommandReceiver() {
             @Override
             public void onReceiveResult(String result) {
                 if (!isAdded())
                     return;
-                if (AdminAccess.commandFailed(result))
+                if (AdminAccess.commandFailed(result)) {
                     onError(null);
-                else
+                } else {
                     processUserVariables();
+                    written.run();
+                }
             }
 
             @Override
             public void onError(Exception error) {
-                UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input_error), Snackbar.LENGTH_SHORT);
+                showUpdateFailed();
             }
         });
-        return true;
+    }
+
+    private void showUpdateFailed() {
+        UsefulBits.showSnackbar(mContext, frameLayout, mContext.getString(R.string.var_input_error), Snackbar.LENGTH_SHORT);
+    }
+
+    /** Reads one variable from the server, never from a cache; null when it cannot be had. */
+    private void readVariable(int idx, Consumer<UserVariableInfo> found) {
+        StaticHelper.getDomoticz(mContext).getUserVariables(new UserVariablesReceiver() {
+            @Override
+            public void onReceiveUserVariables(ArrayList<UserVariableInfo> variables) {
+                UserVariableInfo match = null;
+                if (variables != null) {
+                    for (UserVariableInfo variable : variables) {
+                        if (variable.getIdx() == idx)
+                            match = variable;
+                    }
+                }
+                found.accept(match);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                found.accept(null);
+            }
+        });
+    }
+
+    private UndoSlot undoSlot() {
+        return new ViewModelProvider(requireActivity()).get("undo_variable", UndoViewModel.class).getSlot();
+    }
+
+    private void offerUndo(VariableChange change) {
+        if (!isAdded())
+            return;
+        undoSlot().put(change);
+        showUndo();
+    }
+
+    private void showUndo() {
+        if (!isAdded() || frameLayout == null)
+            return;
+        Object offered = undoSlot().peek();
+        if (!(offered instanceof VariableChange))
+            return;
+        VariableChange change = (VariableChange) offered;
+        if (!change.getServer().equals(UndoBar.server(mContext)))
+            return;
+        UndoBar.show(frameLayout, mContext.getString(R.string.var_changed, change.getName()), undoSlot(),
+                () -> undo(change));
+    }
+
+    private void undo(VariableChange change) {
+        if (!isAdded() || !change.getServer().equals(UndoBar.server(mContext)))
+            return;
+        readVariable(change.getIdx(), now -> {
+            if (!isAdded())
+                return;
+            if (now == null) {
+                showUpdateFailed();
+            } else if (!change.restorable(UndoBar.server(mContext), now.getName(), now.getType(), now.getValue())) {
+                AppMessages.show(mContext, new AppMessage(mContext.getString(R.string.var_undo_changed),
+                        MessageKind.ERROR, true), frameLayout);
+            } else {
+                writeVariable(change.getBefore(), now, () -> { });
+            }
+        });
     }
 
     public void GetVars() {

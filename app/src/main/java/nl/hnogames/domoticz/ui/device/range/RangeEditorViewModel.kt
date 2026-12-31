@@ -2,6 +2,7 @@ package nl.hnogames.domoticz.ui.device.range
 
 import androidx.lifecycle.ViewModel
 import nl.hnogames.domoticz.ui.device.history.WriteOutcome
+import nl.hnogames.domoticz.ui.message.UndoSlot
 
 /** Why a save did not go through. */
 sealed interface SaveError {
@@ -75,12 +76,27 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
 
     fun add() = edit { it.add() }
 
-    fun remove(index: Int) = edit { it.remove(index) }
+    /** A removed row, to be put back in the draft. */
+    class Removed(val index: Int, val row: RangeRow)
+
+    val undo = UndoSlot()
+
+    fun remove(index: Int) = edit { e ->
+        e.rows.getOrNull(index)?.let { row ->
+            e.remove(index)
+            undo.put(Removed(index, row))
+        }
+    }
+
+    fun restore(removed: Removed) = edit { it.insert(removed.index, removed.row) }
 
     fun update(index: Int, row: RangeRow) = edit { it.update(index, row) }
 
     /** Removes every row. */
-    fun clear() = edit { e -> repeat(e.rows.size) { e.remove(0) } }
+    fun clear() = edit { e ->
+        undo.drop()
+        repeat(e.rows.size) { e.remove(0) }
+    }
 
     private fun edit(block: (RangeEditorState) -> Unit) {
         val e = editor ?: return
@@ -106,6 +122,7 @@ class RangeEditorViewModel(private val fetch: RangeFetch, private val writer: Ra
         val stops = (validation() as RangeValidation.Valid).stops
         val key = (format as? RangeFormat.Keyed)?.key
         busy = true
+        undo.drop()
         error = null
         changed()
         fetch.fetch(idx) { fetched ->

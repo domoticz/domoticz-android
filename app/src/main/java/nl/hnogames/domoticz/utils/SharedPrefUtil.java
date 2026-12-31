@@ -70,6 +70,8 @@ public class SharedPrefUtil {
     private static final String PREF_ADS_COUNTER = "adsCounter";
 
     private static final int NR_OF_HISTORY = 100;
+    /** A push is logged off the main thread while the history can be cleared or restored on it. */
+    private static final Object HISTORY_LOCK = new Object();
     private static final String PREF_MULTI_SERVER = "enableMultiServers";
     private static final String PREF_STARTUP_PROTECTION_ENABLED = "enableSecurity";
     private static final String PREF_CUSTOM_WEAR = "enableWearItems";
@@ -491,6 +493,12 @@ public class SharedPrefUtil {
      * @param notification Notification string to add
      */
     public void addLoggedNotification(NotificationInfo notification) {
+        synchronized (HISTORY_LOCK) {
+            logNotification(notification);
+        }
+    }
+
+    private void logNotification(NotificationInfo notification) {
         if (notification == null)
             return;
 
@@ -516,6 +524,12 @@ public class SharedPrefUtil {
      * @param notification Notification string to add
      */
     public void addUniqueReceivedNotification(String notification) {
+        synchronized (HISTORY_LOCK) {
+            noteNotification(notification);
+        }
+    }
+
+    private void noteNotification(String notification) {
         if (UsefulBits.isEmpty(notification))
             return;
 
@@ -539,9 +553,48 @@ public class SharedPrefUtil {
         }
     }
 
-    public void clearPreviousNotification() {
-        editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS_LOG, null).apply();
-        editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS, null).apply();
+    /** Clears the history at once; what is returned can give it back with {@link #restoreNotifications}. */
+    public ClearedNotifications clearPreviousNotification() {
+        synchronized (HISTORY_LOCK) {
+            Set<String> received = prefs.getStringSet(PREF_RECEIVED_NOTIFICATIONS, null);
+            ClearedNotifications cleared = new ClearedNotifications(getLoggedNotifications(),
+                    received == null ? null : new HashSet<>(received));
+            editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS_LOG, null).apply();
+            editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS, null).apply();
+            return cleared;
+        }
+    }
+
+    /** Puts a cleared history back, beside what arrived since. */
+    public void restoreNotifications(ClearedNotifications cleared) {
+        synchronized (HISTORY_LOCK) {
+            List<NotificationInfo> log = NotificationHistoryRules.merge(
+                    cleared.log, getLoggedNotifications(), NR_OF_HISTORY);
+            if (!log.isEmpty())
+                editor.putString(PREF_RECEIVED_NOTIFICATIONS_LOG, gson.toJson(log)).apply();
+            if (cleared.received != null) {
+                Set<String> received = new HashSet<>(cleared.received);
+                Set<String> since = prefs.getStringSet(PREF_RECEIVED_NOTIFICATIONS, null);
+                if (since != null)
+                    received.addAll(since);
+                editor.putStringSet(PREF_RECEIVED_NOTIFICATIONS, received).apply();
+            }
+        }
+    }
+
+    /** A history which was cleared; only ever kept in memory. */
+    public static final class ClearedNotifications {
+        private final List<NotificationInfo> log;
+        private final Set<String> received;
+
+        private ClearedNotifications(List<NotificationInfo> log, Set<String> received) {
+            this.log = log;
+            this.received = received;
+        }
+
+        public boolean isEmpty() {
+            return (log == null || log.isEmpty()) && (received == null || received.isEmpty());
+        }
     }
 
     private static boolean isLegacyWizardTitle(String value) {

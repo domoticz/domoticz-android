@@ -876,6 +876,10 @@
     <string name="title_vars">User Variables</string>
     <string name="var_input">Input value is not valid</string>
     <string name="var_input_error">Failed to update user variable</string>
+    <string name="var_changed">Variable %1$s changed</string>
+    <string name="var_undo_changed">Not undone. The variable changed.</string>
+    <string name="notification_history_cleared">Notification history cleared</string>
+    <string name="range_editor_row_removed">Range removed</string>
     <string name="rights_read_only">Read-only. Changing this needs an administrator account.</string>
     <string name="rights_unknown">Read-only. Your rights on this server could not be checked.</string>
     <string name="event_enable_question">Enable this event?</string>

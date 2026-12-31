@@ -137,17 +137,20 @@ object AppMessages {
      */
     @JvmStatic
     @JvmOverloads
-    fun offer(view: View, message: AppMessage, callback: Snackbar.Callback? = null) {
+    fun offer(
+        view: View, message: AppMessage, callback: Snackbar.Callback? = null, above: View? = null,
+        duration: Int = MessageRules.duration(message),
+    ) {
         val app = view.context.applicationContext
         val text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
         // nothing shows over the app lock; the callback hears nothing, so the offer is not taken as turned down
         if (text.isBlank() || isLocked()) return
-        val duration = MessageRules.duration(message)
         try {
             val bar = Snackbar.make(view, text, duration)
             decorate(bar, message.kind)
             if (message.hasAction) bar.setAction(message.actionLabel) { message.action?.run() }
             callback?.let { bar.addCallback(it) }
+            above?.let { bar.anchorView = it }
             bar.show()
         } catch (e: RuntimeException) {
             // no bar and so no event: what was offered is not taken as turned down

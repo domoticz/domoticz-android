@@ -207,6 +207,24 @@ class RangeEditorViewModelTest {
     }
 
     @Test
+    fun aRemovedRowGoesBackToItsPlace() {
+        val m = edited(Fakes())
+        m.add()
+        val before = m.rows
+        m.remove(1)
+        m.restore(m.undo.peek() as RangeEditorViewModel.Removed)
+        assertEquals(before, m.rows)
+    }
+
+    @Test
+    fun removingAllLeavesNoRowToPutBack() {
+        val m = edited(Fakes())
+        m.remove(0)
+        m.clear()
+        assertEquals(null, m.undo.peek())
+    }
+
+    @Test
     fun theDrawableRowsLeaveOutTheIncompleteOnes() {
         val rows = listOf(RangeRow("0", "5", green), RangeRow("", "5", green), RangeRow("3", "3", green), RangeRow("5f", "9", green), RangeRow("5,5", "9", green))
         assertEquals(listOf(RangeStop(0.0, 5.0, green), RangeStop(5.5, 9.0, green)), RangeValidator.drawable(rows))

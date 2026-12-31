@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.ui.device.range
 import nl.hnogames.domoticz.ui.message.AppMessage
 import nl.hnogames.domoticz.ui.message.AppMessages
 import nl.hnogames.domoticz.ui.message.MessageKind
+import nl.hnogames.domoticz.ui.message.UndoBar
 import android.app.Application
 import android.app.Dialog
 import android.os.Bundle
@@ -91,6 +92,16 @@ class RangeEditorSheet : AppBottomSheet() {
 
         model.onChange = { render(view) }
         render(view)
+        // after a rotation the offer to put a row back is made again
+        view.post { offerUndo() }
+    }
+
+    private fun offerUndo() {
+        val sheet = view ?: return
+        val removed = model.undo.peek() as? RangeEditorViewModel.Removed ?: return
+        UndoBar.show(sheet, getString(R.string.range_editor_row_removed), model.undo, sheet.findViewById(R.id.range_save)) {
+            model.restore(removed)
+        }
     }
 
     /** Reads the device from the page into the ViewModel; false when the page has no such device or it takes no ranges. */
@@ -239,7 +250,10 @@ class RangeEditorSheet : AppBottomSheet() {
         to.doAfterTextChanged { t -> model.rows.getOrNull(index)?.let { model.update(index, it.copy(toText = t?.toString().orEmpty())) } }
         v.findViewById<View>(R.id.range_row_delete).apply {
             contentDescription = getString(R.string.range_editor_row_delete, index + 1)
-            setOnClickListener { model.remove(index) }
+            setOnClickListener {
+                model.remove(index)
+                offerUndo()
+            }
         }
         v.findViewById<View>(R.id.range_row_swatch).setOnClickListener {
             val current = model.rows.getOrNull(index) ?: return@setOnClickListener
