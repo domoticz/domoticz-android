@@ -18,6 +18,7 @@ import nl.hnogames.domoticz.sensors.SensorResult
 import nl.hnogames.domoticz.sensors.Moment
 import nl.hnogames.domoticz.sensors.SendPlan
 import nl.hnogames.domoticz.sensors.StoredDevice
+import nl.hnogames.domoticz.sensors.source.WatchStatus
 import nl.hnogames.domoticz.sensors.SensorState
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.Sent
@@ -46,7 +47,7 @@ enum class MasterStatus { OFF, SENDING, WAITING, SENT, ON }
 
 enum class SensorStatus { NONE, SENT, MISSING, DIFFERENT, FORBIDDEN, PAUSED, UNREADABLE, UNSEEN, WAITING_WIFI, NO_POSITION, NO_HOME, NO_ADDRESS,
     UNAVAILABLE, CONFIRM, NEEDS_PERMISSION, NEEDS_PRECISE, NEEDS_BACKGROUND, LOCATION_OFF, NOT_SECURE, NOT_HOME, NO_HOME_WIFI, VPN,
-    NOT_LISTENING }
+    NOT_LISTENING, NO_WATCH, WATCH_APP, WATCH_UNREACHABLE }
 
 enum class SensorsSetting { SERVER, PHONE_NAME, INTERVAL, FASTER, SEND_NOW, BATTERY, RUNS, REMOVE }
 
@@ -286,19 +287,20 @@ object SensorsModel {
                 // made and never listed: only turning the sensor off and on asks again
                 state.on && chosen && device?.ref == null && device?.createdIdx != null -> SensorStatus.UNSEEN
                 // one which is off may lack its permission only
-                seen != null && seen.value == null && !sensor.location && !sensor.kept && (chosen || needs(sensor).feature == null) ->
+                seen != null && seen.value == null && !sensor.location && !sensor.kept && !sensor.watch && (chosen || needs(sensor).feature == null) ->
                     SensorStatus.UNREADABLE
                 chosen && waitsForWifi(state, sensor, device, seen?.value, onWifi, now) -> SensorStatus.WAITING_WIFI
                 state.on && chosen && sensor in state.notListening -> SensorStatus.NOT_LISTENING
                 state.on && chosen && sensor.needsHome && state.noHome -> SensorStatus.NO_HOME
                 state.on && chosen && sensor in state.noPosition -> SensorStatus.NO_POSITION
                 state.on && chosen && sensor == PhoneSensor.ADDRESS && state.noAddress -> SensorStatus.NO_ADDRESS
+                state.on && chosen && watchStatus(state, sensor) != null -> watchStatus(state, sensor)!!
                 state.on && chosen && device?.sent != null -> SensorStatus.SENT
                 else -> SensorStatus.NONE
             }
             val value = shown(sensor, seen?.value, device?.sent)
             // the line of a position which no run has asked for yet stays empty
-            val asked = seen != null && (value != null || !sensor.location)
+            val asked = seen != null && (value != null || (!sensor.location && !sensor.watch))
             return SensorsRow.Sensor(sensor, chosen, value, sensorStatus, device?.sent?.at ?: 0L, asked)
         }
 
@@ -334,6 +336,16 @@ object SensorsModel {
         }
         return rows
     }
+
+    /** Why the watch gave [sensor] nothing. Whether it is connected is told by the phone, so that one is not held. */
+    fun watchStatus(state: SensorState, sensor: PhoneSensor): SensorStatus? =
+        state.watch?.takeIf { sensor.watch && sensor != PhoneSensor.WATCH_CONNECTED }?.let {
+            when (it) {
+                WatchStatus.NO_WATCH -> SensorStatus.NO_WATCH
+                WatchStatus.NO_APP -> SensorStatus.WATCH_APP
+                WatchStatus.NO_REPLY -> SensorStatus.WATCH_UNREACHABLE
+            }
+        }
 
     /** The sensors which turning [group] on or off changes; null is the group of those which are on. */
     fun groupChange(

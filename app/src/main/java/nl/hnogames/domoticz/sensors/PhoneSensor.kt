@@ -39,7 +39,7 @@ class SensorDeviceType private constructor(
 }
 
 /** Where the page lists a sensor, in this order. */
-enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, MOVEMENT, LOCATION }
+enum class SensorCategory { BATTERY, SYSTEM, SCREEN, SOUND, NETWORK, SURROUNDINGS, CAR, WATCH, MOVEMENT, LOCATION }
 
 /**
  * The sensors. [id] is stored and may not change. [deviceLabel] is part of the device's name in Domoticz: a changed
@@ -186,7 +186,16 @@ enum class PhoneSensor(
     SLEEP_CONFIDENCE("sleep_confidence", true, SensorDeviceType.PERCENTAGE, "Sleep confidence", 10.0,
         SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY),
     SLEEP_DURATION("sleep_duration", true, SensorDeviceType.custom("min"), "Sleep duration", 1.0,
-        SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY);
+        SensorCategory.MOVEMENT, minApi = 29, feature = Feature.SENSOR_ACTIVITY),
+    // the watch is asked when the phone sends, see WatchSource
+    WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
+        SensorCategory.WATCH),
+    WATCH_CHARGING("watch_charging", true, SensorDeviceType.SWITCH, "Watch charging", null, SensorCategory.WATCH,
+        icon = 30),
+    WATCH_ON_WRIST("watch_on_wrist", true, SensorDeviceType.SWITCH, "Watch on wrist", null, SensorCategory.WATCH,
+        icon = 18),
+    WATCH_CONNECTED("watch_connected", true, SensorDeviceType.SWITCH, "Watch connected", null, SensorCategory.WATCH,
+        icon = 9);
 
     /** Has nothing to say without the location which is set in Domoticz. */
     val needsHome: Boolean get() = this == DISTANCE_HOME || this == AT_HOME
@@ -196,6 +205,11 @@ enum class PhoneSensor(
 
     /** The car tells its value while our car screen is there; an old one is not sent again as if it were new. */
     val car: Boolean get() = feature == Feature.SENSOR_CAR_FUEL || feature == Feature.SENSOR_CAR_MILEAGE
+
+    val watch: Boolean get() = group == SensorCategory.WATCH
+
+    /** Its value is only of the moment it was told, so an unchanged one is not sent again. */
+    val neverRepeated: Boolean get() = car || watch
 
     /** Its value was told and kept, the phone is not asked for it. */
     val kept: Boolean get() = fromEvent || car

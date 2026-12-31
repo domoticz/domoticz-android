@@ -14,7 +14,10 @@ import nl.hnogames.domoticz.sensors.source.AlarmRaw
 import nl.hnogames.domoticz.sensors.source.BatteryRaw
 import nl.hnogames.domoticz.sensors.source.NetworkRaw
 import nl.hnogames.domoticz.sensors.source.PhoneSource
+import nl.hnogames.domoticz.sensors.source.FakeWatch
+import nl.hnogames.domoticz.sensors.source.RunWatch
 import nl.hnogames.domoticz.sensors.source.SensorReader
+import nl.hnogames.domoticz.sensors.source.WatchStatus
 import nl.hnogames.domoticzapi.Containers.HardwareInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import org.junit.Assert.assertEquals
@@ -205,7 +208,10 @@ class SensorRunTest {
         events = object : EventSource {
             override fun event(sensor: PhoneSensor) = car[sensor]
         },
+        watch = RunWatch(watch) {},
     )
+
+    private val watch = FakeWatch()
 
     /** What the car told last. */
     private val car = HashMap<PhoneSensor, Long>()
@@ -584,6 +590,60 @@ class SensorRunTest {
         assertEquals("1020", record().devices.getValue(PhoneSensor.CAR_ODOMETER).sent!!.svalue)
         assertFalse(record().silent)
         assertEquals(SensorResult.OK, result())
+    }
+
+    private val watchSensors = PhoneSensor.values().filter { it.watch }.toTypedArray()
+
+    @Test
+    fun theWatchIsAskedOnceInARunWhichMakesAndSendsItsDevices() {
+        only(*watchSensors)
+        run()
+        assertEquals(4, server.devices.size)
+        assertEquals(4, server.updates.size)
+        assertEquals(1, watch.asked)
+    }
+
+    @Test
+    fun theWatchIsNotLookedForWithoutAWatchSensor() {
+        only(PhoneSensor.BATTERY_LEVEL)
+        run()
+        assertEquals(0, watch.looked)
+        assertEquals(0, watch.asked)
+    }
+
+    @Test
+    fun nothingOfAWatchWhichDoesNotAnswerIsSentNotEvenWhenForced() {
+        only(*watchSensors)
+        run()
+        watch.reply = null
+        now += 25 * 60 * 60_000L
+        server.updates.clear()
+        run(force = true)
+        assertTrue(server.updates.isEmpty())
+        assertEquals(WatchStatus.NO_REPLY, store.state()!!.watch)
+    }
+
+    @Test
+    fun aWatchValueWhichDidNotChangeIsNotSentAgain() {
+        only(*watchSensors)
+        run()
+        now += 25 * 60 * 60_000L
+        server.updates.clear()
+        run(force = true)
+        assertTrue(server.updates.isEmpty())
+        assertNull(store.state()!!.watch)
+    }
+
+    @Test
+    fun onlyTheConnectionTellsThatTheWatchIsGone() {
+        only(*watchSensors)
+        run()
+        watch.nodes = emptySet()
+        now += 60_000
+        server.updates.clear()
+        run()
+        assertEquals(listOf(server.device(PhoneSensor.WATCH_CONNECTED).idx), server.updates.map { it.first })
+        assertEquals(WatchStatus.NO_WATCH, store.state()!!.watch)
     }
 
     /** A thousandth of a degree north is about 111 m. */

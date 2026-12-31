@@ -43,15 +43,15 @@ object SendPlan {
         if (sensor == PhoneSensor.CHARGE_TIME_LEFT && new.signum() == 0 && old.signum() != 0) return Due.CHANGED
         // a lower count means the phone was restarted
         if (sensor == PhoneSensor.STEPS && new < old) return Due.CHANGED
-        // the car's last value may be hours old
-        if (sensor.car) return null
+        // the car's last value may be hours old, and a watch is only asked, never assumed
+        if (sensor.neverRepeated) return null
         // a clock which was set back says nothing about how long ago it was
         return Due.HEARTBEAT.takeIf { now < last.at || now - last.at >= HEARTBEAT_MS }
     }
 
-    /** A forced run also sends a number which did not move, but never an old one of the car. */
+    /** A forced run also sends a number which did not move, but never one of the car or the watch. */
     fun forced(sensor: PhoneSensor, force: Boolean): Due? =
-        Due.HEARTBEAT.takeIf { force && sensor.threshold != null && !sensor.car }
+        Due.HEARTBEAT.takeIf { force && sensor.threshold != null && !sensor.neverRepeated }
 
     /** The time of the last restart is worked out from two clocks, so it moves a little by itself. */
     private fun sameRestart(old: String, new: String): Boolean = try {

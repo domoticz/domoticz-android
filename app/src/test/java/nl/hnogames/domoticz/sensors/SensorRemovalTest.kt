@@ -131,6 +131,16 @@ class SensorRemovalTest {
     }
 
     @Test
+    fun theDevicesOfTheWatchGoAsThoseOfThePhone() {
+        server.devices += Device(14, 1, "d")
+        store.update(home, servers) {
+            it.with(PhoneSensor.WATCH_CONNECTED, StoredDevice("n3", DeviceRef(14, 1, "t", "s")))
+        }
+        removeAll()
+        assertEquals(listOf(21, 31), idx())
+    }
+
+    @Test
     fun ourDevicesAndTheEmptyHardwareGo() {
         val result = removeAll()
         assertEquals(RemovalEnd.DONE, result.end)

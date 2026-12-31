@@ -136,7 +136,14 @@ class SensorDetailActivity : AppCompatAssistActivity() {
                 sensor.needsHome && state.noHome -> getString(R.string.sensors_status_no_home_location)
                 state.on && state.chosen(sensor) && sensor in state.notListening ->
                     getString(R.string.sensors_status_not_listening)
-                sensor.location || sensor.kept -> getString(R.string.sensors_not_yet)
+                state.on && state.chosen(sensor) && SensorsModel.watchStatus(state, sensor) != null -> getString(
+                    when (SensorsModel.watchStatus(state, sensor)) {
+                        SensorStatus.NO_WATCH -> R.string.sensors_status_no_watch
+                        SensorStatus.WATCH_APP -> R.string.sensors_status_watch_app
+                        else -> R.string.sensors_status_watch_unreachable
+                    },
+                )
+                sensor.location || sensor.kept || sensor.watch -> getString(R.string.sensors_not_yet)
                 else -> getString(R.string.sensors_no_reading)
             },
         )

@@ -41,6 +41,74 @@ class SensorReaderTest {
         return read(sensor)
     }
 
+    private fun watched(link: FakeWatch, kept: MutableList<WatchState> = mutableListOf()) =
+        SensorReader(phone, watch = RunWatch(link) { kept += it })
+
+    private val watchSensors = PhoneSensor.values().filter { it.watch }
+
+    private fun SensorReader.all() = watchSensors.map { sensor ->
+        read(sensor)?.let { SensorEncoder.encode(sensor, it) }?.let { "${it.nvalue}|${it.svalue}" }
+    }
+
+    @Test
+    fun theAnswerOfTheWatchGivesItsSensorsAndIsAskedForOnce() {
+        val link = FakeWatch()
+        val kept = mutableListOf<WatchState>()
+        val reader = watched(link, kept)
+        reader.prepare(watchSensors)
+        reader.prepare(watchSensors)
+        assertEquals(listOf("0|80", "1|", "0|", "1|"), reader.all())
+        assertEquals(1, link.looked)
+        assertEquals(1, link.asked)
+        assertNull(kept.last().status)
+    }
+
+    @Test
+    fun theConnectionAloneDoesNotWakeTheWatch() {
+        val link = FakeWatch()
+        val reader = watched(link)
+        reader.prepare(listOf(PhoneSensor.WATCH_CONNECTED))
+        assertEquals(0, link.asked)
+        // one which is wanted later in the same run
+        reader.prepare(watchSensors)
+        assertEquals(1, link.asked)
+        assertEquals(1, link.looked)
+    }
+
+    @Test
+    fun aWatchWhichGivesNothingSaysWhyAndOnlyTheConnectionIsTold() {
+        fun told(change: FakeWatch.() -> Unit): Pair<List<String?>, WatchStatus?> {
+            val reader = watched(FakeWatch().apply(change))
+            reader.prepare(watchSensors)
+            return reader.all() to reader.watchState()!!.status
+        }
+        val connected = listOf(null, null, null, "1|")
+        assertEquals(listOf(null, null, null, "0|") to WatchStatus.NO_WATCH, told { nodes = emptySet() })
+        assertEquals(listOf(null, null, null, null) to WatchStatus.NO_WATCH, told { nodes = null })
+        assertEquals(connected to WatchStatus.NO_APP, told { capable = emptySet() })
+        assertEquals(connected to WatchStatus.NO_REPLY, told { capable = null })
+        assertEquals(connected to WatchStatus.NO_REPLY, told { reply = null })
+        assertEquals(connected to WatchStatus.NO_APP, told { reply = "{\"v\":2}".toByteArray() })
+    }
+
+    @Test
+    fun ofMoreWatchesWithTheAppTheSameOneIsAsked() {
+        val link = FakeWatch().apply {
+            nodes = linkedSetOf("c", "b", "a")
+            capable = linkedSetOf("c", "b")
+        }
+        watched(link).prepare(watchSensors)
+        assertEquals("b", link.node)
+    }
+
+    @Test
+    fun aPageNeverAsksTheWatch() {
+        val reader = SensorReader(phone, watch = LastRunWatch)
+        LastRunWatch.clear()
+        reader.prepare(watchSensors)
+        assertEquals(listOf(null, null, null, null), reader.all())
+    }
+
     @Test
     fun aMethodWhichThePhoneLacksIsNoReading() {
         val lacking = object : PhoneSource by phone {

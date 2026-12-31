@@ -42,6 +42,7 @@ class SensorReader(
     private val places: PlaceSource = object : PlaceSource {},
     private val addresses: AddressSource = object : AddressSource {},
     private val events: EventSource = object : EventSource {},
+    private val watch: WatchSource = object : WatchSource {},
     private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /** Whether there is a position; a location sensor can have nothing to say with one. */
@@ -52,9 +53,12 @@ class SensorReader(
 
     fun addressOutcome(): AddressLookup? = addresses.outcome()
 
+    /** What the watch told, or why not; null when it was not asked. */
+    fun watchState(): WatchState? = watch.state()
+
     /** The same phone with another answer about home. */
     fun withHome(home: HomeSource) = SensorReader(
-        source, system, screen, audio, network, motion, current, location, home, places, addresses, events, zone,
+        source, system, screen, audio, network, motion, current, location, home, places, addresses, events, watch, zone,
     )
 
     private fun fromHome(reading: (Fix, Position) -> SensorReading): SensorReading? {
@@ -85,6 +89,7 @@ class SensorReader(
         val motions = sensors.mapNotNull(::motionOf).toSet()
         try {
             if (motions.isNotEmpty()) motion.prepare(motions)
+            watch.prepare(sensors)
         } catch (e: RuntimeException) {
             // some phones refuse a system service
         } catch (e: LinkageError) {
@@ -215,6 +220,10 @@ class SensorReader(
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }
             PhoneSensor.SLEEP_DURATION -> events.event(sensor)?.let { SensorReading.Whole(it) }
             PhoneSensor.NETWORK_TYPE -> network.dataNetworkType()?.let(PhoneMapping::networkType)
+            PhoneSensor.WATCH_BATTERY_LEVEL -> watch.state()?.answer?.battery?.let { SensorReading.Percent(it) }
+            PhoneSensor.WATCH_CHARGING -> flag(watch.state()?.answer?.charging)
+            PhoneSensor.WATCH_ON_WRIST -> flag(watch.state()?.answer?.onWrist)
+            PhoneSensor.WATCH_CONNECTED -> flag(watch.state()?.connected)
             PhoneSensor.SIM_2_OPERATOR -> network.secondSimOperator()?.let {
                 if (it.isEmpty()) SensorReading.Text(SensorText.NONE) else SensorReading.Words.of(it)
             }
@@ -246,6 +255,7 @@ class SensorReader(
             context: Context, location: LocationSource = LastRunLocation,
             home: HomeSource = PageHome(context),
             addresses: AddressSource = LastRunAddress,
+            watch: WatchSource = LastRunWatch,
         ) = SensorReader(
             AndroidPhoneSource(context), AndroidSystemSource(context), AndroidScreenSource(context),
             AndroidAudioSource(context), network = AndroidNetworkSource(context), motion = OneShotSensor(context),
@@ -259,6 +269,7 @@ class SensorReader(
             home = home,
             places = RoutinePlaces(context),
             addresses = addresses,
+            watch = watch,
             events = SensorStore.of(context).let { store ->
                 object : EventSource {
                     override fun event(sensor: PhoneSensor) = store.event(sensor)

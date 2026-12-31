@@ -171,6 +171,7 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
         SensorCategory.NETWORK -> R.string.sensors_group_network
         SensorCategory.SURROUNDINGS -> R.string.sensors_group_surroundings
         SensorCategory.CAR -> R.string.sensors_group_car
+        SensorCategory.WATCH -> R.string.sensors_group_watch
         SensorCategory.MOVEMENT -> R.string.sensors_group_movement
         SensorCategory.LOCATION -> R.string.sensors_group_location
     }
@@ -312,6 +313,9 @@ class SensorsAdapter(private val clicks: SensorsClicks) : RecyclerView.Adapter<R
             SensorStatus.NO_HOME_WIFI -> context.getString(R.string.sensors_status_no_home_wifi)
             SensorStatus.VPN -> context.getString(R.string.sensors_status_vpn)
             SensorStatus.NOT_LISTENING -> context.getString(R.string.sensors_status_not_listening)
+            SensorStatus.NO_WATCH -> context.getString(R.string.sensors_status_no_watch)
+            SensorStatus.WATCH_APP -> context.getString(R.string.sensors_status_watch_app)
+            SensorStatus.WATCH_UNREACHABLE -> context.getString(R.string.sensors_status_watch_unreachable)
         }
         val lost = row.status == SensorStatus.MISSING || row.status == SensorStatus.DIFFERENT
         val ui = SensorUi.of(row.sensor)

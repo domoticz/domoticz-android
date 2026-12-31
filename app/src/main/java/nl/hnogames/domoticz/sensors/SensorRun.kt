@@ -193,6 +193,7 @@ class SensorRun(
         // of a run which another server took over, nothing is said
         if (!now.on || now.server?.id != chosen.id || now.server.name != chosen.name) return
         noHome?.let { store.noHome(it) }
+        reader.watchState()?.let { store.watch(it.status) }
         if (result != null) {
             store.setResult(result, clock())
             if (result == SensorResult.NO_CONNECTION) retryLater()
@@ -381,8 +382,8 @@ class SensorRun(
             noteUnchangedAddress(context, sensor, device.sent, value)
             // a switch which was tapped on the server is set back to what the phone says
             val on = shown[sensor]?.on?.takeIf { sensor.type.shape == DeviceShape.SWITCH }
-            // not for the car: what the phone says of it can be hours old
-            val wrong = !sensor.car && on != null && on != (value.nvalue == 1)
+            // not for the car, as what the phone says of it can be hours old, nor for the watch
+            val wrong = !sensor.neverRepeated && on != null && on != (value.nvalue == 1)
             val due = SendPlan.Due.CHANGED.takeIf { wrong }
                 ?: SendPlan.due(sensor, device.sent, value, now, state.options(sensor).factor)
                 ?: SendPlan.forced(sensor, force)
@@ -398,7 +399,7 @@ class SensorRun(
 
     /**
      * A device to try the server with, the one which was left alone the longest. Only a number of the phone: a
-     * switch or a text which did not change is never sent again, nor an old value of the car. With [besides], only one which was never refused and is not among them.
+     * switch or a text which did not change is never sent again, nor a value of the car or the watch. With [besides], only one which was never refused and is not among them.
      */
     private fun probe(
         context: RunContext, verified: Map<PhoneSensor, DeviceRef>, besides: Set<PhoneSensor>? = null,
@@ -406,7 +407,7 @@ class SensorRun(
         val devices = context.record().devices
         return open.filter { sensor ->
             val device = devices[sensor]
-            sensor.threshold != null && !sensor.car && context.sends(sensor) && device != null &&
+            sensor.threshold != null && !sensor.neverRepeated && context.sends(sensor) && device != null &&
                 device.problem != DeviceProblem.FORBIDDEN &&
                 (besides == null || (sensor !in besides && device.refusals == 0))
         }

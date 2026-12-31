@@ -23,14 +23,17 @@ import nl.hnogames.domoticz.permissions.Feature
 import nl.hnogames.domoticz.permissions.LocalNetwork
 import nl.hnogames.domoticz.permissions.PermissionGate
 import nl.hnogames.domoticz.sensors.source.AndroidFusedLocation
+import nl.hnogames.domoticz.sensors.source.AndroidWatchLink
 import nl.hnogames.domoticz.sensors.source.AndroidAddresses
 import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.cachedHome
 import nl.hnogames.domoticz.sensors.source.homeKey
 import nl.hnogames.domoticz.sensors.source.RunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
+import nl.hnogames.domoticz.sensors.source.LastRunWatch
 import nl.hnogames.domoticz.sensors.source.RunHome
 import nl.hnogames.domoticz.sensors.source.RunLocation
+import nl.hnogames.domoticz.sensors.source.RunWatch
 import nl.hnogames.domoticz.sensors.source.SensorReader
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
@@ -85,6 +88,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     context,
                     RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
                     addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
+                    watch = RunWatch(AndroidWatchLink(context), LastRunWatch::keep),
                 ),
                 home = { of, ask ->
                     server = of

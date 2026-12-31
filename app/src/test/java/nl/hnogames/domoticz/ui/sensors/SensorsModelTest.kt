@@ -17,6 +17,7 @@ import nl.hnogames.domoticz.sensors.SensorStore
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.sensors.ServerRecord
 import nl.hnogames.domoticz.sensors.StoredDevice
+import nl.hnogames.domoticz.sensors.source.WatchStatus
 import androidx.work.WorkInfo
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticzapi.Containers.ServerInfo
@@ -59,6 +60,30 @@ class SensorsModelTest {
         val row = rows(available = { it != PhoneSensor.CAR_ODOMETER }, blocked = { SensorBlock.PERMISSION })
             .sensor(PhoneSensor.CAR_ODOMETER)
         assertEquals(SensorStatus.UNAVAILABLE, row.status)
+    }
+
+    @Test
+    fun aWatchSensorSaysWhyTheWatchGaveNothing() {
+        store.setOn(true)
+        store.setChoice(PhoneSensor.WATCH_BATTERY_LEVEL, true)
+        store.setChoice(PhoneSensor.WATCH_CONNECTED, true)
+        fun status(sensor: PhoneSensor) = rows(read = { Seen(null) }).sensor(sensor).status
+        assertEquals(SensorStatus.NONE, status(PhoneSensor.WATCH_BATTERY_LEVEL))
+        val expected = mapOf(
+            WatchStatus.NO_WATCH to SensorStatus.NO_WATCH,
+            WatchStatus.NO_APP to SensorStatus.WATCH_APP,
+            WatchStatus.NO_REPLY to SensorStatus.WATCH_UNREACHABLE,
+        )
+        for ((watch, shown) in expected) {
+            store.watch(watch)
+            assertEquals(shown, status(PhoneSensor.WATCH_BATTERY_LEVEL))
+            assertEquals(SensorStatus.NONE, status(PhoneSensor.WATCH_CONNECTED))
+        }
+        // not kept once no watch sensor is on
+        store.setChoice(PhoneSensor.WATCH_BATTERY_LEVEL, false)
+        assertEquals(WatchStatus.NO_REPLY, store.state()!!.watch)
+        store.setChoice(PhoneSensor.WATCH_CONNECTED, false)
+        assertNull(store.state()!!.watch)
     }
 
     @Test

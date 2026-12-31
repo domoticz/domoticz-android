@@ -130,6 +130,15 @@ class SensorUi(
             PhoneSensor.SLEEP_DURATION -> SensorUi(
                 R.string.sensors_name_sleep_duration, R.drawable.wb_sunny_24px, R.string.sensors_note_sleep_duration,
             )
+            PhoneSensor.WATCH_BATTERY_LEVEL -> SensorUi(
+                R.string.sensors_name_watch_battery_level, R.drawable.watch_24px, R.string.sensors_note_watch,
+            )
+            PhoneSensor.WATCH_CHARGING ->
+                SensorUi(R.string.sensors_name_watch_charging, R.drawable.watch_24px, R.string.sensors_note_watch)
+            PhoneSensor.WATCH_ON_WRIST ->
+                SensorUi(R.string.sensors_name_watch_on_wrist, R.drawable.watch_24px, R.string.sensors_note_watch)
+            PhoneSensor.WATCH_CONNECTED ->
+                SensorUi(R.string.sensors_name_watch_connected, R.drawable.watch_24px)
         }
     }
 }

@@ -7,6 +7,8 @@ import nl.hnogames.domoticz.sensors.source.AddressLookup
 import nl.hnogames.domoticz.sensors.source.LastRunAddress
 import nl.hnogames.domoticz.sensors.source.LastRunHome
 import nl.hnogames.domoticz.sensors.source.LastRunLocation
+import nl.hnogames.domoticz.sensors.source.LastRunWatch
+import nl.hnogames.domoticz.sensors.source.WatchStatus
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerMatch
 import org.json.JSONArray
@@ -149,6 +151,8 @@ class SensorState(
     val noHome: Boolean = false,
     /** The phone has no address look-up, or it failed run upon run. */
     val noAddress: Boolean = false,
+    /** Why the last run which asked got nothing from the watch; null when it did. */
+    val watch: WatchStatus? = null,
     /** The event sensors for which Play services last refused to listen. */
     val notListening: Set<PhoneSensor> = emptySet(),
     /** How long updates had stopped, in milliseconds, as the user still has to see it; else 0. */
@@ -178,6 +182,7 @@ class SensorStore(
         it.put(ON, on)
         if (!on) forgetPositions(it, PhoneSensor.values().asList())
         if (!on) forgetEvents(it, PhoneSensor.values().asList())
+        if (!on) forgetWatch(it)
         // a time from before the feature was off would look like runs which were missed
         if (!on) it.remove(OK_AT)
         if (on) hear(it) else it.remove(HEARD)
@@ -201,6 +206,7 @@ class SensorStore(
         it.put(CHOICES, choices)
         if (!chosen) forgetPositions(it, sensors)
         if (!chosen) forgetEvents(it, sensors)
+        if (!chosen && sensors.any { sensor -> sensor.watch }) forgetWatch(it)
     }
 
     /** The newest event of [sensor], or null. */
@@ -295,6 +301,14 @@ class SensorStore(
         document.put(EVENTS, all)
     }
 
+    /** Once no watch sensor is on, what the watch told is not kept either. */
+    private fun forgetWatch(document: JSONObject) {
+        val state = state(document)
+        if (state.on && PhoneSensor.values().any { it.watch && state.chosen(it) }) return
+        document.remove(WATCH)
+        LastRunWatch.clear()
+    }
+
     /**
      * Turning a location sensor off also forgets the position which each server last took from it, so that none stays
      * on the phone.
@@ -327,6 +341,8 @@ class SensorStore(
     }
 
     fun noHome(missing: Boolean): Boolean = write { if (missing) it.put(NO_HOME, true) else it.remove(NO_HOME) }
+
+    fun watch(status: WatchStatus?): Boolean = write { if (status == null) it.remove(WATCH) else it.put(WATCH, status.name) }
 
     fun addressLookup(outcome: AddressLookup): Boolean = write {
         val state = state(it)
@@ -383,7 +399,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -619,6 +635,7 @@ class SensorStore(
             consent = consent(document),
             noPosition = noPosition(document),
             noHome = document.optBoolean(NO_HOME),
+            watch = document.optString(WATCH).let { name -> WatchStatus.values().firstOrNull { it.name == name } },
             noAddress = document.optInt(ADDRESS_FAILS) >= NO_ADDRESS_AT,
             notListening = notListening(document),
             stopped = document.optJSONObject(GAP)?.takeIf { !it.optBoolean(DISMISSED) }?.optLong(MILLIS) ?: 0L,
@@ -791,6 +808,7 @@ class SensorStore(
         private const val SENT = "sent"
         private const val NO_POSITION = "noPosition"
         private const val NO_HOME = "noHome"
+        private const val WATCH = "watch"
         private const val EVENTS = "events"
         private const val EVENT_VALUE = "value"
         private const val CLEARED = "cleared"
