@@ -2181,6 +2181,7 @@
     <string name="sensors_run_no_sensors">No sensors to send</string>
     <string name="sensors_run_waiting">Waiting after a failure</string>
     <string name="sensors_run_held">Held back, not allowed to send now</string>
+    <string name="sensors_run_part_held">Some sensors were held back</string>
     <string name="sensors_run_interrupted">Interrupted before it finished</string>
     <string name="sensors_run_error">Failed</string>
     <string name="sensors_run_ok">Sent</string>

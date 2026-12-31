@@ -20,6 +20,21 @@ class RunJournalTest {
     private fun start(at: Long = 1) = journal.start(at, RunTrigger.PERIODIC, false, phone)
 
     @Test
+    fun thatSomeWereHeldBackIsKept() {
+        var stored: String? = null
+        val journal = RunJournal(object : SensorPrefs {
+            override fun get(key: String) = stored
+            override fun put(key: String, value: String): Boolean {
+                stored = value
+                return true
+            }
+        })
+        val id = journal.start(1, RunTrigger.PERIODIC, false, RunPhone(null, false, false))
+        journal.end(id, RunEnd(SensorResult.OK.name, partHeld = true))
+        assertEquals(true, journal.runs().single().end!!.partHeld)
+    }
+
+    @Test
     fun aRunIsKeptWithHowItEnded() {
         val id = journal.start(5, RunTrigger.RETRY, true, phone)
         val end = RunEnd(SensorResult.OK.name, due = 4, sent = 3, millis = 200, stop = 2)

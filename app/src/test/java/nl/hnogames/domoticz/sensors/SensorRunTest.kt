@@ -364,11 +364,40 @@ class SensorRunTest {
         run(force = true)
         assertEquals(2, updated().size)
         assertEquals(SensorResult.OK, store.state()!!.lastResult)
+        assertEquals(SensorResult.OK.name, ran.outcome)
         // still due
         server.fail = null
         server.updates.clear()
         run()
         assertEquals(setOf(idx(PhoneSensor.BATTERY_LEVEL)), updated())
+    }
+
+    @Test
+    fun aRunInWhichOnlyTheAddressChangedIsNotSaidToHaveSent() {
+        run()
+        now += 60_000
+        // only one value is due
+        store.update(home, servers) { record ->
+            record.changed(PhoneSensor.BATTERY_LEVEL) { it.copy(sent = null) }
+        }
+        server.fail = "update ${idx(PhoneSensor.BATTERY_LEVEL)}" to DeviceFailure.ADDRESS_CHANGED
+        run()
+        assertEquals(0, ran.sent)
+        assertEquals(RunEnd.INTERRUPTED, ran.outcome)
+    }
+
+    @Test
+    fun aRunSaysWhenTheGateKeptSomeBack() {
+        run()
+        assertEquals(false, ran.partHeld)
+        // no consent yet
+        locationSensor()
+        now += 60_000
+        run()
+        assertEquals(true, ran.partHeld)
+        consent()
+        run()
+        assertEquals(false, ran.partHeld)
     }
 
     @Test

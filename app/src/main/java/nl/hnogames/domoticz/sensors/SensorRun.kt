@@ -104,6 +104,13 @@ class SensorRun(
     private var heldBack = false
     private var interrupted = false
 
+    /** Whether the gate kept a chosen sensor back. */
+    private var gateBlocked = false
+
+    /** Whether the gate kept some back while others could go. */
+    var partHeld = false
+        private set
+
     /** For each location sensor which this run read, whether it got a position. */
     private val positions = HashMap<PhoneSensor, Boolean>()
 
@@ -174,6 +181,7 @@ class SensorRun(
         } catch (e: DeviceException) {
             failed(context, e.failure)
         }
+        partHeld = gateBlocked && passed
         outcome = result?.name ?: when {
             interrupted -> RunEnd.INTERRUPTED
             heldBack -> RunEnd.HELD_BACK
@@ -240,6 +248,8 @@ class SensorRun(
         }
         val gone = context.record().devices.filterKeys { context.sends(it) }.values
             .any { it.problem == DeviceProblem.MISSING || it.problem == DeviceProblem.DIFFERENT }
+        // nothing went as the address changed on the way: not said to be sent
+        if (!gone && interrupted && sent == 0) return null
         return if (gone) SensorResult.DEVICES_MISSING else SensorResult.OK
     }
 
@@ -317,14 +327,14 @@ class SensorRun(
         val facts = GateFacts(consent, phoneFacts(need), AddressVerdict.SAFE)
         val block = SensorGate.block(need, facts)
         if (block != null || !need.location) {
-            if (block == null) passed = true
+            if (block == null) passed = true else gateBlocked = true
             return Passage(block)
         }
         // only when all else allows it, as this asks for the address and looks it up
         val origin = context.api.origin()
         val verdict = known?.getOrPut(origin) { address(origin) } ?: address(origin)
         val refused = SensorGate.block(need, facts.copy(address = verdict))
-        if (refused == null) passed = true
+        if (refused == null) passed = true else gateBlocked = true
         return Passage(refused, origin)
     }
 
@@ -522,7 +532,10 @@ class SensorRun(
                             continue
                         }
                         // stays due, and the others still go
-                        DeviceFailure.ADDRESS_CHANGED -> continue
+                        DeviceFailure.ADDRESS_CHANGED -> {
+                            interrupted = true
+                            continue
+                        }
                         // the same, and told: this value may not follow to where the server points
                         DeviceFailure.REDIRECTED -> {
                             redirected = true
@@ -582,7 +595,10 @@ class SensorRun(
                 }
                 return SensorResult.FAILED
             }
-            DeviceFailure.ADDRESS_CHANGED -> return null
+            DeviceFailure.ADDRESS_CHANGED -> {
+                interrupted = true
+                return null
+            }
             DeviceFailure.REDIRECTED -> return SensorResult.REDIRECTED
             DeviceFailure.SIGN_IN -> SensorResult.SIGN_IN
             DeviceFailure.FORBIDDEN -> SensorResult.NO_RIGHTS

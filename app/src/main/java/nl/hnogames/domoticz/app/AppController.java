@@ -4,6 +4,8 @@ package nl.hnogames.domoticz.app;
 import nl.hnogames.domoticz.ui.message.MessageKind;
 import nl.hnogames.domoticz.sensors.ForegroundRun;
 import nl.hnogames.domoticz.sensors.SensorEvents;
+import nl.hnogames.domoticz.sensors.SensorState;
+import nl.hnogames.domoticz.sensors.SensorStore;
 import nl.hnogames.domoticz.billing.PremiumChange;
 import nl.hnogames.domoticz.routines.StarterKind;
 import nl.hnogames.domoticz.ui.routines.KindMasterPrefs;
@@ -159,6 +161,19 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         nl.hnogames.domoticz.widgets.WidgetNightSync.onSystemUiMode(this, newConfig.uiMode);
     }
 
+    /** Off the main thread, as this writes. Only when sensors are on. */
+    private void noteSensorSilence() {
+        new Thread(() -> {
+            try {
+                SensorStore store = SensorStore.Companion.of(this);
+                SensorState state = store.state();
+                if (state != null && state.getOn()) store.noteSilence(EntitlementRepository.isPaused());
+            } catch (Exception e) {
+                Log.w("AppController", "Could not note the sensors: " + e.getClass().getSimpleName());
+            }
+        }, "sensor-silence").start();
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -170,6 +185,7 @@ public class AppController extends MultiDexApplication implements BootstrapNotif
         // before any receiver, tile, widget or service of this process can fire
         EntitlementRepository.load(PrefsEntitlementStore.of(this));
         SensorEvents.start(this);
+        noteSensorSilence();
         RoutineUpgrade.atStart(this);
         ThemeManager.applyNightMode(this);
         SerializableManager.removeUnreadCaches(this);

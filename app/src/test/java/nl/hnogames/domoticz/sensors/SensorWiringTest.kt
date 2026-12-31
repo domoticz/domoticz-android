@@ -13,7 +13,7 @@ class SensorWiringTest {
     fun theSilenceIsNotedBeforeAnythingMovesWhenTheAppWasHeard() {
         val run = source("sensors/SensorWorker.kt")
             .substringAfter("private fun run() {").substringBefore("/** Runs [work] with a note")
-        val noted = run.indexOf("store.noteSilence(")
+        val noted = run.indexOf("store.runStarted(")
         assertTrue(noted >= 0)
         for (later in listOf("store.setResult(", "SensorRun(", "run.run(")) {
             assertTrue(later, run.indexOf(later) > noted)
@@ -39,6 +39,24 @@ class SensorWiringTest {
             "RoutinesOpenGate.open(sensorsPending, isFinishing(), isDestroyed(), mainState.getAuthPending())"))
         // both ways of unlocking
         assertEquals(2, Regex("""maybeShowWidgetUpsell\(\);\s+maybeOpenSensors\(\);""").findAll(main).count())
+    }
+
+    @Test
+    fun aSilenceIsAlsoKeptWhenTheProcessStarts() {
+        val app = source("app/AppController.java")
+        assertTrue(app.substringAfter("public void onCreate() {").contains("noteSensorSilence();"))
+        assertTrue(app.contains("store.noteSilence(EntitlementRepository.isPaused())"))
+    }
+
+    @Test
+    fun aRenewalTakesThePausedNoticeAway() {
+        assertTrue(source("billing/PremiumChange.kt")
+            .contains("withdraw = { RoutineNotifications.sensorsResumed(app) }"))
+        val notices = source("routines/engine/RoutineNotifications.kt")
+        assertTrue(notices.contains("SENSORS_PAUSED_ID = 7305"))
+        assertTrue(Regex("""fun sensorsResumed\(context: Context\) = [^\n]*\.cancel\(SENSORS_PAUSED_ID\)""")
+            .containsMatchIn(notices))
+        assertTrue(Regex("""fun sensorsPaused\([\s\S]{0,120}?context, SENSORS_PAUSED_ID,""").containsMatchIn(notices))
     }
 
     @Test

@@ -1386,7 +1386,8 @@ public class MainActivity extends AppCompatAssistActivity {
 
             @Override
             public void onError(String error) {
-                Log.w(TAG, "getFirebaseToken failed: " + error);
+                // the text of the reason is not logged; the helper logs what kind of failure it was
+                Log.w(TAG, "getFirebaseToken failed");
             }
         });
     }

@@ -139,7 +139,7 @@ class SensorState(
     val foregroundAt: Long = 0,
     /** Also every few minutes while charging. */
     val faster: Boolean = false,
-    /** Since when runs are expected to end well: the last good or idle one, or a change which starts that over. */
+    /** When a run last happened, however it ended, or a later change which starts the waiting over. */
     val heard: Moment = Moment(lastOkAt),
     /** Kept when a server's record is started over. */
     val consent: Consent? = null,
@@ -410,17 +410,28 @@ class SensorStore(
     }
 
     /**
-     * Called when a run starts, before anything moves [SensorState.heard]: keeps a long silence, so that it can still
-     * be told once updates go again. One which was dismissed stays so while it lasts. Before a first good run there
-     * are no updates which could stop.
+     * Keeps a long silence, so that it can still be told once updates go again, also after a restart of the phone.
+     * To be called before anything moves [SensorState.heard]. One which was dismissed stays so while it lasts. Before
+     * a first good run there are no updates which could stop.
+     *
+     * A restart takes the time before it out of [SensorPolicy.silence], so this is also called when the app's process
+     * starts. When nothing of the app ran during an outage which a restart ended, it cannot be known and is not told.
      */
     fun noteSilence(paused: Boolean): Boolean = write {
         val state = state(it)
         if (state.lastOkAt <= 0) return@write
-        val millis = SensorPolicy.silence(state, paused, moment()) ?: return@write
-        val before = it.optJSONObject(GAP)
-        val dismissed = before != null && before.optLong(SINCE) == state.heard.wall && before.optBoolean(DISMISSED)
+        var millis = SensorPolicy.silence(state, paused, moment()) ?: return@write
+        val before = it.optJSONObject(GAP)?.takeIf { gap -> gap.optLong(SINCE) == state.heard.wall }
+        // after a restart less of the same silence can be counted than was seen before it
+        millis = maxOf(millis, before?.optLong(MILLIS) ?: 0L)
+        val dismissed = before != null && before.optBoolean(DISMISSED)
         it.put(GAP, JSONObject().put(SINCE, state.heard.wall).put(MILLIS, millis).put(DISMISSED, dismissed))
+    }
+
+    /** Called when a run starts: from here on only the time until the next one is silent, however this one ends. */
+    fun runStarted(paused: Boolean) {
+        noteSilence(paused)
+        write { hear(it) }
     }
 
     fun dismissSilence(): Boolean = write { it.optJSONObject(GAP)?.put(DISMISSED, true) }

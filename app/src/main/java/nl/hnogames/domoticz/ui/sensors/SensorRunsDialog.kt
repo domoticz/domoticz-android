@@ -42,6 +42,7 @@ class SensorRunsDialog : AppCompatDialogFragment() {
             lines += context.getString(R.string.sensors_run_unfinished)
         } else {
             lines += result(end.result)?.let { context.getString(it) } ?: end.result
+            if (end.partHeld) lines += context.getString(R.string.sensors_run_part_held)
             lines += context.getString(R.string.sensors_run_counts, end.due, end.sent, end.left, end.millis / 1000)
             end.stop?.let { lines += context.getString(R.string.sensors_run_stopped, it) }
         }

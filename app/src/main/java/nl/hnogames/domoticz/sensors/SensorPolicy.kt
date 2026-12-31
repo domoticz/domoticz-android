@@ -13,8 +13,8 @@ object SensorPolicy {
         EntitlementRules.effective(chosen, paused && sensor.premium)
 
     /**
-     * Whether runs are missing: the last good one is three intervals old, and at least an hour. Only when something
-     * is being sent at all. Within one start of the phone the clock does not count, as it can be set.
+     * Whether runs are missing: the last one, good or failed, is three intervals old, and at least an hour. Only when
+     * something is being sent at all. Within one start of the phone the clock does not count, as it can be set.
      */
     fun overdue(state: SensorState, paused: Boolean, now: Moment): Boolean = silence(state, paused, now) != null
 

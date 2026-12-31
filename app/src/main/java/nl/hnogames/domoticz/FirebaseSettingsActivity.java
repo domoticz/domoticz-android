@@ -214,7 +214,8 @@ public class FirebaseSettingsActivity extends AppCompatAssistActivity {
             showSnackbar(getString(R.string.firebase_json_parsed));
 
         } catch (Exception e) {
-            Log.e(TAG, "Failed to parse google-services.json", e);
+            // only the kind: a JSON error can quote the file, with the API key in it
+            Log.e(TAG, "Failed to parse google-services.json: " + e.getClass().getSimpleName());
             showError(getString(R.string.firebase_json_parse_failed));
         }
     }

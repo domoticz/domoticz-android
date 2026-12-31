@@ -94,6 +94,40 @@ class OverdueTest {
     }
 
     @Test
+    fun runsWhichHappenButFailAreNoSilence() {
+        good()
+        repeat(20) {
+            pass(15 * minute)
+            store.runStarted(false)
+            store.setResult(SensorResult.NO_CONNECTION, moment.wall)
+        }
+        assertEquals(false, overdue())
+        assertEquals(0L, store.state()!!.stopped)
+    }
+
+    @Test
+    fun aSilenceSeenBeforeARestartIsKept() {
+        good()
+        pass(2 * day)
+        // the app's process starts
+        store.noteSilence(false)
+        moment = Moment(moment.wall + 10 * hour, 2 * hour, 4)
+        store.runStarted(false)
+        assertEquals(2 * day, store.state()!!.stopped)
+    }
+
+    @Test
+    fun aNightWithThePhoneOffIsNoWarning() {
+        good()
+        pass(15 * minute)
+        store.noteSilence(false)
+        moment = Moment(moment.wall + 10 * hour, minute, 4)
+        store.noteSilence(false)
+        store.runStarted(false)
+        assertEquals(0L, store.state()!!.stopped)
+    }
+
+    @Test
     fun onlyWhileSomethingIsSent() {
         good()
         PhoneSensor.values().forEach { store.setChoice(it, it == PhoneSensor.CHARGER) }

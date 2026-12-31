@@ -32,6 +32,8 @@ data class RunEnd(
     val millis: Long = 0,
     /** Set when Android stopped the run: its reason, or -1 before Android 12. */
     val stop: Int? = null,
+    /** The gate kept some of the chosen sensors back, and not all of them. */
+    val partHeld: Boolean = false,
 ) {
     val left: Int get() = (due - sent).coerceAtLeast(0)
 
@@ -89,6 +91,7 @@ class RunJournal(private val prefs: SensorPrefs) {
         .apply {
             val end = run.end ?: return@apply
             put(RESULT, end.result).put(DUE, end.due).put(SENT, end.sent).put(MILLIS, end.millis).putOpt(STOP, end.stop)
+            if (end.partHeld) put(PART_HELD, true)
         }
 
     private fun entry(json: JSONObject?): RunEntry? {
@@ -98,6 +101,7 @@ class RunJournal(private val prefs: SensorPrefs) {
             RunEnd(
                 json.optString(RESULT), json.optInt(DUE), json.optInt(SENT), json.optLong(MILLIS),
                 if (json.has(STOP)) json.optInt(STOP) else null,
+                json.optBoolean(PART_HELD),
             )
         } else {
             null
@@ -126,6 +130,7 @@ class RunJournal(private val prefs: SensorPrefs) {
         private const val SENT = "sent"
         private const val MILLIS = "millis"
         private const val STOP = "stop"
+        private const val PART_HELD = "partHeld"
 
         fun of(context: Context): RunJournal {
             val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)

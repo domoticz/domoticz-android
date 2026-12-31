@@ -63,7 +63,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         val store = SensorStore.of(context)
         val state = store.state() ?: return
         if (!state.on) return
-        store.noteSilence(EntitlementRepository.isPaused())
+        store.runStarted(EntitlementRepository.isPaused())
         Handler(Looper.getMainLooper()).post { AppController.refreshEntitlementIfOld() }
         // noted from here on, so that a run which fails or is killed while it gets ready shows too
         var end = { RunEnd(RunEnd.ERROR) }
@@ -106,7 +106,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
                 },
             )
-            end = { RunEnd(run.outcome, run.due, run.sent) }
+            end = { RunEnd(run.outcome, run.due, run.sent, partHeld = run.partHeld) }
             run.run(inputData.getBoolean(SensorScheduler.KEY_FORCE, false))
         }) { end() }
     }
