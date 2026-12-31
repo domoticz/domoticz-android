@@ -28,6 +28,15 @@ class UnlockWayTest {
     }
 
     @Test
+    fun onlyTheServerPasswordIsAccepted() {
+        assertTrue(UnlockWay.accepts("secret", "secret"))
+        assertFalse(UnlockWay.accepts("Secret", "secret"))
+        assertFalse(UnlockWay.accepts("", ""))
+        assertFalse(UnlockWay.accepts(null, null))
+        assertFalse(UnlockWay.accepts("secret", null))
+    }
+
+    @Test
     fun letInOnlyWithNothingAtAll() {
         assertTrue(UnlockWay.of(false, false, false).letIn)
         assertFalse(UnlockWay.of(false, false, true).letIn)

@@ -1,9 +1,12 @@
 package nl.hnogames.domoticz.app;
 
 import android.app.assist.AssistContent;
+import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.widget.NestedScrollView;
@@ -16,6 +19,7 @@ import android.view.ViewGroup;
 import android.widget.AbsListView;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.security.AppLock;
 import nl.hnogames.domoticz.utils.InsetsUtil;
 
 import nl.hnogames.domoticz.theme.ThemeManager;
@@ -32,6 +36,13 @@ public class AppCompatAssistActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         ThemeManager.updateStatusBarContrast(this);
         super.onCreate(savedInstanceState);
+    }
+
+    /** The app lock allows longer for a trip to another app which the app started itself. */
+    @Override
+    public void startActivityForResult(@NonNull Intent intent, int requestCode, @Nullable Bundle options) {
+        AppLock.startingForResult(this, intent, requestCode);
+        super.startActivityForResult(intent, requestCode, options);
     }
 
     @Override

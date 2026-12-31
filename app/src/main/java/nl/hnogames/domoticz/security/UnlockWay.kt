@@ -14,5 +14,8 @@ data class UnlockWay(
         /** [biometrics] are usable, [password] is set for the server, [screenLock] is set up on the phone. */
         fun of(biometrics: Boolean, password: Boolean, screenLock: Boolean) =
             UnlockWay(biometrics, password, screenLock && !biometrics && !password)
+
+        /** Whether [entered] is the password of the server. */
+        fun accepts(entered: String?, password: String?): Boolean = !entered.isNullOrEmpty() && entered == password
     }
 }

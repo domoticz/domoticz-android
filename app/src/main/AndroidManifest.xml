@@ -472,6 +472,12 @@
                 android:value="nl.hnogames.domoticz.ServerListSettingsActivity" />
         </activity>
 
+        <activity
+            android:name="nl.hnogames.domoticz.security.LockActivity"
+            android:exported="false"
+            android:label="@string/app_name_domoticz"
+            android:launchMode="singleTop" />
+
         <!-- Modern Onboarding Activity -->
         <activity
             android:name="nl.hnogames.domoticz.onboarding.OnboardingActivity"

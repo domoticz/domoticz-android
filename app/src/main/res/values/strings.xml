@@ -540,6 +540,10 @@
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <string name="security_password_fallback">Fallback</string>
+    <string name="app_lock_title">Domoticz is locked</string>
+    <string name="app_lock_unlock">Unlock</string>
+    <string name="app_lock_use_password">Use password</string>
+    <string name="app_lock_no_screen_lock">This phone has no screen lock, so the app opens without one.</string>
     <!-- Server -->
     <string name="choose_server">Choose server</string>
     <string name="dont_save_new_server">Don\'t save new server?</string>

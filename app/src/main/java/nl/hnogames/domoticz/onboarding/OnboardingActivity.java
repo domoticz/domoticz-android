@@ -5,10 +5,13 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import nl.hnogames.domoticz.R;
+import nl.hnogames.domoticz.security.AppLock;
 import nl.hnogames.domoticz.theme.ThemeManager;
 import nl.hnogames.domoticz.ui.onboarding.OnboardingFragment;
 import nl.hnogames.domoticz.utils.SharedPrefUtil;
@@ -39,6 +42,13 @@ public class OnboardingActivity extends AppCompatActivity {
                     .replace(R.id.onboarding_container, new OnboardingFragment())
                     .commit();
         }
+    }
+
+    /** The app lock allows longer for a trip to another app which the app started itself. */
+    @Override
+    public void startActivityForResult(@NonNull Intent intent, int requestCode, @Nullable Bundle options) {
+        AppLock.startingForResult(this, intent, requestCode);
+        super.startActivityForResult(intent, requestCode, options);
     }
 
     /** Only for the previous screens, which nothing starts any more. */
