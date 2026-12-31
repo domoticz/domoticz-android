@@ -48,6 +48,21 @@ public class ServerUtil {
      */
     private static final Object LOCK = new Object();
 
+    /** Work on the stored servers which no instance may save in between. */
+    public interface Locked<T> {
+        T run();
+    }
+
+    /**
+     * Runs [work] under the lock of the stored servers. Taken after the routine lock and before the cookie lock and the
+     * login vault.
+     */
+    public static <T> T locked(Locked<T> work) {
+        synchronized (LOCK) {
+            return work.run();
+        }
+    }
+
     private Context mContext;
 
     private ServerInfo mActiveServer;

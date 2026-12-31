@@ -12,6 +12,7 @@ import nl.hnogames.domoticz.routines.TriggerJson
 import nl.hnogames.domoticz.routines.StarterKind
 import nl.hnogames.domoticz.routines.TriggerMigration
 import nl.hnogames.domoticz.routines.TriggerStore
+import nl.hnogames.domoticz.utils.ServerLogins
 import nl.hnogames.domoticz.utils.SettingsExport
 
 /** Why an import writes nothing at all, neither routines nor settings. */
@@ -94,6 +95,10 @@ class ImportOutcome {
         internal set
     var waiting = 0
         internal set
+
+    /** The names of the servers which arrived without a password. */
+    var passwordless: List<String> = emptyList()
+        internal set
     var refusal: ImportRefusal? = null
         internal set
 
@@ -119,7 +124,7 @@ object RoutineImport {
         TriggerStore.isBackupKey(key) || RoutineRepairs.isPrivateKey(key) || SessionUtil.isSessionKey(key)
 
     @JvmStatic
-    fun exports(key: String): Boolean = !isLocal(key) && key != LAST_WIFI
+    fun exports(key: String): Boolean = !isLocal(key) && key != LAST_WIFI && key !in ServerLogins.OLD_PASSWORD_KEYS
 
     private fun isList(key: String) = StarterKind.values().any { it.prefKey == key }
 
@@ -132,15 +137,26 @@ object RoutineImport {
         isList(key) || key == LAST_WIFI || key == TriggerMigration.FLAG || key == RoutineStore.CLAIMS_KEY
 
     /**
-     * Writes [file] in one commit, under the lock of the store from the read to the commit. False when it was refused or
-     * could not be stored.
+     * Writes [file] in one commit, under the locks of the routines, the servers and the sessions from the read to the
+     * commit. False when it was refused or could not be stored.
      */
     @JvmStatic
     fun apply(
         file: Map<String, Any?>, prefs: SharedPreferences,
         normalize: () -> (String?) -> String, outcome: ImportOutcome,
     ): Boolean = RoutineStore.locked {
-        when (val plan = plan(file, prefs.all, normalize)) {
+        ServerUtil.locked { SessionUtil.locked { write(file, prefs, normalize, outcome) } }
+    }
+
+    private fun write(
+        file: Map<String, Any?>, prefs: SharedPreferences,
+        normalize: () -> (String?) -> String, outcome: ImportOutcome,
+    ): Boolean {
+        val device = prefs.all
+        fun mine(key: String) = device[key] as? String
+        // before the plan, which compares the server settings of the file with the ones here
+        val servers = ServerLogins.merge(file, device)
+        return when (val plan = plan(servers.file, device, normalize)) {
             is ImportPlan.Refused -> {
                 outcome.refusal = plan.reason
                 val help = RefusalHelp.of(plan.reason, RoutineUpgrade.last)
@@ -151,27 +167,48 @@ object RoutineImport {
             is ImportPlan.Write -> {
                 outcome.lost = plan.lost
                 outcome.waiting = plan.waiting
+                outcome.passwordless = servers.passwordless
                 // an editor of its own, so a failed import leaves nothing pending
                 val editor = prefs.edit()
                 // in the same commit: no session may stay with a server whose address or login the file changes
-                val device = prefs.all
-                fun mine(key: String) = device[key] as? String
-                ServerUtil.staleSessionKeys(
+                val removed = ServerUtil.staleSessionKeys(
                     device.keys, mine(SERVERS), mine(ACTIVE),
                     plan.values[SERVERS] as? String ?: mine(SERVERS), plan.values[ACTIVE] as? String ?: mine(ACTIVE),
-                ).forEach { editor.remove(it) }
-                plan.values.forEach { (key, value) ->
-                    when (value) {
-                        is Boolean -> editor.putBoolean(key, value)
-                        is Float -> editor.putFloat(key, value)
-                        is Int -> editor.putInt(key, value)
-                        is Long -> editor.putLong(key, value)
-                        is String -> editor.putString(key, value)
-                        is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
-                    }
+                ).toMutableSet()
+                // left over from the oldest versions: a file must not get them sent to the servers it brings
+                if (file.keys.any { isServerSetting(it) } && holdsServers(mine(SERVERS))) {
+                    removed.addAll(ServerLogins.OLD_PASSWORD_KEYS)
                 }
-                editor.commit()
+                removed.forEach { editor.remove(it) }
+                plan.values.forEach { (key, value) -> editor.put(key, value) }
+                val stored = editor.commit()
+                if (!stored) putBack(prefs, device, removed + plan.values.keys)
+                stored
             }
+        }
+    }
+
+    private fun isServerSetting(key: String) =
+        key == SERVERS || key == ACTIVE || key.startsWith("remote_server_") || key.startsWith("local_server_")
+
+    private fun holdsServers(list: String?) =
+        !list.isNullOrBlank() && list.trim() != "[]" && ServerUtil.isReadableServerList(list)
+
+    /** A commit which failed still changed what is read: that is undone. */
+    private fun putBack(prefs: SharedPreferences, before: Map<String, Any?>, keys: Set<String>) {
+        val editor = prefs.edit()
+        keys.forEach { key -> before[key]?.let { editor.put(key, it) } ?: editor.remove(key) }
+        editor.commit()
+    }
+
+    private fun SharedPreferences.Editor.put(key: String, value: Any) {
+        when (value) {
+            is Boolean -> putBoolean(key, value)
+            is Float -> putFloat(key, value)
+            is Int -> putInt(key, value)
+            is Long -> putLong(key, value)
+            is String -> putString(key, value)
+            is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
         }
     }
 

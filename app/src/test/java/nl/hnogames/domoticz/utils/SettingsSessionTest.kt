@@ -80,7 +80,7 @@ class SettingsSessionTest {
     }
 
     @Test fun aServerWithAnotherAddressOrLoginLosesItsSession() {
-        for (changed in listOf(server("Home", url = "other"), server("Home", password = "new"))) {
+        for (changed in listOf(server("Home", url = "other"), server("Home").replace("\"u\"", "\"other\""))) {
             val prefs = device()
             import(prefs, mapOf("remote_servers" to list(changed, server("Office")), "active_server" to changed))
             assertTrue(gone(prefs, null))
@@ -97,10 +97,18 @@ class SettingsSessionTest {
         assertTrue(kept(prefs, "Office"))
     }
 
-    @Test fun aListThatCannotBeReadEndsEverySession() {
+    @Test fun aPasswordOfAFileDoesNotReplaceTheOneOfTheSameServer() {
+        val prefs = device()
+        val changed = server("Home", password = "old")
+        import(prefs, mapOf("remote_servers" to list(changed, server("Office")), "active_server" to changed))
+        assertEquals(list(server("Home"), server("Office")), prefs.map["remote_servers"])
+        for (name in listOf(null, "Home", "Office")) assertTrue(kept(prefs, name))
+    }
+
+    @Test fun aListThatCannotBeReadIsNotTaken() {
         val prefs = device()
         import(prefs, mapOf("remote_servers" to "damaged"))
-        for (name in listOf(null, "Home", "Office")) assertTrue(gone(prefs, name))
-        assertEquals("damaged", prefs.map["remote_servers"])
+        for (name in listOf(null, "Home", "Office")) assertTrue(kept(prefs, name))
+        assertEquals(list(server("Home"), server("Office")), prefs.map["remote_servers"])
     }
 }

@@ -1,15 +1,27 @@
 package nl.hnogames.domoticz.utils
 
+import nl.hnogames.domoticz.routines.engine.RoutineImport
 import java.io.ByteArrayOutputStream
 import java.io.ObjectOutputStream
 import java.io.OutputStream
 import java.util.concurrent.Callable
 
 /**
- * Writes a settings export. It holds passwords, so a file which was not finished does not stay. The file may be an
+ * Writes a settings export. It holds device codes, so a file which was not finished does not stay. The file may be an
  * older export the user chose to overwrite: it is only taken away once writing to it started, or when it is empty.
  */
 object SettingsExport {
+    /** What an export holds of the stored [preferences]: no server password, password hash or session. */
+    @JvmStatic
+    fun content(preferences: Map<String, *>): HashMap<String, Any> {
+        val content = HashMap<String, Any>()
+        for ((key, value) in preferences) {
+            if (value == null || !RoutineImport.exports(key)) continue
+            ServerLogins.forExport(key, StoredHashes.strip(key, value))?.let { content[key] = it }
+        }
+        return content
+    }
+
     /**
      * The received messages of this phone, under any of the key names they had. They are neither exported nor imported:
      * an older export that holds them must not replace the ones here.

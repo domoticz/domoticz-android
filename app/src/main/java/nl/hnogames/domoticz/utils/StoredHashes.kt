@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonParser
 import nl.hnogames.domoticzapi.Containers.ConfigInfo
 import nl.hnogames.domoticzapi.Containers.ServerInfo
+import nl.hnogames.domoticzapi.Utils.ServerUtil
 import java.io.File
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
@@ -52,10 +53,13 @@ object StoredHashes {
     /** Takes the hashes out of the server preferences; does nothing when there are none. */
     @JvmStatic
     fun cleanPreferences(prefs: SharedPreferences) {
-        for (key in SERVER_PREFS) {
-            val stored = prefs.all[key] as? String ?: continue
-            val clean = strip(stored)
-            if (clean != stored) prefs.edit().putString(key, clean).apply()
+        // no save may come between the read and the write of a list
+        ServerUtil.locked {
+            for (key in SERVER_PREFS) {
+                val stored = prefs.all[key] as? String ?: continue
+                val clean = strip(stored)
+                if (clean != stored) prefs.edit().putString(key, clean).apply()
+            }
         }
     }
 

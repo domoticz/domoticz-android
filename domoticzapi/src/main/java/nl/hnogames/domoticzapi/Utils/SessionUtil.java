@@ -18,6 +18,13 @@ public class SessionUtil {
     /** How long "waits for a code" is believed: after that one login without a code is tried again. */
     static final long NEEDED_LASTS_MILLIS = 6 * 60 * 60 * 1000L;
     private static final Object COOKIE_LOCK = new Object();
+
+    /** Runs [work] while no session cookie is stored or cleared. See {@link ServerUtil#locked} for the order. */
+    public static <T> T locked(ServerUtil.Locked<T> work) {
+        synchronized (COOKIE_LOCK) {
+            return work.run();
+        }
+    }
     private static final String OLD_SESSION_COOKIE = "SID";
     private static final String NEW_SESSION_COOKIE = "DMZSID";
     private static final String DEFAULT_COOKIE_EXPIRE_KEY = "CookieExpire";

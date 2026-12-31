@@ -64,6 +64,7 @@ public class SharedPrefUtil {
 
     private final EnumSet<LostCodes> lostCodes = EnumSet.noneOf(LostCodes.class);
     private int importWaiting;
+    private final List<String> importPasswordless = new ArrayList<>();
     private ImportRefusal importRefusal;
     private int importRefusalText;
     private ImportWayOut importWayOut = ImportWayOut.NONE;
@@ -1101,20 +1102,9 @@ public class SharedPrefUtil {
             boolean isServerUpdateAvailableValue = false;
             ServerUpdateInfo mServerUpdateInfo = StaticHelper.getServerUtil(mContext).getActiveServer().getServerUpdateInfo(mContext);
 
-            Map<String, ?> oAllPrefs = this.prefs.getAll();
-            HashMap<String, Object> oSavePrefs = new HashMap<String, Object>();
-            for (Map.Entry<String, ?> entry : oAllPrefs.entrySet()) {
-                if (entry.getValue() != null) {
-                    //Log.d("map values", entry.getKey() + ": " + entry.getValue().toString());
-                    if (!RoutineImport.exports(entry.getKey()))
-                        Log.i("PREFS", "Skipped: " + entry.getKey());
-                    else {
-                        Log.i("PREFS", "Exported: " + entry.getKey());
-                        // no password hashes leave the phone
-                        oSavePrefs.put(entry.getKey(), StoredHashes.strip(entry.getKey(), entry.getValue()));
-                    }
-                }
-            }
+            HashMap<String, Object> oSavePrefs = SettingsExport.content(this.prefs.getAll());
+            for (String key : oSavePrefs.keySet())
+                Log.i("PREFS", "Exported: " + key);
 
             boolean written = SettingsExport.write(oSavePrefs,
                     () -> mContext.getContentResolver().openOutputStream(file),
@@ -1191,6 +1181,9 @@ public class SharedPrefUtil {
      */
     public String getImportNotice() {
         StringBuilder notice = new StringBuilder();
+        if (!importPasswordless.isEmpty())
+            notice.append(mContext.getString(R.string.settings_import_passwords,
+                    TextUtils.join(", ", importPasswordless)));
         for (LostCodes why : lostCodes) {
             int text;
             switch (why) {
@@ -1231,6 +1224,7 @@ public class SharedPrefUtil {
         boolean res = false;
         lostCodes.clear();
         importWaiting = 0;
+        importPasswordless.clear();
         importRefusal = null;
         importWayOut = ImportWayOut.NONE;
         ImportOutcome outcome = new ImportOutcome();
@@ -1247,6 +1241,7 @@ public class SharedPrefUtil {
             if (res) {
                 lostCodes.addAll(outcome.getLost());
                 importWaiting = outcome.getWaiting();
+                importPasswordless.addAll(outcome.getPasswordless());
             } else {
                 importRefusal = outcome.getRefusal();
                 importRefusalText = outcome.getRefusalText();
