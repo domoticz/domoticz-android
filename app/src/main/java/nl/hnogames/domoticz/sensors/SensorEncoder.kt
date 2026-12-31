@@ -132,8 +132,9 @@ class SensorValue(
 }
 
 object SensorEncoder {
-    private val MAY_BE_NEGATIVE =
-        setOf(PhoneSensor.BATTERY_POWER, PhoneSensor.WIFI_SIGNAL, PhoneSensor.MOBILE_SIGNAL)
+    private val MAY_BE_NEGATIVE = setOf(
+        PhoneSensor.BATTERY_POWER, PhoneSensor.WIFI_SIGNAL, PhoneSensor.MOBILE_SIGNAL, PhoneSensor.CHARGE_TIME_LEFT,
+    )
 
     /** How a time is sent. */
     val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
@@ -147,7 +148,7 @@ object SensorEncoder {
         // always Celsius
         DeviceShape.TEMPERATURE -> decimal(reading)?.let { SensorValue(0, it) }
         DeviceShape.CUSTOM -> (whole(reading) ?: decimal(reading))
-            // the battery gives power or takes it, and a signal in dBm is below zero
+            // the battery gives power or takes it, a signal in dBm is below zero, and -1 is a charge time not known
             ?.takeIf { BigDecimal(it).signum() >= 0 || sensor in MAY_BE_NEGATIVE }
             ?.let { SensorValue(0, it, addressAt = (reading as? SensorReading.Whole)?.measuredAt) }
         DeviceShape.LUX -> whole(reading)?.takeIf { !it.startsWith("-") }?.let { SensorValue(0, it) }

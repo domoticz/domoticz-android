@@ -74,7 +74,8 @@ class SystemMappingTest {
         // milliamperes where microamperes are meant
         assertNull(SystemMapping.batteryPower(-500, 4000, draining))
         assertNull(SystemMapping.batteryPower(9_999, 4000, BatteryManager.BATTERY_STATUS_CHARGING))
-        assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, -1))
+        val unknown = SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_CHARGING, -1) as SensorReading.Whole
+        assertEquals(-1L, unknown.value)
         assertNull(SystemMapping.chargeTime(BatteryManager.BATTERY_STATUS_UNKNOWN, -1))
         assertNull(SystemMapping.cycles(0))
         assertNull(SystemMapping.memory(0))
@@ -128,7 +129,10 @@ class SystemMappingTest {
     @Test
     fun noTimeToGoWhileNotYetFullIsUnknown() {
         val status = BatteryManager.BATTERY_STATUS_CHARGING
-        assertNull(SystemMapping.chargeTime(status, 0))
+        for (millis in listOf(0L, -1L)) {
+            val reading = SystemMapping.chargeTime(status, millis)!!
+            assertEquals("-1", SensorEncoder.encode(PhoneSensor.CHARGE_TIME_LEFT, reading)!!.svalue)
+        }
         assertEquals(0L, (SystemMapping.chargeTime(status, 0, full = true) as SensorReading.Whole).value)
         assertEquals(0L, (SystemMapping.chargeTime(status, -1, full = true) as SensorReading.Whole).value)
         // less than a minute is still not full
@@ -151,6 +155,12 @@ class SystemMappingTest {
             SendPlan.due(PhoneSensor.CHARGE_TIME_LEFT, Sent(0, old, 0), SensorValue(0, new), 1)
         assertEquals(SendPlan.Due.CHANGED, due("3", "0"))
         assertNull(due("0", "0"))
+        // to and from "not known", however near the numbers are
+        assertEquals(SendPlan.Due.CHANGED, due("0", "-1"))
+        assertEquals(SendPlan.Due.CHANGED, due("3", "-1"))
+        assertEquals(SendPlan.Due.CHANGED, due("-1", "2"))
+        assertEquals(SendPlan.Due.CHANGED, due("-1", "0"))
+        assertNull(due("-1", "-1"))
     }
 
     @Test

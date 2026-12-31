@@ -9,7 +9,14 @@ import nl.hnogames.domoticz.sensors.SensorValue
 
 /** How the pages write a value and a time. */
 object SensorText {
-    fun value(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type.shape) {
+    /** The words for a value which stands for something else than its number, or null. */
+    fun words(sensor: PhoneSensor, value: SensorValue): Int? =
+        R.string.unknown.takeIf { sensor == PhoneSensor.CHARGE_TIME_LEFT && value.number?.signum() == -1 }
+
+    fun value(context: Context, sensor: PhoneSensor, value: SensorValue): String =
+        words(sensor, value)?.let(context::getString) ?: formatted(context, sensor, value)
+
+    private fun formatted(context: Context, sensor: PhoneSensor, value: SensorValue): String = when (sensor.type.shape) {
         DeviceShape.SWITCH ->
             context.getString(if (value.nvalue == 1) R.string.sensors_value_on else R.string.sensors_value_off)
         DeviceShape.PERCENT -> context.getString(R.string.sensors_value_percent, value.svalue)
