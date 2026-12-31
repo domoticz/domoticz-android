@@ -57,7 +57,6 @@
     <string name="favorite">Oblíbené</string>
     <string name="yes">Ano</string>
     <string name="no">Ne</string>
-    <string name="are_you_sure">Opravdu?</string>
     <string name="are_you_sure_clear_settings">Opravdu to chcete provést? Odstraníte tím všechny widgety z homescreenu, takže je pak budete muset znovu přidat.</string>
     <string name="add">Přidat</string>
     <string name="cancel">Zrušit</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Zeměpisná délka</string>
     <string name="latitude">Zeměpisná šířka</string>
     <string name="radius">Poloměr (metry)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Smazat</string>
     <string name="currentLocation">Současná poloha</string>
     <string name="manual">Ručně</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Oprávnění</string>
     <string name="permission_config">Nastavit oprávnění pro tuto aplikaci</string>
     <string name="permission_desc_storage">Toto oprávnění přístupu k úložišti je potřebné pro ukládání cache souborů, nastavení a ukládání snímků z kamery.</string>
-    <string name="permission_desc_location">Toto oprávnění přístupu k poloze je potřebné pro Geofencing a získání SSID okolních Wifi sítí!</string>
     <string name="permission_desc_phone">Toto oprávnění přístupu k stavu telefonu je potřebné pro povolení notifikací!</string>
     <string name="permission_desc_camera">Toto oprávnění přístupu ke kameře je potřebné pro snímání QR kódů!</string>
     <string name="permission_desc_audio">Toto oprávnění přístupu k hlasovým záznamům je potřebné pro rozpoznávání hlasu!</string>
@@ -260,12 +257,10 @@
     <string name="security_no_rights">Nemáte oprávnění pro tuto akci!</string>
     <string name="security_generic_error">Nelze změnit stav zabezpečení</string>
     <string name="security_wrong_password_fingerprint">Bylo zadáno špatné heslo, při selhání ověření pomocí otisku prstu použijte vaše heslo domoticz účtu!</string>
-    <string name="show_password">Zobrazit heslo</string>
     <string name="fingerprint_make_sure">Musíme si ověřit že jste to vy</string>
     <string name="fingerprint_dialog_description">Přiložte prst na čtečku otisků prstů pro ověření svého účtu.</string>
     <!-- Server -->
     <string name="choose_server">Vyberte server</string>
-    <string name="dont_save_new_server">Neukládat nový server?</string>
     <string name="server_must_be_unique">Název serveru musí být jedinečný</string>
     <string name="switch_to_server">"Přepínám server na %1$s"</string>
     <string name="cant_disable_default_server">Nelze zakázat výchozí server</string>
@@ -347,7 +342,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Nastavení připojení k serveru</string>
     <string name="server_force_fetch_config">Načtení konfigurace serveru</string>
-    <string name="title_activity_server_settings">Nastavení serveru</string>
     <string name="multi_server">Multi Server</string>
     <string name="export_settings">Nastavení exportu</string>
     <string name="reset_settings">Obnovit všechna nastavení aplikace (pozor!!)</string>
@@ -540,39 +534,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Vítejte</string>
     <string name="welcome_info_domoticz">Domoticz je domácí automatizační systém, který umožňuje sledovat a konfigurovat různá zařízení, jako jsou: světla, přepínače, různé senzory/měřiče jako je teplota, déšť, vítr, UV, elektřina, plyn, voda a mnoho dalšího. Oznámení/poplachy lze zaslat na jakékoliv mobilní zařízení.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Data připojení jsou neúplná nebo prázdná</string>
-    <string name="welcome_msg_connectionDataInvalid">Adresa URL by neměla začínat http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Prosím opravte data na předchozí stránce</string>
-    <string name="welcome_msg_serverVersion">Verze Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">%1$d nalezených zařízení</string>
-    <string name="welcome_msg_no_ssid_found">Nenalezeno žádné wifi SSID</string>
-    <string name="welcome_ssid_spinner_prompt">Výběr domácího SSID</string>
-    <string name="welcome_ssid_button_prompt">Přidání domácího SSID</string>
-    <string name="welcome_server_settings_title">Nastavení serveru</string>
     <string name="welcome_server_startScreen">Úvodní obrazovka</string>
     <string name="welcome_button_next">další</string>
     <string name="welcome_button_previous">předchozí</string>
     <string name="welcome_button_finish">dokončit</string>
-    <string name="welcome_remote_server_address">Adresa serveru</string>
     <string name="welcome_remote_server_protocol">Protokol</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Uživatelské jméno</string>
     <string name="welcome_remote_server_password">Heslo</string>
-    <string name="welcome_remote_server_directory">Složka</string>
-    <string name="remote">Vzdálený</string>
-    <string name="local">Lokální</string>
-    <string name="servername">Název serveru</string>
-    <string name="welcome_local_server_used_switch_title">Jiná adresa serveru</string>
-    <string name="welcome_local_server_used_switch_summary">Použít jinou adresu pro místní připojení</string>
     <string name="welcome_advancedSettings">Rozšířené nastavení serveru</string>
     <string name="welcome_advancedSettings_summary">Používá se pouze pro nestandardní Domoticz servery</string>
-    <string name="welcome_local_server_ssid">Místní wifi SSID</string>
-    <string name="welcome_local_server_address">Adresa místního serveru</string>
     <string name="welcome_local_server_protocol">Místní protokol</string>
-    <string name="welcome_local_server_port">Místní port</string>
-    <string name="welcome_local_server_directory">Místní adresář (ponechte prázdné, pokud se nepoužívá)</string>
-    <string name="welcome_local_server_username">Lokální uživatelské jméno (ponechte prázdné, pokud se nepoužívá)</string>
-    <string name="welcome_local_server_password">Lokální heslo (ponechte prázdné, pokud se nepoužívá)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Recuperare la configurazione del server</string>
   <string name="nfc_settings">Impostazioni connessioni NFC</string>
   <string name="speech_settings">Configurazione comandi vocali</string>
-  <string name="title_activity_server_settings">Impostazioni del server</string>
   <string name="multi_server">Server Multipli</string>
   <string name="enable_nfc">Attivare NFC</string>
   <string name="enable_speech">Abilitare il riconoscimento vocale</string>

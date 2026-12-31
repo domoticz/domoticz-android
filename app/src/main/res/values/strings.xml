@@ -119,7 +119,6 @@
     <string name="favorite">Favorite</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
-    <string name="are_you_sure">Are you sure?</string>
     <string name="are_you_sure_clear_settings">Are you sure?? This also clears all homescreen widget settings, so you should re-add them afterwards..</string>
     <string name="add">Add</string>
     <string name="cancel">Cancel</string>
@@ -202,64 +201,15 @@
     <string name="firebase_restart_later">Later</string>
     <!-- Modern Onboarding Strings -->
     <string name="back">Back</string>
-    <string name="get_started">Get Started</string>
     <string name="restore_backup">Restore from backup</string>
-    <string name="setup_method_title">Choose Setup Method</string>
-    <string name="setup_method_subtitle">How would you like to set up your Domoticz server?</string>
     <string name="demo_server">Try demo server</string>
-    <string name="demo_server_description">Test the app with our demo server</string>
     <string name="scan_qr_code">Scan QR Code</string>
     <string name="scan_qr_description">Quick setup from your Domoticz web interface</string>
-    <string name="manual_setup">Manual Setup</string>
-    <string name="manual_setup_description">Configure server settings manually</string>
-    <string name="qr_scanner_instruction">Point your camera at the QR code from your Domoticz web interface</string>
-    <string name="enter_manually">Enter Manually</string>
-    <string name="camera_permission_required">Camera permission is required to scan QR codes</string>
-    <string name="camera_init_failed">Failed to initialize camera</string>
-    <string name="qr_code_detected">QR code detected!</string>
     <!-- Configuration Steps -->
-    <string name="step_1_of_3">Step 1 of 3</string>
-    <string name="step_2_of_3">Step 2 of 3</string>
-    <string name="step_3_of_3">Step 3 of 3</string>
-    <string name="server_information">Server Information</string>
-    <string name="server_info_description">Enter your Domoticz server details</string>
-    <string name="server_name_helper">A friendly name for this server</string>
-    <string name="server_address">Server Address</string>
-    <string name="server_address_helper">e.g., 192.168.1.100 or mydomoticz.com</string>
-    <string name="protocol">Protocol</string>
-    <string name="port">Port</string>
-    <string name="directory_optional">Directory (Optional)</string>
-    <string name="directory_helper">Leave empty if not needed</string>
-    <string name="next">Next</string>
     <!-- Authentication -->
-    <string name="authentication">Authentication</string>
-    <string name="authentication_description">Enter credentials if your server requires authentication</string>
-    <string name="username_optional">Username (Optional)</string>
-    <string name="username_helper">Leave empty if not required</string>
-    <string name="password_optional">Password (Optional)</string>
-    <string name="password_helper">Leave empty if not required</string>
-    <string name="skip_no_auth">Skip - No Authentication</string>
     <!-- Advanced Settings -->
-    <string name="advanced_settings">Advanced Settings</string>
-    <string name="advanced_settings_description">Optional: Configure different settings for local network</string>
-    <string name="use_different_local_settings">Use different local network settings</string>
-    <string name="different_local_description">Use different address when connected to local WiFi</string>
-    <string name="local_network_settings">Local Network Settings</string>
-    <string name="advanced_settings_info">Configure these settings if your server uses different credentials or address on your local network</string>
-    <string name="local_wifi_networks">Local WiFi Networks</string>
-    <string name="local_server_address">Local Server Address</string>
-    <string name="test_connection">Test Connection</string>
-    <string name="skip_advanced">Skip - Use Same Settings</string>
     <!-- Connection Test -->
-    <string name="testing_connection">Testing Connection</string>
-    <string name="please_wait">Please wait while we verify your settings…</string>
-    <string name="connection_successful">Connection Successful!</string>
-    <string name="connection_failed">Connection Failed</string>
-    <string name="finish_setup">Finish Setup</string>
-    <string name="edit_settings">Edit Settings</string>
     <!-- Import Settings -->
-    <string name="import_settings_description">Restore your settings from a previously exported backup file</string>
-    <string name="select_backup_file">Select Backup File</string>
     <!-- Widget -->
     <string name="widget_name">Domoticz Widget</string>
     <string name="widget_description">Flexible widget that adapts to any size. Control your Domoticz devices directly from your home screen with a modern, beautiful design.</string>
@@ -440,7 +390,6 @@
     <string name="radius">Radius (meter)</string>
     <string name="save_as">Save as</string>
     <string name="filename">Filename</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Delete</string>
     <string name="currentLocation">Current location</string>
     <string name="manual">Manual</string>
@@ -498,8 +447,6 @@
     <string name="permission_prefs_title">Permissions</string>
     <string name="permission_config">Configure the Permissions for this app</string>
     <string name="permission_desc_storage">These storage permissions are needed for saving cache file, settings and save snapshots from the camera.</string>
-    <string name="permission_desc_location">Location access is needed for routines that start at a place or on a Wi-Fi network.</string>
-    <string name="permission_desc_local_network">Nearby devices permission is needed to connect to servers on your local network.</string>
     <string name="permission_desc_phone">These phone state permissions are needed for enabling notifications!</string>
     <string name="permission_desc_camera">These camera permissions are needed for scanning QR Codes!</string>
     <string name="permission_desc_audio">These audio permissions are needed for Voice Recognition!</string>
@@ -539,7 +486,6 @@
     <string name="security_generic_error">Could not change security status</string>
     <string name="security_load_error">Could not load the security settings</string>
     <string name="security_wrong_password_fingerprint">Wrong password entered, your domoticz account password is the failover for your fingerprint...!</string>
-    <string name="show_password">Show password</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <string name="security_password_fallback">Fallback</string>
@@ -566,7 +512,6 @@
     <string name="app_lock_wait_over">Try again now.</string>
     <!-- Server -->
     <string name="choose_server">Choose server</string>
-    <string name="dont_save_new_server">Don\'t save new server?</string>
     <string name="server_must_be_unique">Server name must be unique</string>
     <string name="server_active_cannot_disable">The active server can\'t be disabled</string>
     <string name="server_no_longer_exists">This server no longer exists, nothing was saved</string>
@@ -661,7 +606,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Server connection settings</string>
     <string name="server_force_fetch_config">Fetch server configuration</string>
-    <string name="title_activity_server_settings">Server settings</string>
     <string name="multi_server">Multi Server</string>
     <string name="export_settings">Export settings</string>
     <string name="export">Export</string>
@@ -927,40 +871,15 @@
         Temperature, Rain, Wind, UV, Electra, Gas, Water and much more. Notifications/Alerts can
         be sent to any mobile device.</string>
     <string name="credits_material_symbols">Icons: Material Symbols by Google, licensed under the Apache License, Version 2.0 (https://github.com/google/material-design-icons).</string>
-    <string name="welcome_msg_connectionDataIncomplete">Connection data incomplete or empty</string>
-    <string name="welcome_msg_connectionDataIncompleteName">Please fill in a name.</string>
-    <string name="welcome_msg_connectionDataInvalid">URL should not start with http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Please correct the data on the previous page</string>
-    <string name="welcome_msg_serverVersion">Domoticz version</string>
-    <string name="welcome_msg_numberOfDevices">%1$d devices found</string>
-    <string name="welcome_msg_no_ssid_found">No wifi SSID\'s found</string>
-    <string name="welcome_ssid_spinner_prompt">Select home SSID\'s</string>
-    <string name="welcome_ssid_button_prompt">Add home SSID\'s</string>
-    <string name="welcome_server_settings_title">Server settings</string>
     <string name="welcome_server_startScreen">Start screen</string>
     <string name="welcome_button_next">next</string>
     <string name="welcome_button_previous">prev</string>
     <string name="welcome_button_finish">finish</string>
-    <string name="welcome_remote_server_address">Server address</string>
     <string name="welcome_remote_server_protocol">Protocol</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Username</string>
     <string name="welcome_remote_server_password">Password</string>
-    <string name="welcome_remote_server_directory">Directory</string>
-    <string name="remote">Remote</string>
-    <string name="local">Local</string>
-    <string name="servername">Server Name</string>
-    <string name="welcome_local_server_used_switch_title">Different server address</string>
-    <string name="welcome_local_server_used_switch_summary">Use different address for local connection</string>
     <string name="welcome_advancedSettings">Advanced server settings</string>
     <string name="welcome_advancedSettings_summary">Only used for non-standard Domoticz servers</string>
-    <string name="welcome_local_server_ssid">Local wifi SSID\'s</string>
-    <string name="welcome_local_server_address">Local server address</string>
     <string name="welcome_local_server_protocol">Local protocol</string>
-    <string name="welcome_local_server_port">Local port</string>
-    <string name="welcome_local_server_directory">Local directory (leave empty if not used)</string>
-    <string name="welcome_local_server_username">Local username (leave empty if not used)</string>
-    <string name="welcome_local_server_password">Local password (leave empty if not used)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

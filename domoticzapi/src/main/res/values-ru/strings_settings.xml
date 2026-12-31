@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Получить конфигурацию сервера</string>
   <string name="nfc_settings">Настройка соединения NFC</string>
   <string name="speech_settings">Настройка голосовых команд</string>
-  <string name="title_activity_server_settings">Параметры сервера</string>
   <string name="multi_server">Multi-сервер</string>
   <string name="enable_nfc">Включить NFC</string>
   <string name="enable_speech">Включение распознавания речи</string>

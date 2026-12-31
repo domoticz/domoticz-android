@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Načítanie konfigurácie servera</string>
   <string name="nfc_settings">Nastavenie NFC prepojení</string>
   <string name="speech_settings">Nastavenie hlasových príkazov</string>
-  <string name="title_activity_server_settings">Nastavenia servera</string>
   <string name="multi_server">Viacero serverov</string>
   <string name="enable_nfc">Povoliť NFC</string>
   <string name="enable_speech">Povoliť rozpoznanie hlasu</string>

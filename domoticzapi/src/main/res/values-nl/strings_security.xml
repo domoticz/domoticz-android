@@ -9,5 +9,4 @@
   <string name="security_wrong_code">Verkeerde pincode ingevoerd!</string>
   <string name="security_generic_error">Kan de beveiligings-status niet aanpassen</string>
   <string name="security_wrong_password_fingerprint">Verkeerd wachtwoord ingevoerd, uw wachtwoord het domoticz account is de failover voor uw vingerafdruk...!</string>
-  <string name="show_password">Toon wachtwoord</string>
 </resources>

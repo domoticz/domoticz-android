@@ -57,7 +57,6 @@
     <string name="favorite">Favorit</string>
     <string name="yes">Ja</string>
     <string name="no">Nej</string>
-    <string name="are_you_sure">Er du sikker?</string>
     <string name="are_you_sure_clear_settings">Are you sure?? This also clears all homescreen widget settings, so you should re-add them afterwards..</string>
     <string name="add">Tilføj</string>
     <string name="cancel">Annuller</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Længdegrad</string>
     <string name="latitude">Breddegrad</string>
     <string name="radius">Radius (meter)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Slet</string>
     <string name="currentLocation">Nuværrende placering</string>
     <string name="manual">Manuelt</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Permissions</string>
     <string name="permission_config">Configure the Permissions for this app</string>
     <string name="permission_desc_storage">These storage permissions are needed for saving cache file, settings and save snapshots from the camera.</string>
-    <string name="permission_desc_location">These location permissions are needed for Geofencing and to get the Wifi SSID\'s around you!</string>
     <string name="permission_desc_phone">These phone state permissions are needed for enabling notifications!</string>
     <string name="permission_desc_camera">These camera permissions are needed for scanning QR Codes!</string>
     <string name="permission_desc_audio">These audio permissions are needed for Voice Recognition!</string>
@@ -258,12 +255,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">Kunne ikke ændre sikkerhedsstatus</string>
     <string name="security_wrong_password_fingerprint">Wrong password entered, your domoticz account password is the failover for your fingerprint...!</string>
-    <string name="show_password">Vis adgangskode</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Vælg server</string>
-    <string name="dont_save_new_server">Gem ikke ny server?</string>
     <string name="server_must_be_unique">Servernavn skal være unikt</string>
     <string name="switch_to_server">"Skifter server til %1$s"</string>
     <string name="cant_disable_default_server">Kan ikke deaktivere standard serveren</string>
@@ -345,7 +340,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Server forbindelsesindstillinger</string>
     <string name="server_force_fetch_config">Hent server konfiguration</string>
-    <string name="title_activity_server_settings">Serverindstillinger</string>
     <string name="multi_server">Multi Server</string>
     <string name="export_settings">Eksporter indstillinger</string>
     <string name="reset_settings">Reset all app settings (WARNING!!)</string>
@@ -538,39 +532,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Velkommen</string>
     <string name="welcome_info_domoticz">Domoticz er et Home Automation System, der lader dig overvåge og konfigurere forskellige enheder som: lys, switche, forskellige sensorer/målere som temperatur, regn, vind, UV, Electra, Gas, vand og meget mere. Meddelelser/beskeder kan sendes til alle mobile enheder.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Forbindelsesdata ufuldstændige eller tomme</string>
-    <string name="welcome_msg_connectionDataInvalid">URL-adressen skal ikke begynde med http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Ret venligst data på den foregående side</string>
-    <string name="welcome_msg_serverVersion">Domoticz version</string>
-    <string name="welcome_msg_numberOfDevices">%1$d enheder fundet</string>
-    <string name="welcome_msg_no_ssid_found">Ingen wifi SSID er fundet</string>
-    <string name="welcome_ssid_spinner_prompt">Vælg hjem SSID</string>
-    <string name="welcome_ssid_button_prompt">Add home SSID\'s</string>
-    <string name="welcome_server_settings_title">Serverindstillinger</string>
     <string name="welcome_server_startScreen">Startskærmen</string>
     <string name="welcome_button_next">næste</string>
     <string name="welcome_button_previous">forrige</string>
     <string name="welcome_button_finish">færdig</string>
-    <string name="welcome_remote_server_address">Serveradresse</string>
     <string name="welcome_remote_server_protocol">Protokol</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Brugernavn</string>
     <string name="welcome_remote_server_password">Kodeord</string>
-    <string name="welcome_remote_server_directory">Mappe</string>
-    <string name="remote">Fjern adgang</string>
-    <string name="local">Lokal</string>
-    <string name="servername">Server Navn</string>
-    <string name="welcome_local_server_used_switch_title">Forskellige serveradresser</string>
-    <string name="welcome_local_server_used_switch_summary">Brug forskellig adresse for lokale forbindelser</string>
     <string name="welcome_advancedSettings">Avancerede serverindstillinger</string>
     <string name="welcome_advancedSettings_summary">Aanvendes kun til ikke-standard Domoticz servere</string>
-    <string name="welcome_local_server_ssid">Lokalt wifi SSID</string>
-    <string name="welcome_local_server_address">Lokal serveradresse</string>
     <string name="welcome_local_server_protocol">Lokal protokol</string>
-    <string name="welcome_local_server_port">Lokal port</string>
-    <string name="welcome_local_server_directory">Lokalt bibliotek (Efterlad Tom hvis ikke bruges)</string>
-    <string name="welcome_local_server_username">Lokalt username (Efterlad Tom hvis ikke bruges)</string>
-    <string name="welcome_local_server_password">Lokalt adgangskode (Efterlad Tom hvis ikke bruges)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

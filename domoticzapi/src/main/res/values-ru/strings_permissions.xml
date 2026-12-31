@@ -5,7 +5,6 @@
   <string name="permission_prefs_title">Права доступа</string>
   <string name="permission_config">Настройте установки доступа для этого приложения</string>
   <string name="permission_desc_storage">Эти установки доступа к хранению нужны для сохранения файла кэша, параметров и хранения снимков с камеры.</string>
-  <string name="permission_desc_location">Эти разрешения на позиционирование необходимы для геозонирования и для доступа к Wifi SSID вокруг вас!</string>
   <string name="permission_desc_phone">Для включения уведомлений необходим доступ к состоянию телефона!</string>
   <string name="permission_desc_camera">Для сканирования QR-кодов необходим доступ к камере!</string>
   <string name="permission_desc_audio">Для распознавания голоса необходим доступ к аудио устройствам!</string>

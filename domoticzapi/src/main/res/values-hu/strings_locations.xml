@@ -10,7 +10,6 @@
   <string name="radius">Sugár (méter)</string>
   <string name="connectedSwitch">Csatlakoztatott kapcsoló</string>
   <string name="unable_to_get_switches">Nem fértem hozzá minden kapcsolóhoz. Kérlek próbáld újra</string>
-  <string name="delete_short">DEL</string>
   <string name="delete">Törlés</string>
   <string name="Location_name">Hely neve</string>
   <string name="currentLocation">Aktuális pozíció</string>

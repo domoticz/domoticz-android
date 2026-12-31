@@ -10,7 +10,6 @@
   <string name="radius">Radius (Meter)</string>
   <string name="connectedSwitch">Verbundener Schalter</string>
   <string name="unable_to_get_switches">Es konnten nicht alle Schalter geladen werden, versuchen Sie es erneut</string>
-  <string name="delete_short">Löschen</string>
   <string name="delete">Löschen</string>
   <string name="Location_name">Standort Name</string>
   <string name="currentLocation">Aktueller Standort</string>

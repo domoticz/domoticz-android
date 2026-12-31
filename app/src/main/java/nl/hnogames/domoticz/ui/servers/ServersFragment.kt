@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import nl.hnogames.domoticz.R
-import nl.hnogames.domoticz.ServerSettingsActivity
 import nl.hnogames.domoticz.helpers.StaticHelper
 import nl.hnogames.domoticz.routines.engine.RoutineStore
 import nl.hnogames.domoticz.ui.routines.StarterDisplayText
@@ -245,7 +244,7 @@ class ServersFragment : Fragment(), ServerCardAdapter.Listener {
         reload()
         // a switch which was not saved goes back
         adapter.rebind()
-        tell(getString(ServerSettingsActivity.errorMessage(result)), MessageKind.ERROR)
+        tell(getString(errorMessage(result)), MessageKind.ERROR)
     }
 
     private fun tell(message: String, kind: MessageKind) {

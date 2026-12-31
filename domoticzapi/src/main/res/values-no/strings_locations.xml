@@ -10,7 +10,6 @@
   <string name="radius">Radius (meter)</string>
   <string name="connectedSwitch">Tilkoblet bryter</string>
   <string name="unable_to_get_switches">Kan ikke laste inn alle brytere, prøv igjen</string>
-  <string name="delete_short">Slett</string>
   <string name="delete">Slett</string>
   <string name="Location_name">Stedsnavn</string>
   <string name="currentLocation">Nåværende plassering</string>

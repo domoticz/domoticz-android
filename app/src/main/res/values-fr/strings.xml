@@ -57,7 +57,6 @@
     <string name="favorite">Favoris</string>
     <string name="yes">Oui</string>
     <string name="no">Non</string>
-    <string name="are_you_sure">Êtes-vous sûr ?</string>
     <string name="are_you_sure_clear_settings">Êtes-vous sûr ? Cela effacera également les paramètres des widgets de l\'écran d\'accueil, vous devrez donc les ajouter de nouveau par la suite..</string>
     <string name="add">Ajouter</string>
     <string name="cancel">Annuler</string>
@@ -106,64 +105,15 @@
         <string name="background_location_warning">Cette application collecte les donnes de localisation pour permettre le goreprage des services, mme lorsque elle est ferme ou non utilise.</string>
     <!-- Modern Onboarding Strings -->
     <string name="back">Retour</string>
-    <string name="get_started">Commencer</string>
     <string name="restore_backup">Restaurer depuis une sauvegarde</string>
-    <string name="setup_method_title">Choisir la méthode de configuration</string>
-    <string name="setup_method_subtitle">Comment souhaitez-vous configurer votre serveur Domoticz ?</string>
     <string name="demo_server">Essayer le serveur démo</string>
-    <string name="demo_server_description">Tester l\'application avec notre serveur démo</string>
     <string name="scan_qr_code">Scanner le code QR</string>
     <string name="scan_qr_description">Configuration rapide depuis votre interface web Domoticz</string>
-    <string name="manual_setup">Configuration manuelle</string>
-    <string name="manual_setup_description">Configurer les paramètres du serveur manuellement</string>
-    <string name="qr_scanner_instruction">Dirigez votre caméra vers le code QR de votre interface web Domoticz</string>
-    <string name="enter_manually">Saisir manuellement</string>
-    <string name="camera_permission_required">L\'autorisation de la caméra est requise pour scanner les codes QR</string>
-    <string name="camera_init_failed">Échec de l\'initialisation de la caméra</string>
-    <string name="qr_code_detected">Code QR détecté !</string>
     <!-- Configuration Steps -->
-    <string name="step_1_of_3">Étape 1 sur 3</string>
-    <string name="step_2_of_3">Étape 2 sur 3</string>
-    <string name="step_3_of_3">Étape 3 sur 3</string>
-    <string name="server_information">Informations du serveur</string>
-    <string name="server_info_description">Entrez les détails de votre serveur Domoticz</string>
-    <string name="server_name_helper">Un nom descriptif pour ce serveur</string>
-    <string name="server_address">Adresse du serveur</string>
-    <string name="server_address_helper">par ex. 192.168.1.100 ou mydomoticz.com</string>
-    <string name="protocol">Protocole</string>
-    <string name="port">Port</string>
-    <string name="directory_optional">Répertoire (optionnel)</string>
-    <string name="directory_helper">Laisser vide si non nécessaire</string>
-    <string name="next">Suivant</string>
     <!-- Authentication -->
-    <string name="authentication">Authentification</string>
-    <string name="authentication_description">Entrez les identifiants si votre serveur nécessite une authentification</string>
-    <string name="username_optional">Nom d\'utilisateur (optionnel)</string>
-    <string name="username_helper">Laisser vide si non requis</string>
-    <string name="password_optional">Mot de passe (optionnel)</string>
-    <string name="password_helper">Laisser vide si non requis</string>
-    <string name="skip_no_auth">Ignorer - Pas d\'authentification</string>
     <!-- Advanced Settings -->
-    <string name="advanced_settings">Paramètres avancés</string>
-    <string name="advanced_settings_description">Optionnel : Configurer des paramètres différents pour le réseau local</string>
-    <string name="use_different_local_settings">Utiliser des paramètres réseau local différents</string>
-    <string name="different_local_description">Utiliser une adresse différente lors de la connexion au WiFi local</string>
-    <string name="local_network_settings">Paramètres du réseau local</string>
-    <string name="advanced_settings_info">Configurez ces paramètres si votre serveur utilise des identifiants ou des adresses différentes sur votre réseau local</string>
-    <string name="local_wifi_networks">Réseaux WiFi locaux</string>
-    <string name="local_server_address">Adresse du serveur local</string>
-    <string name="test_connection">Tester la connexion</string>
-    <string name="skip_advanced">Ignorer - Utiliser les mêmes paramètres</string>
     <!-- Connection Test -->
-    <string name="testing_connection">Test de connexion</string>
-    <string name="please_wait">Veuillez patienter pendant que nous vérifions vos paramètres…</string>
-    <string name="connection_successful">Connexion réussie !</string>
-    <string name="connection_failed">Échec de la connexion</string>
-    <string name="finish_setup">Terminer la configuration</string>
-    <string name="edit_settings">Modifier les paramètres</string>
     <!-- Import Settings -->
-    <string name="import_settings_description">Restaurez vos paramètres depuis un fichier de sauvegarde précédemment exporté</string>
-    <string name="select_backup_file">Sélectionner le fichier de sauvegarde</string>
     <!-- Actions -->
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="action_switch_server">Changer de serveur</string>
@@ -233,7 +183,6 @@
     <string name="longitude">Longitude</string>
     <string name="latitude">Latitude </string>
     <string name="radius">Rayon (mètre)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Supprimer</string>
     <string name="currentLocation">Emplacement actuel</string>
     <string name="manual">Manuel</string>
@@ -287,7 +236,6 @@
     <string name="permission_prefs_title">Autorisations </string>
     <string name="permission_config">Configurer les autorisations pour cette application</string>
     <string name="permission_desc_storage">Ces autorisations de stockage sont nécessaires pour enregistrer le fichier de cache, les paramètres et enregistrer des instantanés de l’appareil photo.</string>
-    <string name="permission_desc_location">Ces autorisations d’emplacement sont nécessaires pour Geofencing et obtenir le SSID Wifiautour de vous !</string>
     <string name="permission_desc_phone">Les autorisations d’état du téléphone sont nécessaires pour activer les notifications !</string>
     <string name="permission_desc_camera">Les autorisations de caméra sont nécessaires pour la numérisation des Codes QR !</string>
     <string name="permission_desc_audio">Les autorisations audio sont nécessaires pour la reconnaissance vocale !</string>
@@ -318,12 +266,10 @@
     <string name="security_no_rights">Vous n\'avez pas les droits pour cette action!</string>
     <string name="security_generic_error">Impossible de changer le statut du panneau de sécurité</string>
     <string name="security_wrong_password_fingerprint">Mauvais mot de passe entré, le mot de passe du compte domoticz et la solution de secours pour les empreintes digitales...!</string>
-    <string name="show_password">Afficher le mot de passe</string>
     <string name="fingerprint_make_sure">Nous devons nous assurer que c\'est bien vous</string>
     <string name="fingerprint_dialog_description">Placer votre doigt sur le capteur d\'empreintes digitales pour autoriser votre compte.</string>
     <!-- Server -->
     <string name="choose_server">Choisir le Serveur</string>
-    <string name="dont_save_new_server">Ne pas enregistrer le nouveau serveur ?</string>
     <string name="server_must_be_unique">Nom du serveur doit être unique</string>
     <string name="switch_to_server">"Passer sur le serveur %1$s"</string>
     <string name="cant_disable_default_server">Impossible de désactiver le serveur par défaut</string>
@@ -405,7 +351,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Paramètre de connexion au serveur</string>
     <string name="server_force_fetch_config">Récupérer la configuration du serveur</string>
-    <string name="title_activity_server_settings">Paramètres du serveur</string>
     <string name="multi_server">Multi serveur</string>
     <string name="export_settings">Exporter les paramètres</string>
     <string name="reset_settings">Réinitialiser tous les paramètres de l’application (ATTENTION !!)</string>
@@ -598,39 +543,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Bienvenue</string>
     <string name="welcome_info_domoticz">Domoticz est un système de domotique qui vous permet de contrôler et configurer de nombreux dispositifs tels que des lumières, interrupteurs, capteurs (température, humidité, vent, UV, …) et bien plus encore. Notifications et alertes peuvent aussi être envoyées sur mobile.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Paramètres de connexion vides ou incomplets</string>
-    <string name="welcome_msg_connectionDataInvalid">L\'URL ne doit pas commencer par http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Corrigez les informations sur la page précédente s\'il vous plait</string>
-    <string name="welcome_msg_serverVersion">Version de Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">%1$d dispositifs trouvés</string>
-    <string name="welcome_msg_no_ssid_found">Aucun SSID wifi trouvé</string>
-    <string name="welcome_ssid_spinner_prompt">Sélectionnez votre SSID</string>
-    <string name="welcome_ssid_button_prompt">Ajouter SSID du domicile</string>
-    <string name="welcome_server_settings_title">Paramètres du serveur</string>
     <string name="welcome_server_startScreen">Écran d\'accueil</string>
     <string name="welcome_button_next">Suiv.</string>
     <string name="welcome_button_previous">Préc.</string>
     <string name="welcome_button_finish">Terminer</string>
-    <string name="welcome_remote_server_address">Adresse du serveur</string>
     <string name="welcome_remote_server_protocol">Protocole</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Identifiant</string>
     <string name="welcome_remote_server_password">Mot de passe</string>
-    <string name="welcome_remote_server_directory">Répertoire</string>
-    <string name="remote">A distance</string>
-    <string name="local">Local</string>
-    <string name="servername">Nom du serveur</string>
-    <string name="welcome_local_server_used_switch_title">Autre adresse de serveur</string>
-    <string name="welcome_local_server_used_switch_summary">Utiliser une adresse différente pour les connexions locales</string>
     <string name="welcome_advancedSettings">Paramètres de serveur avancés</string>
     <string name="welcome_advancedSettings_summary">Utilisé uniquement pour les serveurs non standards Domoticz</string>
-    <string name="welcome_local_server_ssid">SSID du wifi local</string>
-    <string name="welcome_local_server_address">Adresse locale du serveur</string>
     <string name="welcome_local_server_protocol">Protocole local</string>
-    <string name="welcome_local_server_port">Port local</string>
-    <string name="welcome_local_server_directory">Répertoire local (laisser vide si non utilisé)</string>
-    <string name="welcome_local_server_username">Identifiant local (laissez vide si inutilisé)</string>
-    <string name="welcome_local_server_password">Mot de passe local (laissez vide si inutilisé)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

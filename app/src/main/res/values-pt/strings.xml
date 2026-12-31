@@ -57,7 +57,6 @@
     <string name="favorite">Favorito</string>
     <string name="yes">Sim</string>
     <string name="no">Não</string>
-    <string name="are_you_sure">Tem certeza?</string>
     <string name="are_you_sure_clear_settings">Tem certeza?? Isto também limpa todas as configurações de widget homescreen, então você deve re-adicioná-los mais tarde..</string>
     <string name="add">Adicionar</string>
     <string name="cancel">Cancelar</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Longitude</string>
     <string name="latitude">Latitude</string>
     <string name="radius">Raio (medidor)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Excluir</string>
     <string name="currentLocation">Localização atual</string>
     <string name="manual">Manual</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Permissões</string>
     <string name="permission_config">Configurar as permissões para esta aplicação</string>
     <string name="permission_desc_storage">Essas permissões de armazenamento são necessários para salvar o arquivo de cache, configurações e fotografias a partir da câmera.</string>
-    <string name="permission_desc_location">Essas permissões de localização são necessários para delimitação geográfica e para obter o Wifi SSID próximo de si!</string>
     <string name="permission_desc_phone">Essas permissões sobre o estado do telefone são necessários para habilitar notificações!</string>
     <string name="permission_desc_camera">Essas permissões de câmera são necessários para a digitalização de códigos QR!</string>
     <string name="permission_desc_audio">Essas permissões de áudio são necessárias para o reconhecimento de voz!</string>
@@ -258,12 +255,10 @@
     <string name="security_no_rights">Não tem permissões para efectuar esta acção!</string>
     <string name="security_generic_error">Não foi possível alterar o estado de segurança</string>
     <string name="security_wrong_password_fingerprint">Palavra passe errada, a Palavra passe da sua conta domoticz é a alternativa á sua impressão digital no caso de algum problema...!</string>
-    <string name="show_password">Mostrar password</string>
     <string name="fingerprint_make_sure">Precisamos ter certeza de que é você</string>
     <string name="fingerprint_dialog_description">Toque no dedo no sensor de impressão digital para autorizar a sua conta.</string>
     <!-- Server -->
     <string name="choose_server">Escolher servidor</string>
-    <string name="dont_save_new_server">Não gravar novo servidor?</string>
     <string name="server_must_be_unique">Nome do servidor deve ser único</string>
     <string name="switch_to_server">"Alternar o servidor para %1$s"</string>
     <string name="cant_disable_default_server">Não é possível desativar o servidor padrão</string>
@@ -345,7 +340,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Configurações de conexão do servidor</string>
     <string name="server_force_fetch_config">Configuração de servidor de busca</string>
-    <string name="title_activity_server_settings">Definições do servidor</string>
     <string name="multi_server">Multi-servidor</string>
     <string name="export_settings">Exportar Definições</string>
     <string name="reset_settings">Reset todas as configurações da aplicação (AVISO)</string>
@@ -538,39 +532,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Bem-vindo</string>
     <string name="welcome_info_domoticz">Domoticz é um sistema de automação para casa que permite monitorar e configurar vários dispositivos como: luzes, interruptores, vários sensores/medidores como a temperatura, chuva, vento, UV, Electra, gás, água e muito mais. Alertas/notificações podem ser enviadas para qualquer dispositivo móvel.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Dados de Conexão incompletos ou vazios</string>
-    <string name="welcome_msg_connectionDataInvalid">URL não deve começar com http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Por favor, corrija os dados da página anterior</string>
-    <string name="welcome_msg_serverVersion">Versão Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">%1$d dispositivos encontrados</string>
-    <string name="welcome_msg_no_ssid_found">Nenhum wifi SSID encontrado</string>
-    <string name="welcome_ssid_spinner_prompt">Selecione do SSID da conexão local</string>
-    <string name="welcome_ssid_button_prompt">Adicionar SSID\'s para casa</string>
-    <string name="welcome_server_settings_title">Definições do servidor</string>
     <string name="welcome_server_startScreen">Ecrã inicial</string>
     <string name="welcome_button_next">seguinte</string>
     <string name="welcome_button_previous">anterior</string>
     <string name="welcome_button_finish">terminou</string>
-    <string name="welcome_remote_server_address">Endereço do servidor</string>
     <string name="welcome_remote_server_protocol">Protocolo</string>
-    <string name="welcome_remote_server_port">Porta</string>
-    <string name="welcome_remote_server_username">Nome de Usuário</string>
     <string name="welcome_remote_server_password">Palavra-passe</string>
-    <string name="welcome_remote_server_directory">Diretório</string>
-    <string name="remote">Remoto</string>
-    <string name="local">Local</string>
-    <string name="servername">Nome do servidor</string>
-    <string name="welcome_local_server_used_switch_title">Endereço de servidor diferente</string>
-    <string name="welcome_local_server_used_switch_summary">Use diferentes endereços para conexão local</string>
     <string name="welcome_advancedSettings">Configurações avançadas de servidor</string>
     <string name="welcome_advancedSettings_summary">Usado apenas para servidores Domoticz não-padrão</string>
-    <string name="welcome_local_server_ssid">Local wifi SSID</string>
-    <string name="welcome_local_server_address">Endereço do servidor local</string>
     <string name="welcome_local_server_protocol">Protocolo local</string>
-    <string name="welcome_local_server_port">Porta local</string>
-    <string name="welcome_local_server_directory">Diretório local (deixar em branco se não usado)</string>
-    <string name="welcome_local_server_username">Nome de usuário local (deixar em branco se não usado)</string>
-    <string name="welcome_local_server_password">Palavra-passe local (deixar em branco se não usado)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

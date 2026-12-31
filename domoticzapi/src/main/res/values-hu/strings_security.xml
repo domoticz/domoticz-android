@@ -9,5 +9,4 @@
   <string name="security_wrong_code">Rossz kódot adtál meg!</string>
   <string name="security_generic_error">Nem lehet megváltoztatni a biztonsági állapotot.</string>
   <string name="security_wrong_password_fingerprint">Rossz jelszót írtál be, a domoticz fiókod jelszava a biztonsági jelszavad hibás ujjlenyomat olvasás esetére...!</string>
-  <string name="show_password">Jelszó megjelenítése</string>
 </resources>

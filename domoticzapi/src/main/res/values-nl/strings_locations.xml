@@ -10,7 +10,6 @@
   <string name="radius">Straal (meter)</string>
   <string name="connectedSwitch">Verbonden schakelaar</string>
   <string name="unable_to_get_switches">Kan niet alle schakelaars ophalen, probeer opnieuw</string>
-  <string name="delete_short">DEL</string>
   <string name="delete">Verwijderen</string>
   <string name="Location_name">Locatienaam</string>
   <string name="currentLocation">Huidige locatie</string>

@@ -57,7 +57,6 @@
     <string name="favorite">Anaraf</string>
     <string name="yes">ih</string>
     <string name="no">mdah</string>
-    <string name="are_you_sure">Tetḥaq-eḍ?</string>
     <string name="are_you_sure_clear_settings">Tetḥaq-eḍ??ayagi daɣen ad yesfeḍ meṛṛa iɣewwaren n wagdil n usnubeg,ihi tzemrem a ternum tikkelt nniḍen...</string>
     <string name="add">rnu</string>
     <string name="cancel">Sefxes</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Tazegrart</string>
     <string name="latitude">Tarrut</string>
     <string name="radius">Agir (mitra)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Sfeḍ</string>
     <string name="currentLocation">Asideg amiran</string>
     <string name="manual">Afussan</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Turagin</string>
     <string name="permission_config">Swel turagin iw snas agi</string>
     <string name="permission_desc_storage">Turagin agi n waḥraz sefkken iw sekles n ufaylu usentel,sekles tiremt n kameṛa deg ɣewwaren.</string>
-    <string name="permission_desc_location">Turagin agi n usideg sefkken i asideg-arakal iw ḥelli n SSID n Wifi waygarawen!</string>
     <string name="permission_desc_phone">Turagin agi n usideg n addad n telefun sefkken i-y ulɣuten!</string>
     <string name="permission_desc_camera">Turagin agi n kameṛa sefkken iw semḍen n tangalt QR!</string>
     <string name="permission_desc_audio">Turagin agi asli sefkken iw asemmezdey n taɣect!</string>
@@ -258,12 +255,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">Dawezɣi ad i-ttwabeddel addad n taɣellist</string>
     <string name="security_wrong_password_fingerprint">Awal uffir yettwadmen d irit,awal ufir n umiḍan Domoticz ed usaqluqal n tarkit talfaft...!</string>
-    <string name="show_password">Sken awal uffir</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Fren aqeddac</string>
-    <string name="dont_save_new_server">Ur seklas ara aqeddac amaynut?</string>
     <string name="server_must_be_unique">Issefk isem n useqdac ad yili d asuf</string>
     <string name="switch_to_server">"Ddu ar uqeddac %1$s"</string>
     <string name="cant_disable_default_server">Ur izmir ara ad isens aqeddac amezwer</string>
@@ -345,7 +340,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Iɣewwaren n tuqqna n uqeddac</string>
     <string name="server_force_fetch_config">Ḥeli-d tawila n uqeddac</string>
-    <string name="title_activity_server_settings">Iɣewwaren n uqeddac</string>
     <string name="multi_server">Agetqeddac</string>
     <string name="export_settings">Iɣewwaren n usifeḍ</string>
     <string name="reset_settings">Wennez meṛṛa iɣewwaren n wasnas (TISUSLA!)</string>
@@ -538,39 +532,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Anṣuf</string>
     <string name="welcome_info_domoticz">Domoticz d anagraw n tiswwurment n waxxam ara kwen yeǧǧen a tesefqed-em</string>
-    <string name="welcome_msg_connectionDataIncomplete">Isefka n tuqqna ur semden ara naɣ d ilmawen</string>
-    <string name="welcome_msg_connectionDataInvalid">URL ur yessefk ara ad yebdu s HTML</string>
-    <string name="welcome_msg_correctOnPreviousPage">Ttxil-ek seɣti isefka deg sebtar amezwaru</string>
-    <string name="welcome_msg_serverVersion">Alqem n Domoticz </string>
-    <string name="welcome_msg_numberOfDevices">%1$d ibenkan i yellan</string>
-    <string name="welcome_msg_no_ssid_found">Ulac wifi SSID</string>
-    <string name="welcome_ssid_spinner_prompt">Ffren SSID deg waxxam</string>
-    <string name="welcome_ssid_button_prompt">Arnu SSID s axxam</string>
-    <string name="welcome_server_settings_title">Iɣewwaren uqeddac</string>
     <string name="welcome_server_startScreen">Agdil n waskar</string>
     <string name="welcome_button_next">ar sdat</string>
     <string name="welcome_button_previous">prev</string>
     <string name="welcome_button_finish">fak</string>
-    <string name="welcome_remote_server_address">Tansa uqeddac</string>
     <string name="welcome_remote_server_protocol">Aneggaf</string>
-    <string name="welcome_remote_server_port">Asiweḍ</string>
-    <string name="welcome_remote_server_username">isem n usedqec</string>
     <string name="welcome_remote_server_password">awal uffir</string>
-    <string name="welcome_remote_server_directory">akaram</string>
-    <string name="remote">Ameccaq</string>
-    <string name="local">adigan</string>
-    <string name="servername">Isem n uqeddac</string>
-    <string name="welcome_local_server_used_switch_title">Tansa tameẓlit n uqeddac</string>
-    <string name="welcome_local_server_used_switch_summary">Sqedcet tansa nniḍen i tuqqna adigan</string>
     <string name="welcome_advancedSettings">Iɣewwaren n uqeddac yuẓẓan</string>
     <string name="welcome_advancedSettings_summary">Yettwaseqdec ḥaca iy qeddacen Domotcz alugen</string>
-    <string name="welcome_local_server_ssid">Wifi SSID adigan</string>
-    <string name="welcome_local_server_address">Tansa uqeddac adigan</string>
     <string name="welcome_local_server_protocol">Aneggaf adigan </string>
-    <string name="welcome_local_server_port">Asiweḍ adigan</string>
-    <string name="welcome_local_server_directory">Akaram adigan (anefet-as akken d ilem ma ur yettwaseqdec ara)</string>
-    <string name="welcome_local_server_username">Isem useqdac adigan (anefet-as akken d ilem ma ur yettwaseqdec ara)</string>
-    <string name="welcome_local_server_password">Awal uffir adigan (anefet-as akken d ilem ma ur yettwaseqdec ara)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

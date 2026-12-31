@@ -10,7 +10,6 @@
   <string name="radius">半径(米)</string>
   <string name="connectedSwitch">已连接的开关</string>
   <string name="unable_to_get_switches">无法获得所有开关，请再试一次</string>
-  <string name="delete_short">删除</string>
   <string name="delete">删除</string>
   <string name="Location_name">位置名称</string>
   <string name="currentLocation">当前位置</string>

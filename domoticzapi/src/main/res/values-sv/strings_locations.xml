@@ -10,7 +10,6 @@
   <string name="radius">Radie (meter)</string>
   <string name="connectedSwitch">Ansluten brytare</string>
   <string name="unable_to_get_switches">Det gick inte att hämta alla brytare, försök igen</string>
-  <string name="delete_short">RAD</string>
   <string name="delete">Ta bort</string>
   <string name="Location_name">Namn på platsen</string>
   <string name="currentLocation">Nuvarande plats</string>

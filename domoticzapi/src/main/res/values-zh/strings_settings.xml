@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">获取服务器配置</string>
   <string name="nfc_settings">设置NFC连接</string>
   <string name="speech_settings">设置语音指令</string>
-  <string name="title_activity_server_settings">服务器设置</string>
   <string name="multi_server">多服务器</string>
   <string name="enable_nfc">启用NFC</string>
   <string name="enable_speech">启用语音识别</string>

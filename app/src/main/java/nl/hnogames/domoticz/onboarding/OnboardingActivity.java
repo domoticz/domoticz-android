@@ -8,7 +8,6 @@ import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.lifecycle.ViewModelProvider;
 
 import nl.hnogames.domoticz.R;
 import nl.hnogames.domoticz.security.AppLock;
@@ -50,11 +49,6 @@ public class OnboardingActivity extends AppCompatActivity {
         super.startActivityForResult(intent, requestCode, options);
         // after super: a start which failed is no trip
         AppLock.startingForResult(this, intent, requestCode);
-    }
-
-    /** Only for the previous screens, which nothing starts any more. */
-    public OnboardingViewModel getViewModel() {
-        return new ViewModelProvider(this).get(OnboardingViewModel.class);
     }
 
     public void finishOnboarding(boolean success) {

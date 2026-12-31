@@ -18,7 +18,6 @@
     <color name="welcome3_background">@color/default_background_color_light</color>
     <color name="welcome4_background">@color/default_background_color_light</color>
 
-    <color name="default_text_color_light">#575757</color>
     <color name="default_background_color_light">@android:color/background_light</color>
 
     <color name="black">#ff000000</color>

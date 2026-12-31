@@ -10,7 +10,6 @@
   <string name="radius">Säde (m)</string>
   <string name="connectedSwitch">Yhdistetty kytkin</string>
   <string name="unable_to_get_switches">Kaikkien kytkimien hakeminen epäonnistui, yritä uudelleen</string>
-  <string name="delete_short">POIS</string>
   <string name="delete">Poista</string>
   <string name="Location_name">Sijainnin nimi</string>
   <string name="currentLocation">Nykyinen sijainti</string>

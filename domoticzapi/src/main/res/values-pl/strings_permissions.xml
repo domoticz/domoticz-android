@@ -5,7 +5,6 @@
   <string name="permission_prefs_title">Uprawnienia</string>
   <string name="permission_config">Skonfiguruj uprawnienia dla tej aplikacji</string>
   <string name="permission_desc_storage">Uprawnienia pamięci są wymagane do zapisywania pamięci podręcznej plików, ustawień i zapisywania migawek z kamery.</string>
-  <string name="permission_desc_location">Uprawnienia lokalizacji są wymagane do Geofencing i do uzyskiwania SSID Wifi wokół Ciebie!</string>
   <string name="permission_desc_phone">Uprawnienia stanu telefonu są wymagane do włączenia powiadomień!</string>
   <string name="permission_desc_camera">Uprawnienia kamery są wymagane do skanowania kodów QR!</string>
   <string name="permission_desc_audio">Uprawnienia audio są wymagane do rozpoznawania głosu!</string>

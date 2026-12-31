@@ -9,5 +9,4 @@
   <string name="security_wrong_code">Falschen Code eingegeben!</string>
   <string name="security_generic_error">Status der Security Panel konnte nicht geändert werden.</string>
   <string name="security_wrong_password_fingerprint">Falsches Passwort eingegeben, dein domoticz Account Passwort ist der Ersatz für deinen Fingerabdruck...!</string>
-  <string name="show_password">Passwort anzeigen</string>
 </resources>

@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Configuração de servidor de busca</string>
   <string name="nfc_settings">Configurar conexões NFC</string>
   <string name="speech_settings">Configurar comando de voz</string>
-  <string name="title_activity_server_settings">Definições do servidor</string>
   <string name="multi_server">Multi-servidor</string>
   <string name="enable_nfc">Habilitar NFC</string>
   <string name="enable_speech">Ativar reconhecimento de voz</string>

@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Načtení konfigurace serveru</string>
   <string name="nfc_settings">Nastavení NFC spojení</string>
   <string name="speech_settings">Nastavení hlasových příkazů</string>
-  <string name="title_activity_server_settings">Nastavení serveru</string>
   <string name="multi_server">Multi Server</string>
   <string name="enable_nfc">Povolit NFC</string>
   <string name="enable_speech">Povolit rozpoznávání řeči</string>

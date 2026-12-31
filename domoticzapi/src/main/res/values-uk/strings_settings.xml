@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Fetch server configuration</string>
   <string name="nfc_settings">Setup NFC Connections</string>
   <string name="speech_settings">Setup Speech Commands</string>
-  <string name="title_activity_server_settings">Server settings</string>
   <string name="multi_server">Multi Server</string>
   <string name="enable_nfc">Enable NFC</string>
   <string name="enable_speech">Enable Speech Recognition</string>

@@ -74,11 +74,9 @@ class AppLockWiringTest {
      */
     private val forResult = mapOf(
         "MainActivity.java" to "MainActivity.java",
-        "ServerListSettingsActivity.java" to "ServerListSettingsActivity.java",
         "FirebaseSettingsActivity.java" to "FirebaseSettingsActivity.java",
         "SettingsActivity.java" to "SettingsActivity.java",
         "fragments/Camera.java" to "CameraActivity.java",
-        "onboarding/fragments/ImportSettingsFragment.java" to "onboarding/OnboardingActivity.java",
         "ui/onboarding/OnboardingFragment.kt" to "onboarding/OnboardingActivity.java",
         "ui/routines/AddStarterFlowFragment.kt" to "ui/routines/RoutinesActivity.kt",
         // opens the settings of the system, from whatever screen asks for a permission

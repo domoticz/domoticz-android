@@ -57,7 +57,6 @@
     <string name="favorite">收藏</string>
     <string name="yes">是</string>
     <string name="no">否</string>
-    <string name="are_you_sure">你确定吗？</string>
     <string name="are_you_sure_clear_settings">是否确定？？这还会清除桌面小部件中的设置，因此你可能需要重新添他们</string>
     <string name="add">添加</string>
     <string name="cancel">取消</string>
@@ -173,7 +172,6 @@
     <string name="longitude">经度</string>
     <string name="latitude">纬度</string>
     <string name="radius">半径(米)</string>
-    <string name="delete_short">删除</string>
     <string name="delete">删除</string>
     <string name="currentLocation">当前位置</string>
     <string name="manual">使用手册</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">权限</string>
     <string name="permission_config">为应用程序设置权限</string>
     <string name="permission_desc_storage">需要存储权限来保存缓存文件、设置以及照相机照片。</string>
-    <string name="permission_desc_location">位置权限用来启用地理围栏，并获取周围的无线网络名称！</string>
     <string name="permission_desc_phone">需要手机状态权限来启用通知功能！</string>
     <string name="permission_desc_camera">需要相机权限以扫描二维码！</string>
     <string name="permission_desc_audio">语音识别需要音频权限 ！</string>
@@ -257,12 +254,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">无法更改安全状态</string>
     <string name="security_wrong_password_fingerprint">密码错误，你的Domoticz账户密码是指纹识别失败时的备用验证！</string>
-    <string name="show_password">显示密码</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">选择服务器</string>
-    <string name="dont_save_new_server">不保存新的服务器？</string>
     <string name="server_must_be_unique">服务器名称必须是唯一的</string>
     <string name="switch_to_server">"切换到 %1$s 服务器"</string>
     <string name="cant_disable_default_server">不能禁用默认服务器</string>
@@ -344,7 +339,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">服务器连接设置</string>
     <string name="server_force_fetch_config">获取服务器配置</string>
-    <string name="title_activity_server_settings">服务器设置</string>
     <string name="multi_server">多服务器</string>
     <string name="export_settings">导出设置</string>
     <string name="reset_settings">重置所有应用程序设置(警告!!)</string>
@@ -537,39 +531,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">欢迎</string>
     <string name="welcome_info_domoticz">Domoticz是一个开源的智能家居系统，通过它你可以监测和控制各种设备比如：灯、开关 ，各种传感器、仪表比如：温度、雨、风、紫外线、电、气体、水 等等。 还可以向任一移动设备发送通知或警告。</string>
-    <string name="welcome_msg_connectionDataIncomplete">连接数据不完整或为空</string>
-    <string name="welcome_msg_connectionDataInvalid">URL不应以http开头</string>
-    <string name="welcome_msg_correctOnPreviousPage">请更正前一页上的数据</string>
-    <string name="welcome_msg_serverVersion">Domoticz 版本</string>
-    <string name="welcome_msg_numberOfDevices">发现 %1$d  个设备</string>
-    <string name="welcome_msg_no_ssid_found">没有发现 wifi SSID</string>
-    <string name="welcome_ssid_spinner_prompt">选择home SSID</string>
-    <string name="welcome_ssid_button_prompt">添加home SSID</string>
-    <string name="welcome_server_settings_title">服务器设置</string>
     <string name="welcome_server_startScreen">启动屏幕</string>
     <string name="welcome_button_next">下一页</string>
     <string name="welcome_button_previous">上一页</string>
     <string name="welcome_button_finish">完成</string>
-    <string name="welcome_remote_server_address">服务器地址</string>
     <string name="welcome_remote_server_protocol">协议</string>
-    <string name="welcome_remote_server_port">端口</string>
-    <string name="welcome_remote_server_username">用户名</string>
     <string name="welcome_remote_server_password">密码</string>
-    <string name="welcome_remote_server_directory">目录</string>
-    <string name="remote">远程</string>
-    <string name="local">本地</string>
-    <string name="servername">服务器名称</string>
-    <string name="welcome_local_server_used_switch_title">不同的服务器地址</string>
-    <string name="welcome_local_server_used_switch_summary">使用不同的地址作为本地连接</string>
     <string name="welcome_advancedSettings">高级的服务器设置</string>
     <string name="welcome_advancedSettings_summary">仅用于非标准 Domoticz 服务器</string>
-    <string name="welcome_local_server_ssid">本地 wifi SSID</string>
-    <string name="welcome_local_server_address">本地服务器地址</string>
     <string name="welcome_local_server_protocol">本地协议</string>
-    <string name="welcome_local_server_port">本地端口</string>
-    <string name="welcome_local_server_directory">本地目录（如果不使用请留空）</string>
-    <string name="welcome_local_server_username">本地用户名（如果不使用请留空）</string>
-    <string name="welcome_local_server_password">本地密码（如果不使用请留空）</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

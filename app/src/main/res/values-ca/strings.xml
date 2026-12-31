@@ -57,7 +57,6 @@
     <string name="favorite">Preferit</string>
     <string name="yes">Sí</string>
     <string name="no">No</string>
-    <string name="are_you_sure">N\'esteu segur?</string>
     <string name="are_you_sure_clear_settings">Esteu segur? Això també Esborra totes les escenes de widget de la pantalla d\'inici, caldrà tornar-los a afegir posteriorment..</string>
     <string name="add">Afegeix</string>
     <string name="cancel">Cancel·la</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Longitud</string>
     <string name="latitude">Latitud</string>
     <string name="radius">Radi (metre)</string>
-    <string name="delete_short">ELI</string>
     <string name="delete">Elimina</string>
     <string name="currentLocation">Ubicació actual</string>
     <string name="manual">Manual</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Permisos</string>
     <string name="permission_config">Configura els permisos per aquesta aplicació</string>
     <string name="permission_desc_storage">Aquests permisos d\'enmagatzematge son necesaris per desar el fitxer cahe, ajusts i tomes de la cámera.</string>
-    <string name="permission_desc_location">Aquests permisos de localització son necesaris per a la Geolocalització i per obtindre els SSID de les Wifi que t\'envolten!</string>
     <string name="permission_desc_phone">Aquests permisos de l\'estat del telèfon son necesaris per habilitar les notificacions!</string>
     <string name="permission_desc_camera">Aquests prmisos de la cámera son necesaris per escanejar codis QR!</string>
     <string name="permission_desc_audio">Aquests permisos d\'audio son necesaris per a el Reconeixement de Veu!</string>
@@ -258,12 +255,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">No s\'ha pogut canviar l\'estat de seguretat</string>
     <string name="security_wrong_password_fingerprint">Contrasenya errònia, la contrasenya de la teva compte domoticz es per defecte la petjada dactilar...!</string>
-    <string name="show_password">Mostra la contrasenya</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Trieu servidor</string>
-    <string name="dont_save_new_server">No voleu guardar el nou servidor?</string>
     <string name="server_must_be_unique">El nom del servidor ha de ser únic</string>
     <string name="switch_to_server">"Canviant al servidor %1$s"</string>
     <string name="cant_disable_default_server">No es pot desactivar el servidor per defecte</string>
@@ -345,7 +340,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Configuració de connexió al servidor</string>
     <string name="server_force_fetch_config">Trobar la configuració del servidor</string>
-    <string name="title_activity_server_settings">Configuració del servidor</string>
     <string name="multi_server">Multi Servidor</string>
     <string name="export_settings">Exporta la configuració</string>
     <string name="reset_settings">Reinicia tots els ajustos de la aplicació (CURA!!)</string>
@@ -538,39 +532,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Benvinguts</string>
     <string name="welcome_info_domoticz">Domoticz és un sistema d\'automatització domèstic que us permet monitoritzar i configurar dispositius com: llums, interruptors, diferents sensors/comptadors de temperatura, pluja, vent, UV, electricitat, gas, aigua i molts més. Podeu enviar notificacions i alertes a qualsevol dispositiu mòbil.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Dades de connexió incomplets o buits</string>
-    <string name="welcome_msg_connectionDataInvalid">La URL no ha de començar amb http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Corregiu les dades a la pàgina anterior</string>
-    <string name="welcome_msg_serverVersion">Versió de Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">S\'han trobat %1$d dispositius</string>
-    <string name="welcome_msg_no_ssid_found">No s\'ha trobat SSID de wifi</string>
-    <string name="welcome_ssid_spinner_prompt">Seleccioneu SSID de casa</string>
-    <string name="welcome_ssid_button_prompt">Add home SSID\'s</string>
-    <string name="welcome_server_settings_title">Configuració del servidor</string>
     <string name="welcome_server_startScreen">Pantalla d\'inici</string>
     <string name="welcome_button_next">següent</string>
     <string name="welcome_button_previous">anterior</string>
     <string name="welcome_button_finish">acaba</string>
-    <string name="welcome_remote_server_address">Adreça del servidor</string>
     <string name="welcome_remote_server_protocol">Protocol</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Nom d’usuari</string>
     <string name="welcome_remote_server_password">Contrasenya</string>
-    <string name="welcome_remote_server_directory">Carpeta</string>
-    <string name="remote">Remot</string>
-    <string name="local">Local</string>
-    <string name="servername">Nom del servidor</string>
-    <string name="welcome_local_server_used_switch_title">Adreça de servidor alternativa</string>
-    <string name="welcome_local_server_used_switch_summary">Utilitza l\'adreça alternativa per connexions locals</string>
     <string name="welcome_advancedSettings">Configuració avançada del servidor</string>
     <string name="welcome_advancedSettings_summary">Només s\'utilitza per a servidors de Domoticz no estàndards</string>
-    <string name="welcome_local_server_ssid">SSID del wifi local</string>
-    <string name="welcome_local_server_address">Adreça de servidor local</string>
     <string name="welcome_local_server_protocol">Protocol local</string>
-    <string name="welcome_local_server_port">Port local</string>
-    <string name="welcome_local_server_directory">Carpeta local (deixeu-ho buit si no cal)</string>
-    <string name="welcome_local_server_username">Nom d\'usuari local (deixeu-ho buit si no és necessari)</string>
-    <string name="welcome_local_server_password">Contrasenya local (deixeu-ho buit si no és necessari)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

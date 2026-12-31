@@ -57,7 +57,6 @@
     <string name="favorite">Obľúbené</string>
     <string name="yes">Áno</string>
     <string name="no">Nie</string>
-    <string name="are_you_sure">Ste si istý?</string>
     <string name="are_you_sure_clear_settings">Are you sure?? This also clears all homescreen widget settings, so you should re-add them afterwards..</string>
     <string name="add">Pridať</string>
     <string name="cancel">Zrušiť</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Zemepisná dĺžka</string>
     <string name="latitude">Zemepisná šírka</string>
     <string name="radius">Polomer (m)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Vymazať</string>
     <string name="currentLocation">Aktuálna poloha</string>
     <string name="manual">Ručne</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Povolenia</string>
     <string name="permission_config">Nakonfigurovať povolenia pre túto aplikáciu</string>
     <string name="permission_desc_storage">Tieto povolenia úložného priestoru sú potrebné na uloženie súborov vyrovnávacej pamäte, nastavenia a uloženie snímok z fotoaparátu.</string>
-    <string name="permission_desc_location">Tieto povolenia polohy sú potrebné pre Geofencing a získanie Wifi SSID okolo vás!</string>
     <string name="permission_desc_phone">Tieto povolenia stavu telefónu sú potrebné pre zapnutie upozornení!</string>
     <string name="permission_desc_camera">Tieto povolenia fotoaparátu sú potrebné pre skenovanie QR kódov!</string>
     <string name="permission_desc_audio">Tieto audio povolenia sú potrebné pre rozpoznávanie hlasu!</string>
@@ -260,12 +257,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">Stav zabezpečenia sa nedá zmeniť</string>
     <string name="security_wrong_password_fingerprint">Wrong password entered, your domoticz account password is the failover for your fingerprint...!</string>
-    <string name="show_password">Zobraziť heslo</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Vybrať server</string>
-    <string name="dont_save_new_server">Neukladať nový server?</string>
     <string name="server_must_be_unique">Názov serveru musí byť jedinečný</string>
     <string name="switch_to_server">"Prepínanie serveru na %1$s"</string>
     <string name="cant_disable_default_server">Predvolený server sa nedá zakázať.</string>
@@ -347,7 +342,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Nastavenia pripojenia servera</string>
     <string name="server_force_fetch_config">Načítanie konfigurácie servera</string>
-    <string name="title_activity_server_settings">Nastavenia servera</string>
     <string name="multi_server">Viacero serverov</string>
     <string name="export_settings">Exportovať nastavenia</string>
     <string name="reset_settings">Reset všetkých nastavení aplikácie (UPOZORNENIE!!)</string>
@@ -543,39 +537,15 @@
          a ovládať rôzne zariadenia, ako sú: Svetlá, vypínače, rôzne senzory
          Teploty, Dážďa, Vetra, UV žiarenia, Elektriny, Plynu, Vody a oveľa viac. Upozornenia môžu
          byť zaslané na mobilné zariadenie.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Pripojovacie údaje sú neúplne alebo nevyplnené</string>
-    <string name="welcome_msg_connectionDataInvalid">URL by nemala začínať s http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Opravte prosím údaje na predchádzajúcej stránke</string>
-    <string name="welcome_msg_serverVersion">Domoticz verzia</string>
-    <string name="welcome_msg_numberOfDevices">%1$d nájdené zariadenia</string>
-    <string name="welcome_msg_no_ssid_found">Našlo sa žiadne wifi SSID</string>
-    <string name="welcome_ssid_spinner_prompt">Vyberte domáce SSID</string>
-    <string name="welcome_ssid_button_prompt">Pridať domáce SSID</string>
-    <string name="welcome_server_settings_title">Nastavenia servera</string>
     <string name="welcome_server_startScreen">Úvodná obrazovka</string>
     <string name="welcome_button_next">ďalej</string>
     <string name="welcome_button_previous">pred</string>
     <string name="welcome_button_finish">dokončiť</string>
-    <string name="welcome_remote_server_address">Adresa servera</string>
     <string name="welcome_remote_server_protocol">Protokol</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Užívateľské meno</string>
     <string name="welcome_remote_server_password">Heslo</string>
-    <string name="welcome_remote_server_directory">Priečinok</string>
-    <string name="remote">Vzdialený</string>
-    <string name="local">Miestny</string>
-    <string name="servername">Názov servera</string>
-    <string name="welcome_local_server_used_switch_title">Rôzne adresy servera</string>
-    <string name="welcome_local_server_used_switch_summary">Použite inú adresu pre lokálne pripojenie</string>
     <string name="welcome_advancedSettings">Rozšírené nastavenia servera</string>
     <string name="welcome_advancedSettings_summary">Používa sa iba pre neštandardné servery Domoticz</string>
-    <string name="welcome_local_server_ssid">Miestne wifi SSID</string>
-    <string name="welcome_local_server_address">Adresa lokálneho servera</string>
     <string name="welcome_local_server_protocol">Lokálny protokol</string>
-    <string name="welcome_local_server_port">Lokálny port</string>
-    <string name="welcome_local_server_directory">Lokálny adresár (nechajte prázdne ak sa nepoužíva)</string>
-    <string name="welcome_local_server_username">Lokálne používateľské meno (nechajte prázdne ak sa nepoužíva)</string>
-    <string name="welcome_local_server_password">Lokálne heslo (nechajte prázdne ak sa nepoužíva)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

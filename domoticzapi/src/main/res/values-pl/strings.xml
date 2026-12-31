@@ -52,7 +52,6 @@
   <string name="favorite">Ulubione</string>
   <string name="yes">Tak</string>
   <string name="no">Nie</string>
-  <string name="are_you_sure">Jesteś pewny?</string>
   <string name="are_you_sure_clear_settings">Are you sure?? This also clears all homescreen widget settings, so you should re-add them afterwards..</string>
   <string name="add">Dodaj</string>
   <string name="cancel">Anuluj</string>

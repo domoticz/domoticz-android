@@ -5,7 +5,6 @@
   <string name="permission_prefs_title">Povolenia</string>
   <string name="permission_config">Nakonfigurovať povolenia pre túto aplikáciu</string>
   <string name="permission_desc_storage">Tieto povolenia úložného priestoru sú potrebné na uloženie súborov vyrovnávacej pamäte, nastavenia a uloženie snímok z fotoaparátu.</string>
-  <string name="permission_desc_location">Tieto povolenia polohy sú potrebné pre Geofencing a získanie Wifi SSID okolo vás!</string>
   <string name="permission_desc_phone">Tieto povolenia stavu telefónu sú potrebné pre zapnutie upozornení!</string>
   <string name="permission_desc_camera">Tieto povolenia fotoaparátu sú potrebné pre skenovanie QR kódov!</string>
   <string name="permission_desc_audio">Tieto audio povolenia sú potrebné pre rozpoznávanie hlasu!</string>

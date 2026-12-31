@@ -57,7 +57,6 @@
     <string name="favorite">Улюблене</string>
     <string name="yes">Так</string>
     <string name="no">Ні</string>
-    <string name="are_you_sure">Ви впевнені?</string>
     <string name="are_you_sure_clear_settings">Ти впевнений?? Також автоматично знімається всі параметри віджета homescreen, тому слід повторно додати їх згодом..</string>
     <string name="add">Додати</string>
     <string name="cancel">Скасувати</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Довгота</string>
     <string name="latitude">Широта</string>
     <string name="radius">Радіус (в метрах)</string>
-    <string name="delete_short">Видалити</string>
     <string name="delete">Видалити</string>
     <string name="currentLocation">Поточне місце розташування</string>
     <string name="manual">Вручну</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Дозволи</string>
     <string name="permission_config">Настроїти дозволи для цього застосунку</string>
     <string name="permission_desc_storage">Ці дозволи необхідні для збереження кеш-файлів, настройки та збереження знімків з камери.</string>
-    <string name="permission_desc_location">Ці дозволи розташування необхідні для Geofencing і для отримання даних про Wifi SSID навколо вас!</string>
     <string name="permission_desc_phone">Ці дозволи необхідні для ввімкнення сповіщень!</string>
     <string name="permission_desc_camera">Ці дозволи камери необхідні для сканування QR-кодів!</string>
     <string name="permission_desc_audio">Ці дозволи необхідні для розпізнавання голосу!</string>
@@ -260,12 +257,10 @@
     <string name="security_no_rights">У вас немає прав на цю дію!</string>
     <string name="security_generic_error">Не вдалося змінити стан безпеки</string>
     <string name="security_wrong_password_fingerprint">Введено неправельний пароль...!</string>
-    <string name="show_password">Показувати пароль</string>
     <string name="fingerprint_make_sure">Ми повинні переконатися, що це ви</string>
     <string name="fingerprint_dialog_description">Доторкніться до сенсору відбитків пальців щоб авторизувати свій обліковий запис</string>
     <!-- Server -->
     <string name="choose_server">Виберіть сервер</string>
-    <string name="dont_save_new_server">Не зберігати новий сервер?</string>
     <string name="server_must_be_unique">Ім\'я сервера має бути унікальним</string>
     <string name="switch_to_server">"Перемкнути сервер на %1$s"</string>
     <string name="cant_disable_default_server">Не можна видалити сервера за замовчуванням</string>
@@ -347,7 +342,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Параметри підключення до сервера</string>
     <string name="server_force_fetch_config">Отримати налаштування з сервера</string>
-    <string name="title_activity_server_settings">Налаштування сервера</string>
     <string name="multi_server">Multi-сервер</string>
     <string name="export_settings">Експорт налаштувань</string>
     <string name="reset_settings">Увага!!! Скидання всіх налаштувань додатку</string>
@@ -540,39 +534,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Вітаємо</string>
     <string name="welcome_info_domoticz">Domoticz є Системю автоматизації, яка дозволяє контролювати і налаштовувати різниі пристрої, такі як: освітлення, перемикачі, різні датчики (температура, дощ, вітер, УФ, Електра, газ, вода і багато іншого). Сповіщення може бути відправлене до будь-який мобільний пристрій.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Дані про зєднання неповні або пусті</string>
-    <string name="welcome_msg_connectionDataInvalid">URL-адреса не може розпочатися з http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Будь ласка, виправте даниі на попередній сторінці</string>
-    <string name="welcome_msg_serverVersion">Версія Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">%1$d пристрої, знайдені</string>
-    <string name="welcome_msg_no_ssid_found">Не знейдено SSID wifi</string>
-    <string name="welcome_ssid_spinner_prompt">Выберіть домашній SSID</string>
-    <string name="welcome_ssid_button_prompt">Додайте домашній SSID</string>
-    <string name="welcome_server_settings_title">Параметри сервера</string>
     <string name="welcome_server_startScreen">Початковий екран</string>
     <string name="welcome_button_next">далі</string>
     <string name="welcome_button_previous">назад</string>
     <string name="welcome_button_finish">готово</string>
-    <string name="welcome_remote_server_address">Ip-адреса сервера</string>
     <string name="welcome_remote_server_protocol">Протокол</string>
-    <string name="welcome_remote_server_port">Номер порту</string>
-    <string name="welcome_remote_server_username">Ім\'я користувача</string>
     <string name="welcome_remote_server_password">Пароль</string>
-    <string name="welcome_remote_server_directory">Каталог</string>
-    <string name="remote">Віддалений</string>
-    <string name="local">Локальний</string>
-    <string name="servername">Ім\'я сервера</string>
-    <string name="welcome_local_server_used_switch_title">Адрес іншого сервера</string>
-    <string name="welcome_local_server_used_switch_summary">Використовувати іншу адресу для локального підключення</string>
     <string name="welcome_advancedSettings">Додаткові параметри сервера</string>
     <string name="welcome_advancedSettings_summary">Використовується тільки для нестандартних Domoticz серверів</string>
-    <string name="welcome_local_server_ssid">Місцеві wifi SSID</string>
-    <string name="welcome_local_server_address">Локальна Ip-адреса</string>
     <string name="welcome_local_server_protocol">Локальний протокол</string>
-    <string name="welcome_local_server_port">Локальний порт</string>
-    <string name="welcome_local_server_directory">Локальний каталог (залишити поле порожнім, якщо не використовується)</string>
-    <string name="welcome_local_server_username">Місцеве ім\'я користувача (залишити поле порожнім, якщо не використовується)</string>
-    <string name="welcome_local_server_password">Локальний пароль (залишити поле порожнім, якщо не використовується)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

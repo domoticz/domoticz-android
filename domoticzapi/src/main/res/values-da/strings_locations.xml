@@ -10,7 +10,6 @@
   <string name="radius">Radius (meter)</string>
   <string name="connectedSwitch">Tilsluttet switch</string>
   <string name="unable_to_get_switches">Kunne ikke få alle switches, prøv igen</string>
-  <string name="delete_short">DEL</string>
   <string name="delete">Slet</string>
   <string name="Location_name">Placerings navn</string>
   <string name="currentLocation">Nuværrende placering</string>

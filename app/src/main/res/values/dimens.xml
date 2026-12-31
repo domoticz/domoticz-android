@@ -6,12 +6,9 @@
     <!-- Material 3 large (152dp) / medium (112dp, landscape) top app bar container height -->
     <dimen name="app_bar_expanded_height">152dp</dimen>
     <dimen name="card_corner">24dp</dimen>
-    <dimen name="welcome_top_margin">30dp</dimen>
 
 
 
-    <dimen name="text_size_welcomePage3_serverSettings_title">30sp</dimen>
-    <dimen name="width_min_welcomePage3_username_input">175dp</dimen>
 
     <dimen name="text_size_large">20sp</dimen>
     <dimen name="text_size_medium">18sp</dimen>

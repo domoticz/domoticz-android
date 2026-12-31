@@ -10,7 +10,6 @@
   <string name="radius">Радиус (в метрах)</string>
   <string name="connectedSwitch">Подключенный переключатель</string>
   <string name="unable_to_get_switches">Не удалось получить все переключатели, пожалуйста, попробуйте снова</string>
-  <string name="delete_short">DEL</string>
   <string name="delete">Удалить</string>
   <string name="Location_name">Имя местоположения</string>
   <string name="currentLocation">Текущее местоположение</string>

@@ -10,7 +10,6 @@
   <string name="radius">Radius (meter)</string>
   <string name="connectedSwitch">Підключений вимикач</string>
   <string name="unable_to_get_switches">Не вдалося отримати всі перемикачі, будь ласка, спробуйте ще раз</string>
-  <string name="delete_short">Видалити</string>
   <string name="delete">Видалити</string>
   <string name="Location_name">Назва місцезнаходження</string>
   <string name="currentLocation">Current location</string>

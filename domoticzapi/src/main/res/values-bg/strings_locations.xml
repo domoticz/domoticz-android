@@ -10,7 +10,6 @@
   <string name="radius">Радиус (в метри)</string>
   <string name="connectedSwitch">Свързани ключове</string>
   <string name="unable_to_get_switches">Unable to get all switches, please try again</string>
-  <string name="delete_short">Изтрий</string>
   <string name="delete">Изтриване</string>
   <string name="Location_name">Име на местоположението</string>
   <string name="currentLocation">Текущо местоположение</string>

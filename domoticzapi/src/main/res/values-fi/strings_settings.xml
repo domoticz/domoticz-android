@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Nouda palvelinasetukset</string>
   <string name="nfc_settings">Määritä NFC</string>
   <string name="speech_settings">Määritä puhekomennot</string>
-  <string name="title_activity_server_settings">Palvelimen asetukset</string>
   <string name="multi_server">Monipalvelintuki</string>
   <string name="enable_nfc">Ota NFC käyttöön</string>
   <string name="enable_speech">Ota puheentunnistus käyttöön</string>

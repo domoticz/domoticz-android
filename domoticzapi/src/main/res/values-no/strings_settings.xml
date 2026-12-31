@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Hent serverkonfigurasjonen</string>
   <string name="nfc_settings">NFC tilkoblinger</string>
   <string name="speech_settings">Konfigurer talekommandoer </string>
-  <string name="title_activity_server_settings">Serverinnstillinger</string>
   <string name="multi_server">Multi Server</string>
   <string name="enable_nfc">Aktiver NFC</string>
   <string name="enable_speech">Aktivere talegjenkjenning</string>

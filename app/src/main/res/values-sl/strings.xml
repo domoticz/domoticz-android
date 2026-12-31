@@ -57,7 +57,6 @@
     <string name="favorite">Priljubljeno</string>
     <string name="yes">Da</string>
     <string name="no">Ne</string>
-    <string name="are_you_sure">Ali ste prepričani?</string>
     <string name="are_you_sure_clear_settings">Ali ste prepričani?? S tem počistite tudi vse nastavitve gradnikov, zato jih morate ponovno dodate pozneje..</string>
     <string name="add">Dodaj</string>
     <string name="cancel">Prekliči</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Geog. dolžina</string>
     <string name="latitude">Geog. širina</string>
     <string name="radius">Polmer (m)</string>
-    <string name="delete_short">DEL</string>
     <string name="delete">Izbriši</string>
     <string name="currentLocation">Trenutna lokacija</string>
     <string name="manual">Ročno</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Dovoljenja</string>
     <string name="permission_config">Nastavite dovoljenja Aplikacije</string>
     <string name="permission_desc_storage">Za shranjevanje medpomnilnika, nastavitev ali posnetkov s fotoaparata potrebujem te poverilnice.</string>
-    <string name="permission_desc_location">Za uporabo Geofencing in vidljivost WiFi SSID v okolici, poteebujem ta lokacijska dovoljenja!</string>
     <string name="permission_desc_phone">Za omogočanje sporočil, potrebujem za dovoljenja o stanju telefona!</string>
     <string name="permission_desc_camera">Za skeniranje QR kod potrebujem ta dovoljenja za fotoaparat!</string>
     <string name="permission_desc_audio">Za perpoznavo zvoka potrebujem za audio dovoljenja!</string>
@@ -260,12 +257,10 @@
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">Ne morem spremeniti stanja zaščite</string>
     <string name="security_wrong_password_fingerprint">Vnesli ste napačno geslo, vaše domoticz geslo je nadomestno geslo, pri nedelovanju prstnega odtisa...!</string>
-    <string name="show_password">Pokaži geslo</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Izberite strežnik</string>
-    <string name="dont_save_new_server">Ne želite shraniti novega strežnika?</string>
     <string name="server_must_be_unique">Ime strežnika mora biti unikatno</string>
     <string name="switch_to_server">"Povezujem se na %1$s"</string>
     <string name="cant_disable_default_server">Privzetega strežnika ni mogoče izklopiti</string>
@@ -347,7 +342,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Nastavitve povezave strežnika</string>
     <string name="server_force_fetch_config">Pridobi nastavitev strežnika</string>
-    <string name="title_activity_server_settings">Nastavitve strežnika</string>
     <string name="multi_server">Več strežnikov</string>
     <string name="export_settings">Izvoz nastavitev</string>
     <string name="reset_settings">Ponastavite vse nastavitve aplikacije (OPOZORILO!)</string>
@@ -543,39 +537,15 @@
         spremljanje in konfiguriranje različnih naprav, kot so
         luči, stikala, različni senzorji/merilniki kot npr. temperatura, padavine, veter, UV sevanje, elektrika, plin, voda in še veliko več.
         Obvestila/opozorila lahko pošlje na vseh mobilne naprave.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Podatki povezave, nepopolni ali prazni</string>
-    <string name="welcome_msg_connectionDataInvalid">URL ni treba začeti s http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Popravite podatke na prejšnji strani</string>
-    <string name="welcome_msg_serverVersion">Različica Domoticz</string>
-    <string name="welcome_msg_numberOfDevices">najdene naprave %1$d</string>
-    <string name="welcome_msg_no_ssid_found">WiFi SSID ni na voljo</string>
-    <string name="welcome_ssid_spinner_prompt">Izberite domači SSID</string>
-    <string name="welcome_ssid_button_prompt">Dodajte domači SSID</string>
-    <string name="welcome_server_settings_title">Nastavitve strežnika</string>
     <string name="welcome_server_startScreen">Začetno okno</string>
     <string name="welcome_button_next">naprej</string>
     <string name="welcome_button_previous">nazaj</string>
     <string name="welcome_button_finish">končaj</string>
-    <string name="welcome_remote_server_address">Naslov strežnika</string>
     <string name="welcome_remote_server_protocol">Protokol</string>
-    <string name="welcome_remote_server_port">Vrata</string>
-    <string name="welcome_remote_server_username">Uporabniško ime</string>
     <string name="welcome_remote_server_password">Geslo</string>
-    <string name="welcome_remote_server_directory">Mapa</string>
-    <string name="remote">Oddaljeno</string>
-    <string name="local">Lokalno</string>
-    <string name="servername">Ime strežnika</string>
-    <string name="welcome_local_server_used_switch_title">Drug naslov strežnika</string>
-    <string name="welcome_local_server_used_switch_summary">Uporabite drug naslov za lokalno povezavo</string>
     <string name="welcome_advancedSettings">Napredne nastavitve strežnika</string>
     <string name="welcome_advancedSettings_summary">Uporabljeno samo ob nestandardnih nastavitvah strežnika Domoticz</string>
-    <string name="welcome_local_server_ssid">Lokalni WiFi SSID</string>
-    <string name="welcome_local_server_address">Naslov lokalnega strežnika</string>
     <string name="welcome_local_server_protocol">Lokalni protokol</string>
-    <string name="welcome_local_server_port">Lokalna vrata</string>
-    <string name="welcome_local_server_directory">Lokalna mapa (pustite prazno, če ni v uporabi)</string>
-    <string name="welcome_local_server_username">Lokalno uporabniško ime (pustite prazno, če ni v uporabi)</string>
-    <string name="welcome_local_server_password">Lokalni geslo (pustite prazno, če ni v uporabi)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

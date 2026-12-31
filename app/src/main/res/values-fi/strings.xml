@@ -57,7 +57,6 @@
     <string name="favorite">Suosikki</string>
     <string name="yes">Kyllä</string>
     <string name="no">Ei</string>
-    <string name="are_you_sure">Oletko varma?</string>
     <string name="are_you_sure_clear_settings">Oletko varma? Tämä poistaa myös kaikki aloitusnäytön widgetit, joten joudut lisäämään ne myöhemmin uudelleen..</string>
     <string name="add">Lisää</string>
     <string name="cancel">Peruuta</string>
@@ -200,7 +199,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="longitude">Pituuspiiri</string>
     <string name="latitude">Leveyspiiri</string>
     <string name="radius">Säde (m)</string>
-    <string name="delete_short">POIS</string>
     <string name="delete">Poista</string>
     <string name="currentLocation">Nykyinen sijainti</string>
     <string name="manual">Manuaali</string>
@@ -254,7 +252,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="permission_prefs_title">Käyttöoikeudet</string>
     <string name="permission_config">Määritä sovelluksen käyttöoikeudet</string>
     <string name="permission_desc_storage">Tallennustilan käyttöoikeuksia tarvitaan välimuistia, asetuksia ja kameran kuvia varten.</string>
-    <string name="permission_desc_location">Sijainnin käyttöoikeuksia tarvitaan geoaitoja ja WLAN-verkkojen tunnistamista varten!</string>
     <string name="permission_desc_phone">Puhelimen käyttöoikeuksia tarvitaan ilmoitusten näyttämistä varten!</string>
     <string name="permission_desc_camera">Kameran käyttöoikeuksia tarvitaan QR-koodien skannaamista varten!</string>
     <string name="permission_desc_audio">Äänien käyttöoikeuksia tarvitaan puheentunnistusta varten!</string>
@@ -285,12 +282,10 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <string name="security_no_rights">You do not have the rights for this action!</string>
     <string name="security_generic_error">Tilaa ei voitu muuttaa</string>
     <string name="security_wrong_password_fingerprint">Väärä salasana syötetty, sinun Domoticz-tilisi salasana on sormenjälkitunnistuksen varasalasana...!</string>
-    <string name="show_password">Näytä salasana</string>
     <string name="fingerprint_make_sure">We need to make sure its you</string>
     <string name="fingerprint_dialog_description">Touch your finger on the fingerprint sensor to authorise your account.</string>
     <!-- Server -->
     <string name="choose_server">Valitse palvelin</string>
-    <string name="dont_save_new_server">Älä tallenna uutta palvelinta?</string>
     <string name="server_must_be_unique">Palvelimen nimen täytyy olla yksilöllinen</string>
     <string name="switch_to_server">"Vaihdetaan palvelimeksi %1$s"</string>
     <string name="cant_disable_default_server">Oletuspalvelinta ei voi poistaa käytöstä</string>
@@ -372,7 +367,6 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!--        Preference screens      -->
     <string name="server_settings">Palvelimen yhteysasetukset</string>
     <string name="server_force_fetch_config">Nouda palvelinasetukset</string>
-    <string name="title_activity_server_settings">Palvelimen asetukset</string>
     <string name="multi_server">Monipalvelintuki</string>
     <string name="export_settings">Vie asetukset</string>
     <string name="reset_settings">Palauta sovelluksen oletusasetukset (VAROITUS!)</string>
@@ -565,39 +559,15 @@ Työskentelemme jatkuvasti tehdäksemme \"Domoticz - Home Automation\" -sovelluk
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Tervetuloa</string>
     <string name="welcome_info_domoticz">Domoticz on kotiautomaatiojärjestelmä jonka avulla voit ohjata erilaisia laitteita, kuten valoja ja kytkimiä. Lisäksi voit kytkeä järjestelmään erilaisia antureita esimerkiksi lämpötilan, sateen, tuulen, sähkön-, kaasun- tai vedenkulutuksen mittaamiseen. Järjestelmästä on mahdollista saada ilmoituksia ja hälytyksiä mobiililaitteisiin.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Yhteysasetukset ovat puutteelliset tai puuttuvat kokonaan</string>
-    <string name="welcome_msg_connectionDataInvalid">URL ei saa alkaa \"http\"</string>
-    <string name="welcome_msg_correctOnPreviousPage">Korjaa tiedot edellisellä sivulla</string>
-    <string name="welcome_msg_serverVersion">Domoticzin versio</string>
-    <string name="welcome_msg_numberOfDevices">%1$d laitetta löydetty</string>
-    <string name="welcome_msg_no_ssid_found">Yhtään SSID:tä ei löytynyt</string>
-    <string name="welcome_ssid_spinner_prompt">Valitse kotisi SSID</string>
-    <string name="welcome_ssid_button_prompt">Lisää kotisi SSID:t</string>
-    <string name="welcome_server_settings_title">Palvelimen asetukset</string>
     <string name="welcome_server_startScreen">Aloitusnäyttö</string>
     <string name="welcome_button_next">seuraava</string>
     <string name="welcome_button_previous">edellinen</string>
     <string name="welcome_button_finish">valmis</string>
-    <string name="welcome_remote_server_address">Palvelimen osoite</string>
     <string name="welcome_remote_server_protocol">Protokolla</string>
-    <string name="welcome_remote_server_port">Portti</string>
-    <string name="welcome_remote_server_username">Käyttäjanimi</string>
     <string name="welcome_remote_server_password">Salasana</string>
-    <string name="welcome_remote_server_directory">Hakemisto</string>
-    <string name="remote">Etä</string>
-    <string name="local">Paikallinen</string>
-    <string name="servername">Palvelimen nimi</string>
-    <string name="welcome_local_server_used_switch_title">Eri palvelimen osoite</string>
-    <string name="welcome_local_server_used_switch_summary">Käytä eri osoitetta paikallisverkossa</string>
     <string name="welcome_advancedSettings">Palvelimen lisäasetukset</string>
     <string name="welcome_advancedSettings_summary">Käytetään vain ei-standardeilla Domoticz-palvelimilla</string>
-    <string name="welcome_local_server_ssid">Paikalliset SSID:t</string>
-    <string name="welcome_local_server_address">Paikallisen palvelimen osoite</string>
     <string name="welcome_local_server_protocol">Paikallinen protokolla</string>
-    <string name="welcome_local_server_port">Paikallinen portti</string>
-    <string name="welcome_local_server_directory">Paikallinen hakemisto (jätä tyhjäksi jos ei käytetä)</string>
-    <string name="welcome_local_server_username">Paikallinen käyttäjänimi (jätä tyhjäksi jos ei käytetä)</string>
-    <string name="welcome_local_server_password">Paikallinen salasana (jätä tyhjäksi jos ei käytetä)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

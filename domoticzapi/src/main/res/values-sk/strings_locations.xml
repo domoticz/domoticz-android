@@ -10,7 +10,6 @@
   <string name="radius">Polomer (m)</string>
   <string name="connectedSwitch">Pripojený prepínač</string>
   <string name="unable_to_get_switches">Nepodarilo sa získať všetky prepínače, skúste to prosím znova</string>
-  <string name="delete_short">DEL</string>
   <string name="delete">Vymazať</string>
   <string name="Location_name">Názov polohy</string>
   <string name="currentLocation">Aktuálna poloha</string>

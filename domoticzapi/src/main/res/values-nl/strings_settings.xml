@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Serverconfiguratie ophalen</string>
   <string name="nfc_settings">NFC tags instellen</string>
   <string name="speech_settings">Spraakopdrachten instellen</string>
-  <string name="title_activity_server_settings">Server instellingen</string>
   <string name="multi_server">Meerdere servers</string>
   <string name="enable_nfc">NFC Inschakelen</string>
   <string name="enable_speech">Spraakherkenning inschakelen</string>

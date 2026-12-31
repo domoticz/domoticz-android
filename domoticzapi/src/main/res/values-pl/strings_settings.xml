@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Konfiguracja serwera pobierania</string>
   <string name="nfc_settings">Ustawienia połączeń NFC</string>
   <string name="speech_settings">Ustawienie poleceń mowy</string>
-  <string name="title_activity_server_settings">Ustawienia serwera</string>
   <string name="multi_server">Wielo-serwerowość</string>
   <string name="enable_nfc">Włącz NFC</string>
   <string name="enable_speech">Włącz polecenia głosowe</string>

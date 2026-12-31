@@ -10,7 +10,6 @@
   <string name="radius">Raggio (metri)</string>
   <string name="connectedSwitch">Interruttore collegato</string>
   <string name="unable_to_get_switches">Non riesco ad ottenere tutti gli interruttori, si prega di riprovare</string>
-  <string name="delete_short">CANC</string>
   <string name="delete">Cancella</string>
   <string name="Location_name">Nome Posizione</string>
   <string name="currentLocation">Posizione attuale</string>

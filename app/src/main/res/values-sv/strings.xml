@@ -57,7 +57,6 @@
     <string name="favorite">Favorit</string>
     <string name="yes">Ja</string>
     <string name="no">Nej</string>
-    <string name="are_you_sure">Är du säker?</string>
     <string name="are_you_sure_clear_settings">Är du säker?? Detta rennsar även all hemskärms widget inställningar, du för lägga till dom på nytt efteråt..</string>
     <string name="add">Lägg till</string>
     <string name="cancel">Avbryt</string>
@@ -173,7 +172,6 @@
     <string name="longitude">Longitud</string>
     <string name="latitude">Latitud</string>
     <string name="radius">Radie (meter)</string>
-    <string name="delete_short">RAD</string>
     <string name="delete">Ta bort</string>
     <string name="currentLocation">Nuvarande plats</string>
     <string name="manual">Manual</string>
@@ -227,7 +225,6 @@
     <string name="permission_prefs_title">Rättigheter</string>
     <string name="permission_config">Konfigurera behörigheter för denna app</string>
     <string name="permission_desc_storage">Behörigheten lagring behövs för att spara cache-filer, inställningar och för att spara ögonblicksbilder från kameran.</string>
-    <string name="permission_desc_location">Platsdata behövs för att Geofencing och för att få Wifi SSIDS omkring dig!</string>
     <string name="permission_desc_phone">Behörigheten telefonstatus behövs för att aktivera aviseringar!</string>
     <string name="permission_desc_camera">Behörigheten till kameran behövs för att skanna QR-koder!</string>
     <string name="permission_desc_audio">Ljud behörighet behövs för röstigenkänning!</string>
@@ -258,12 +255,10 @@
     <string name="security_no_rights">Du har inte rättigheter för denna åtgärd!</string>
     <string name="security_generic_error">Kunde inte ändra säkerhetsstatus</string>
     <string name="security_wrong_password_fingerprint">Fel lösenord angett, lösenordet för ditt domoticz-konto är redundans för ditt fingeravtryck...!</string>
-    <string name="show_password">Visa lösenord</string>
     <string name="fingerprint_make_sure">Vi behöver bekräfta att du är du</string>
     <string name="fingerprint_dialog_description">Rör med fingret på fingeravtrycksläsaren för att godkänna kontot.</string>
     <!-- Server -->
     <string name="choose_server">Välj server</string>
-    <string name="dont_save_new_server">Ska inte ny server sparas?</string>
     <string name="server_must_be_unique">Servernamnet måste vara unikt</string>
     <string name="switch_to_server">"Byter server till %1$s"</string>
     <string name="cant_disable_default_server">Kan inte inaktivera standardserver</string>
@@ -345,7 +340,6 @@
     <!--        Preference screens      -->
     <string name="server_settings">Inställningar för anslutning till servern</string>
     <string name="server_force_fetch_config">Hämta serverinställningar</string>
-    <string name="title_activity_server_settings">Serverinställningar</string>
     <string name="multi_server">Multiserver</string>
     <string name="export_settings">Exportera inställningar</string>
     <string name="reset_settings">Återställ alla appinställningar (varning!)</string>
@@ -538,39 +532,15 @@
     <!-- only temporarily to suppress the missing translations errors for now!! -->
     <string name="welcome_title_activity_welcome">Välkommen</string>
     <string name="welcome_info_domoticz">Domoticz är ett hemautomatiseringssystem som låter dig övervaka och konfigurera olika enheter som: ljus, brytare, olika sensorer/mätare såsom temperatur, nederbörd, vind, UV, el, gas, vatten och mycket mer. Notifieringar/varningar kan skickas till alla mobila enheter.</string>
-    <string name="welcome_msg_connectionDataIncomplete">Anslutningsdata ofullständiga eller ej angivna</string>
-    <string name="welcome_msg_connectionDataInvalid">URL-adressen ska inte börja med http</string>
-    <string name="welcome_msg_correctOnPreviousPage">Vänligen korrigera data på föregående sida</string>
-    <string name="welcome_msg_serverVersion">Domoticz-version</string>
-    <string name="welcome_msg_numberOfDevices">%1$d enheter hittades</string>
-    <string name="welcome_msg_no_ssid_found">Ingen wifi-SSID hittades</string>
-    <string name="welcome_ssid_spinner_prompt">Välj hem-SSIDs</string>
-    <string name="welcome_ssid_button_prompt">Lägg till hem SSID</string>
-    <string name="welcome_server_settings_title">Serverinställningar</string>
     <string name="welcome_server_startScreen">Startskärm</string>
     <string name="welcome_button_next">nästa</string>
     <string name="welcome_button_previous">föregående</string>
     <string name="welcome_button_finish">slutför</string>
-    <string name="welcome_remote_server_address">Serveradress</string>
     <string name="welcome_remote_server_protocol">Protokoll</string>
-    <string name="welcome_remote_server_port">Port</string>
-    <string name="welcome_remote_server_username">Användarnamn</string>
     <string name="welcome_remote_server_password">Lösenord</string>
-    <string name="welcome_remote_server_directory">Katalog</string>
-    <string name="remote">Fjärranslutning</string>
-    <string name="local">Lokalanslutning</string>
-    <string name="servername">Servernamn</string>
-    <string name="welcome_local_server_used_switch_title">Annan serveradress</string>
-    <string name="welcome_local_server_used_switch_summary">Använd annan adress för lokal anslutning</string>
     <string name="welcome_advancedSettings">Avancerade serverinställningar</string>
     <string name="welcome_advancedSettings_summary">Används endast för icke-standard Domotics-servrar</string>
-    <string name="welcome_local_server_ssid">Lokala wifi-SSIDs</string>
-    <string name="welcome_local_server_address">Lokal serveradress</string>
     <string name="welcome_local_server_protocol">Lokalt protokoll</string>
-    <string name="welcome_local_server_port">Lokal port</string>
-    <string name="welcome_local_server_directory">Lokal katalog (lämna tom om den inte används)</string>
-    <string name="welcome_local_server_username">Lokalt användarnamn (lämna tomt om det inte används)</string>
-    <string name="welcome_local_server_password">Lokalt lösenord (lämna tomt om det inte används)</string>
     <string-array name="remote_server_protocols">
         <item>HTTP</item>
         <item>HTTPS</item>

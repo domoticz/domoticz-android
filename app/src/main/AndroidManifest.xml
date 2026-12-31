@@ -431,18 +431,6 @@
                 android:value="nl.hnogames.domoticz.MainActivity" />
         </activity>
 
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.ServerSettingsActivity"
-
-            android:label="@string/title_activity_server_settings"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true"
-            android:windowSoftInputMode="adjustResize">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.SettingsActivity" />
-        </activity>
-
         <activity android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/AppTheme.NfcTag"
@@ -466,17 +454,6 @@
         <activity android:exported="false"
             android:name="nl.hnogames.domoticz.QRCodeCaptureActivity"
             android:label="@string/category_QRCode" />
-
-        <activity android:exported="false"
-            android:name="nl.hnogames.domoticz.ServerListSettingsActivity"
-
-            android:label="@string/title_activity_server_settings"
-            android:parentActivityName="nl.hnogames.domoticz.SettingsActivity"
-            android:resizeableActivity="true">
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value="nl.hnogames.domoticz.ServerListSettingsActivity" />
-        </activity>
 
         <activity
             android:name="nl.hnogames.domoticz.security.LockActivity"

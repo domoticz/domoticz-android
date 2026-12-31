@@ -68,7 +68,6 @@
   <string name="server_force_fetch_config">Kiszolgáló konfiguráció letöltése</string>
   <string name="nfc_settings">NFC kapcsolatok beállítása</string>
   <string name="speech_settings">Hangutasítások beállítása</string>
-  <string name="title_activity_server_settings">Szerver beállítások</string>
   <string name="multi_server">Több szerver</string>
   <string name="enable_nfc">NFC engedélyezése</string>
   <string name="enable_speech">Beszédfelismerés engedélyezése</string>
