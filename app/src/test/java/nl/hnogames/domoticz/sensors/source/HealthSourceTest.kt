@@ -199,6 +199,44 @@ class HealthSourceTest {
     }
 
     @Test
+    fun aSlowPhoneGivesEveryKindItsTurn() {
+        val sensors = PhoneSensor.values().filter { it.health?.group == HealthGroup.ACTIVITY }
+        var first: HealthKind? = null
+        val read = HashSet<HealthKind>()
+        repeat(3) {
+            var time = 0L
+            val link = Link()
+            link.answer = { time += 10_000; HealthAnswer.Value(1.0) }
+            val source = LinkHealth(link, elapsed = { time }, first = { first }, cut = { first = it })
+            source.prepare(sensors)
+            assertEquals(3, link.asked.size)
+            read += link.asked.map { it.first }
+        }
+        // three in each run, each run begun where the last one stopped: all seven had their turn
+        assertEquals(sensors.map { it.health }.toSet(), read)
+    }
+
+    @Test
+    fun theNightWhichFailedInTimeIsNotCutShort() {
+        var time = 0L
+        var first: HealthKind? = null
+        val link = Link(answer = { time += 10_000; HealthAnswer.Value(1.0) })
+        link.sessions = HealthAnswer.Failed
+        val night = object : HealthLink by link {
+            override fun sleep(from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<List<SleepSession>> {
+                time += 10_000
+                return HealthAnswer.Failed
+            }
+        }
+        val sensors = listOf(
+            PhoneSensor.STEPS_TODAY, PhoneSensor.DISTANCE_TODAY, PhoneSensor.LAST_SLEEP_DURATION,
+            PhoneSensor.LAST_DEEP_SLEEP, PhoneSensor.LAST_WEIGHT,
+        )
+        LinkHealth(night, elapsed = { time }, first = { first }, cut = { first = it }).prepare(sensors)
+        assertEquals(HealthKind.WEIGHT, first)
+    }
+
+    @Test
     fun nothingIsReadForOtherSensors() {
         val link = Link()
         val source = source(link)

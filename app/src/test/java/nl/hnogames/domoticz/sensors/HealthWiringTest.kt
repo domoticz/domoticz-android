@@ -78,9 +78,20 @@ class HealthWiringTest {
     }
 
     @Test
+    fun aTapBeforeHealthConnectAnsweredIsKept() {
+        val access = File("src/main/java/nl/hnogames/domoticz/ui/sensors/SensorAccess.kt").readText()
+        assertTrue("early = EarlyAsk(sensor, needs, server, servers)" in access)
+        assertTrue("if (ask(tap.sensor, tap.needs, tap.server, tap.servers)) allowed(tap.sensor)" in access)
+    }
+
+    @Test
     fun theRationaleIsOpenAsAskedAndTheAliasGuarded() {
         val activity = elements("paid", "activity").single { "HealthRationale" in it.androidName() }
         assertEquals("true", activity.getAttributeNS(android, "exported"))
+        // in a task of its own, so that Back does not lead into the app, and not kept in the recent apps
+        assertTrue(activity.hasAttributeNS(android, "taskAffinity"))
+        assertEquals("", activity.getAttributeNS(android, "taskAffinity"))
+        assertEquals("true", activity.getAttributeNS(android, "excludeFromRecents"))
         val alias = elements("paid", "activity-alias").single { "Health" in it.androidName() }
         assertEquals(activity.androidName(), alias.getAttributeNS(android, "targetActivity"))
         assertEquals("true", alias.getAttributeNS(android, "exported"))

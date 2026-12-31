@@ -444,7 +444,7 @@ class SensorStore(
      */
     fun forgetInstall(): Boolean = write { document ->
         document.put(ON, false)
-        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, HEALTH_PROBLEM, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE, WATCH_LAST).forEach { document.remove(it) }
+        listOf(CODE, PHONE, SERVERS, RESULT, RESULT_AT, OK_AT, FOREGROUND_AT, HEARD, CONSENT, HEALTH_CONSENT, HEALTH_PROBLEM, HEALTH_FIRST, NO_HOME, ADDRESS_FAILS, EVENTS, NOT_LISTENING, GAP, WATCH, WATCH_NODE, WATCH_LAST).forEach { document.remove(it) }
     }
 
     /** Whether this phone ever told a battery current. It is about the phone, so [forgetInstall] keeps it. */
@@ -553,6 +553,14 @@ class SensorStore(
         }
         it.put(HEALTH_PROBLEM, all)
     }
+
+    /** Where the next run begins to read, as the time of a run was used up before it got there. */
+    fun healthFirst(): HealthKind? = synchronized(LOCK) {
+        val name = load()?.optString(HEALTH_FIRST)
+        HealthKind.values().firstOrNull { it.name == name }
+    }
+
+    fun setHealthFirst(kind: HealthKind): Boolean = write { it.put(HEALTH_FIRST, kind.name) }
 
     private fun healthProblems(document: JSONObject): Map<HealthKind, HealthProblem> {
         val all = document.optJSONObject(HEALTH_PROBLEM) ?: return emptyMap()
@@ -876,6 +884,7 @@ class SensorStore(
         private const val CONSENT = "consent"
         private const val HEALTH_CONSENT = "healthConsent"
         private const val HEALTH_PROBLEM = "healthProblem"
+        private const val HEALTH_FIRST = "healthFirst"
         private const val HOSTS = "hosts"
         private const val SILENT = "silent"
         private const val VERSION = "version"

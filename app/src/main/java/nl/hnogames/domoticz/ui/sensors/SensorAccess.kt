@@ -74,6 +74,13 @@ class SensorAccess(
 
     private val link = HealthConnect.link(activity)
 
+    /** A tap which came before Health Connect had answered: asked again with the answer. */
+    private var early: EarlyAsk? = null
+
+    private class EarlyAsk(
+        val sensor: PhoneSensor?, val needs: SensorNeeds, val server: ServerInfo, val servers: List<ServerInfo>,
+    )
+
     // registered while the activity is created, as the result may arrive right after it was made again
     private val healthRequest =
         link?.let { activity.registerForActivityResult(it.permissionContract()) { granted -> healthAnswered(granted) } }
@@ -87,6 +94,11 @@ class SensorAccess(
         saved?.getString(STATE_KIND)?.let { name -> HealthKind.values().firstOrNull { it.name == name } }
 
     fun listen() {
+        readings.health.observe(activity) { access ->
+            val tap = early?.takeIf { access != null } ?: return@observe
+            early = null
+            if (ask(tap.sensor, tap.needs, tap.server, tap.servers)) allowed(tap.sensor)
+        }
         HealthWarningSheet.listen(activity.supportFragmentManager, activity) { agreed, id, name, group ->
             if (!agreed || group == null) {
                 pending = null
@@ -136,6 +148,7 @@ class SensorAccess(
      * when nothing is to be asked. [server] is the one which the warning names.
      */
     fun ask(sensor: PhoneSensor?, needs: SensorNeeds, server: ServerInfo, servers: List<ServerInfo>): Boolean {
+        early = null
         if (needs.feature?.let { PermissionGate.isAvailable(activity, it) } == false) {
             AppMessages.show(activity, R.string.sensors_status_unavailable)
             return false
@@ -147,6 +160,7 @@ class SensorAccess(
             access = readings.health.value
             // still being asked, which takes a moment only
             if (access == null) {
+                early = EarlyAsk(sensor, needs, server, servers)
                 readings.loadHealth()
                 return false
             }

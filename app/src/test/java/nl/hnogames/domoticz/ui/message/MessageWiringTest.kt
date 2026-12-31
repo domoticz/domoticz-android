@@ -53,6 +53,23 @@ class MessageWiringTest {
             .findAll(main).count())
     }
 
+    /** Another app can open the health explanation: no message may show on it, and none is lost to it. */
+    @Test
+    fun nothingShowsOnAScreenWhichOthersCanOpen() {
+        val messages = source("ui/message/AppMessages.kt")
+        // left before it counts as the screen, so the lock of the main screen still holds and held messages wait
+        val resumed = messages.substringAfter("fun resumed(").substringBefore("fun paused(")
+        assertTrue(Regex("""if \(activity is NotTheApp\) \{\s+aside = WeakReference\(activity\)\s+return\s+\}""")
+            .containsMatchIn(resumed))
+        assertTrue(resumed.indexOf("return") < resumed.indexOf("screen = WeakReference(activity)"))
+        // bars and toasts both end in these two places
+        val deliver = messages.substringAfter("private fun deliver(").substringBefore("internal fun spoken(")
+        assertTrue(deliver.indexOf("if (aside.get() != null) return") in 0 until deliver.indexOf("toast("))
+        val stopped = messages.substringAfter("fun stopped(activity").substringBefore("fun sheetShown(")
+        assertTrue(stopped.indexOf("if (aside.get() != null) return") in 0 until stopped.indexOf("toast("))
+        assertTrue(stopped.contains("if (aside.get() === activity) aside.clear()"))
+    }
+
     @Test
     fun aClosingScreenTellsTheNextOneInOneMessage() {
         val editor = source("ui/routines/editor/RoutineEditorFragment.kt")

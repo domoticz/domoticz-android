@@ -361,7 +361,9 @@
         <!-- Health Connect opens this to tell why the app reads health data; up to Android 13 -->
         <activity
             android:name="nl.hnogames.domoticz.ui.sensors.HealthRationaleActivity"
-            android:exported="true">
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="">
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>

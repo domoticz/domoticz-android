@@ -497,6 +497,15 @@ class SensorStoreTest {
     }
 
     @Test
+    fun whereTheNextRunBeginsToReadIsKept() {
+        assertNull(healthStore.healthFirst())
+        healthStore.setHealthFirst(HealthKind.WEIGHT)
+        assertEquals(HealthKind.WEIGHT, SensorStore(prefs).healthFirst())
+        healthStore.forgetInstall()
+        assertNull(healthStore.healthFirst())
+    }
+
+    @Test
     fun aHealthConsentIsForOneGroupAndNotTheLocationOne() {
         healthStore.setHealthConsent(HealthGroup.ACTIVITY, healthConsent(home))
         assertTrue(consented(HealthGroup.ACTIVITY))

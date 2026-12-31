@@ -163,7 +163,8 @@ interface HealthSource {
 
 /**
  * Reads each kind once, so one instance serves one run or one round of a page. All its reads share [BUDGET_MS]: what
- * does not fit fails, and is read again by the next run.
+ * does not fit fails. The first which got less than its full time is told to [cut], and the next run begins with it,
+ * as [first]: so no kind is left out for good.
  */
 class LinkHealth(
     private val link: HealthLink?,
@@ -171,6 +172,8 @@ class LinkHealth(
     private val now: () -> Instant = Instant::now,
     private val keep: (Map<HealthKind, HealthProblem?>) -> Unit = {},
     private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val first: () -> HealthKind? = { null },
+    private val cut: (HealthKind) -> Unit = {},
 ) : HealthSource {
     private val values = HashMap<HealthKind, SensorReading?>()
     private var spent = 0L
@@ -181,8 +184,12 @@ class LinkHealth(
         val kinds = sensors.mapNotNull { it.health }.distinct().filter { it !in values }
         if (kinds.isEmpty()) return
         val problems = LinkedHashMap<HealthKind, HealthProblem?>()
-        for (kind in kinds) {
+        var waits: HealthKind? = null
+        for (kind in from(first(), kinds)) {
+            // the other sensors of the night share the first one's read
+            val short = BUDGET_MS - spent < CALL_MS && !(kind.group == HealthGroup.SLEEP && night != null)
             val answer = read(link, kind)
+            if (waits == null && short && answer === HealthAnswer.Failed) waits = kind
             values[kind] = (answer as? HealthAnswer.Value)?.value
             problems[kind] = when (answer) {
                 is HealthAnswer.Value -> null
@@ -192,6 +199,14 @@ class LinkHealth(
             }
         }
         keep(problems)
+        waits?.let(cut)
+    }
+
+    /** [kinds] in their fixed order, begun at [start] or the first after it. */
+    private fun from(start: HealthKind?, kinds: List<HealthKind>): List<HealthKind> {
+        val ordered = kinds.sorted()
+        val (before, rest) = ordered.partition { start != null && it < start }
+        return rest + before
     }
 
     private fun read(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {

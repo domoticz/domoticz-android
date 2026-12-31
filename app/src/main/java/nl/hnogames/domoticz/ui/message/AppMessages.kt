@@ -25,6 +25,7 @@ import com.google.android.material.snackbar.Snackbar
 import nl.hnogames.domoticz.MainActivity
 import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.helpers.StaticHelper
+import nl.hnogames.domoticz.security.NotTheApp
 import java.lang.ref.WeakReference
 import com.google.android.material.R as MaterialR
 
@@ -48,6 +49,9 @@ object AppMessages {
     private val main by lazy { Handler(Looper.getMainLooper()) }
     private var screen = WeakReference<Activity>(null)
     private var lockable = WeakReference<MainActivity>(null)
+
+    /** A [NotTheApp] screen in front, which others can open: nothing of the app shows on it. */
+    private var aside = WeakReference<Activity>(null)
     private val sheets = ArrayList<WeakReference<DialogFragment>>()
     private var shown: Shown? = null
     private val pending = PendingMessage(SystemClock::elapsedRealtime)
@@ -167,6 +171,12 @@ object AppMessages {
     }
 
     fun resumed(activity: Activity) {
+        // not noted as the screen: what waits stays, and the lock of the main screen still counts
+        if (activity is NotTheApp) {
+            aside = WeakReference(activity)
+            return
+        }
+        aside.clear()
         screen = WeakReference(activity)
         if (activity is MainActivity) lockable = WeakReference(activity)
         flush()
@@ -179,10 +189,13 @@ object AppMessages {
 
     /** The screen is covered or closed: a message it could hardly show is told again as a toast. */
     fun stopped(activity: Activity) {
+        if (aside.get() === activity) aside.clear()
         val last = shown ?: return
         if (last.owner !== activity) return
         shown = null
         if (!last.bar.isShownOrQueued || SystemClock.elapsedRealtime() - last.at >= UNREAD_MS) return
+        // nor as a toast over a screen which others can open
+        if (aside.get() != null) return
         toast(activity.applicationContext, last.text, last.duration)
     }
 
@@ -222,6 +235,8 @@ object AppMessages {
         app: Context, message: AppMessage, near: View?, callback: Snackbar.Callback?, duration: Int,
         asToast: Boolean = false,
     ) {
+        // not even a toast, which would lie over it
+        if (aside.get() != null) return
         var text = MessageText.safe(message.text, hosts(app), message.generic ?: app.getString(R.string.message_hidden))
         if (text.isBlank()) return
         val activity = screen.get()?.takeUnless { it.isFinishing || it.isDestroyed }
