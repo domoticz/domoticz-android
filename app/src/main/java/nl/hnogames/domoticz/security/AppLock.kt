@@ -21,9 +21,14 @@ object AppLock {
 
     fun unlocked() = state.unlocked()
 
-    /** For startActivityForResult: leaving for another app this way gets longer before the app locks. */
+    /**
+     * For startActivityForResult, which startActivity also passes: leaving for another app this way gets longer before
+     * the app locks, see [AppLockState.isTrip].
+     */
     @JvmStatic
     fun startingForResult(context: Context, intent: Intent, requestCode: Int) {
-        if (AppLockState.isTrip(requestCode, intent.component?.packageName, context.packageName)) state.tripStarted()
+        if (AppLockState.isTrip(requestCode, intent.component?.packageName, context.packageName, intent.action)) {
+            state.tripStarted()
+        }
     }
 }

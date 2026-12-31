@@ -64,6 +64,52 @@ class PendingMessageTest {
     }
 
     @Test
+    fun underTheAppLockItsTimeStartsAtTheUnlock() {
+        pending.put(message, left, underLock = true)
+        now += PendingMessage.BEHIND_MS - 1
+        assertNull(pending.take(next, true))
+        pending.unlocked()
+        now += PendingMessage.LIFE_MS - 1
+        // a second unlock does not start it over
+        pending.unlocked()
+        assertSame(message, pending.take(next, false))
+
+        pending.put(message, left, underLock = true)
+        pending.unlocked()
+        now += PendingMessage.LIFE_MS
+        assertNull(pending.take(next, false))
+    }
+
+    @Test
+    fun underTheAppLockItDoesNotWaitForEver() {
+        pending.put(message, left, underLock = true)
+        now += PendingMessage.BEHIND_MS
+        pending.unlocked()
+        assertNull(pending.take(next, false))
+        pending.put(message, left, underLock = true)
+        now += PendingMessage.BEHIND_MS
+        assertNull(pending.take(next, false))
+    }
+
+    @Test
+    fun behindAScreenAndUnderTheLockItStillWaitsForTheUnlock() {
+        pending.put(message, left, behind = true, underLock = true)
+        pending.uncovered()
+        now += PendingMessage.LIFE_MS
+        assertNull(pending.take(next, true))
+        pending.unlocked()
+        assertSame(message, pending.take(next, false))
+    }
+
+    @Test
+    fun anUnlockDoesNotReviveAnOrdinaryOne() {
+        pending.put(message, left)
+        now += PendingMessage.LIFE_MS
+        pending.unlocked()
+        assertNull(pending.take(next, false))
+    }
+
+    @Test
     fun aNewerOneTakesItsPlace() {
         val newer = AppMessage("Removed")
         pending.put(message, left)

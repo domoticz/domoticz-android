@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.security
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,7 +13,7 @@ class AppLockStateTest {
 
     private fun unlockedInFront() {
         state.started(exempt = false)
-        state.resumed()
+        state.resumed(exempt = false)
         state.unlocked()
     }
 
@@ -20,7 +21,7 @@ class AppLockStateTest {
         state.stopped(exempt = false)
         time += millis
         state.started(exempt = false)
-        state.resumed()
+        state.resumed(exempt = false)
         return state.isLocked()
     }
 
@@ -106,7 +107,7 @@ class AppLockStateTest {
     fun aResumeClearsATripThatNeverLeft() {
         unlockedInFront()
         state.tripStarted()
-        state.resumed()
+        state.resumed(exempt = false)
         assertTrue(lockedAfterAway(AppLockState.AWAY_MS))
     }
 
@@ -121,7 +122,7 @@ class AppLockStateTest {
     fun screenOffStaysLockedAfterAResume() {
         unlockedInFront()
         state.screenOff()
-        state.resumed()
+        state.resumed(exempt = false)
         assertTrue(state.isLocked())
     }
 
@@ -133,7 +134,7 @@ class AppLockStateTest {
         state.screenOff()
         time += 1
         state.started(exempt = false)
-        state.resumed()
+        state.resumed(exempt = false)
         assertTrue(state.isLocked())
     }
 
@@ -188,10 +189,47 @@ class AppLockStateTest {
     }
 
     @Test
+    fun anExemptResumeKeepsTheTrip() {
+        unlockedInFront()
+        state.tripStarted()
+        state.resumed(exempt = true)
+        assertFalse(lockedAfterAway(AppLockState.TRIP_MS - 1))
+    }
+
+    @Test
+    fun anExemptResumeKeepsALockFromTheScreenGoingOff() {
+        unlockedInFront()
+        state.screenOff()
+        state.resumed(exempt = true)
+        assertTrue(state.isLocked())
+    }
+
+    @Test
+    fun theLimitsAreTenSecondsTwoMinutesAndAtOnce() {
+        assertEquals(10_000L, AppLockState.AWAY_MS)
+        assertEquals(120_000L, AppLockState.TRIP_MS)
+        assertEquals(0L, AppLockState.SCREEN_OFF_MS)
+    }
+
+    @Test
     fun onlyAnotherAppForAResultIsATrip() {
-        assertTrue(AppLockState.isTrip(0, null, "own"))
-        assertTrue(AppLockState.isTrip(7, "other", "own"))
-        assertFalse(AppLockState.isTrip(7, "own", "own"))
-        assertFalse(AppLockState.isTrip(-1, "other", "own"))
+        assertTrue(AppLockState.isTrip(0, null, "own", null))
+        assertTrue(AppLockState.isTrip(7, "other", "own", "android.intent.action.OPEN_DOCUMENT"))
+        assertFalse(AppLockState.isTrip(7, "own", "own", null))
+        assertFalse(AppLockState.isTrip(-1, "other", "own", null))
+        // a share or a web link gets no longer
+        assertFalse(AppLockState.isTrip(-1, null, "own", "android.intent.action.SEND"))
+        assertFalse(AppLockState.isTrip(-1, null, "own", "android.intent.action.VIEW"))
+    }
+
+    @Test
+    fun aSettingsScreenIsATripAlsoWithoutAResult() {
+        listOf(
+            "android.settings.WIFI_SETTINGS",
+            "android.settings.panel.action.INTERNET_CONNECTIVITY",
+            "android.health.connect.action.HEALTH_HOME_SETTINGS",
+            "androidx.health.ACTION_HEALTH_CONNECT_SETTINGS",
+        ).forEach { assertTrue(it, AppLockState.isTrip(-1, null, "own", it)) }
+        assertFalse(AppLockState.isTrip(-1, "own", "own", "android.settings.WIFI_SETTINGS"))
     }
 }

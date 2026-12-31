@@ -44,8 +44,9 @@ class AppLockState(private val now: () -> Long, private val enabled: () -> Boole
         trip = false
     }
 
-    /** Any activity of the app is in front again: a trip that was announced is over. */
-    fun resumed() {
+    /** An activity of the app is in front again: a trip that was announced is over. An [exempt] one ends none. */
+    fun resumed(exempt: Boolean) {
+        if (exempt) return
         isLocked()
         trip = false
         screenOffAt = null
@@ -77,9 +78,17 @@ class AppLockState(private val now: () -> Long, private val enabled: () -> Boole
         /** How long the app may be out of sight during a trip it started itself. */
         const val TRIP_MS = 120_000L
 
-        /** Whether starting an activity for a result leaves the app. [targetPackage] is null for an implicit intent. */
+        /**
+         * Whether starting an activity leaves the app for a while: for a result, or for a settings screen, which is
+         * also started without one. [targetPackage] is null for an implicit intent.
+         */
         @JvmStatic
-        fun isTrip(requestCode: Int, targetPackage: String?, ownPackage: String): Boolean =
-            requestCode >= 0 && targetPackage != ownPackage
+        fun isTrip(requestCode: Int, targetPackage: String?, ownPackage: String, action: String?): Boolean =
+            targetPackage != ownPackage && (requestCode >= 0 || action != null && isSettings(action))
+
+        private fun isSettings(action: String) = action.startsWith("android.settings.") ||
+            // Health Connect, part of the system from Android 14 and an app before it
+            action.startsWith("android.health.connect.action.") ||
+            action == "androidx.health.ACTION_HEALTH_CONNECT_SETTINGS"
     }
 }

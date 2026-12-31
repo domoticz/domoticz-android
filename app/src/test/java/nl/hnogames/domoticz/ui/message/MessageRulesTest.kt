@@ -83,6 +83,18 @@ class MessageRulesTest {
         assertEquals(Replace.SHOW, MessageRules.replace(message(), null, false))
     }
 
+    @Test
+    fun whenTheAppLockHoldsMessagesBack() {
+        fun locked(exempt: Boolean = false, lock: Boolean = false, seen: Boolean = true, app: Boolean = true) =
+            MessageRules.locked(exempt, lock, seen, app)
+        assertEquals(true, locked())
+        assertEquals(false, locked(app = false))
+        // widgets, tiles and NFC tags in a process which showed no screen
+        assertEquals(false, locked(seen = false))
+        assertEquals(true, locked(lock = true, seen = false, app = false))
+        assertEquals(false, locked(exempt = true, lock = true))
+    }
+
     /** Speech says no more than the bar: no address, and no words of the server over the app lock. */
     @Test
     fun whatIsSaidAloudIsWhatABarWouldShow() {

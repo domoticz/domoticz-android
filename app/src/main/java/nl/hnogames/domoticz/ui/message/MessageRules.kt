@@ -21,6 +21,14 @@ object MessageRules {
     }
 
     /**
+     * Whether the app lock holds messages back. An exempt screen in front is not locked, the lock screen is. Else the
+     * lock of the app counts once one of its screens was open in this process: without any, toasts of widgets, tiles
+     * and NFC tags would vanish.
+     */
+    fun locked(exemptInFront: Boolean, lockInFront: Boolean, screenSeen: Boolean, appLocked: Boolean): Boolean =
+        !exemptInFront && (lockInFront || screenSeen && appLocked)
+
+    /**
      * [locked]: the app lock is pending, and nothing may show over it. [resumed]: there is a screen to show on.
      * [fixed]: the text holds no names, so without a screen it is told although the lock is pending.
      * [sheet]: one of the app's sheets is open on it. [anchored]: the caller named a view of the screen. [focused]:
