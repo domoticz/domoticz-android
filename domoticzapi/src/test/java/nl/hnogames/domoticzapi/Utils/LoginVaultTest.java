@@ -3,6 +3,7 @@ package nl.hnogames.domoticzapi.Utils;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -99,6 +100,17 @@ public class LoginVaultTest {
         assertEquals(key, keys.keys.get(1));
         assertEquals(1, keys.keys.size());
         assertEquals(logins, restarted.open("id", text).logins);
+    }
+
+    @Test
+    public void aFailureToSealIsRememberedForAWhile() {
+        keys.failing = true;
+        assertNull(vault.seal("id", logins));
+        keys.failing = false;
+        assertNull(vault.seal("other", logins));
+        assertEquals(0, keys.encrypts);
+        now += LoginVault.RETRY_AFTER_MILLIS;
+        assertNotNull(vault.seal("id", logins));
     }
 
     @Test

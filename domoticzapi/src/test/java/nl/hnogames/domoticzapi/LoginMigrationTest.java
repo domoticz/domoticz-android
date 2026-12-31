@@ -6,6 +6,8 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static nl.hnogames.domoticzapi.FakePrefs.server;
 
+import android.content.SharedPreferences;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.After;
@@ -15,6 +17,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.HashMap;
@@ -170,6 +173,7 @@ public class LoginMigrationTest {
 
         // a save tries again, and so does the next start
         keys.failFor = null;
+        now += 31_000;
         assertTrue(run(prefs));
         holdsNoSecret(prefs);
         readsAll(prefs);
@@ -381,6 +385,7 @@ public class LoginMigrationTest {
         assertFalse(list(prefs).getJSONObject(0).has("LOGIN_ID"));
 
         keys.failing = false;
+        now += 31_000;
         util.saveDomoticzServers(true);
         assertFalse(((String) prefs.map.get("remote_servers")).contains("secret"));
         assertFalse(((String) prefs.map.get("active_server")).contains("secret"));
@@ -486,6 +491,46 @@ public class LoginMigrationTest {
         assertTrue(stripped.contains("Home"));
         assertTrue(read(other).contains("b-secret"));
         assertEquals(2, folder.getRoot().list().length);
+    }
+
+    @Test
+    public void anErrorStopsTheMigrationButNotTheStart() {
+        SharedPreferences broken = (SharedPreferences) Proxy.newProxyInstance(
+                SharedPreferences.class.getClassLoader(), new Class<?>[]{SharedPreferences.class},
+                (proxy, method, args) -> {
+                    // nothing may be written after it
+                    assertEquals("getString", method.getName());
+                    throw new ExceptionInInitializerError();
+                });
+        assertFalse(LoginMigration.run(broken, folder.getRoot()));
+    }
+
+    @Test
+    public void damagedCopiesLoseTheLoginsInAddressesAndInQuotedServers() throws Exception {
+        String quoted = new JSONObject().put("SERVER_NAME", "Quoted").put("REMOTE_SERVER_PASSWORD", "one-se\"cret\\")
+                .put("LOCAL_SERVER_URL", "https://admin:two-secret@quoted.example").toString();
+        String list = new JSONArray()
+                .put(quoted)
+                .put(new JSONObject().put("SERVER_NAME", "Home")
+                        .put("REMOTE_SERVER_URL", "admin:tri-secret@home.example")
+                        .put("LOCAL_SERVER_URL", "http://admin:for-secret@local.example/path")
+                        .put("REMOTE_SERVER_DIRECTORY", "admin:fiv-secret@host/folder")
+                        .put("LOCAL_SERVER_DIRECTORY", "my@folder"))
+                .toString();
+        File copy = folder.newFile("damaged_servers_1.json");
+        Files.write(copy.toPath(), (list + "[").getBytes(StandardCharsets.UTF_8));
+
+        assertTrue(run(clear()));
+
+        String stripped = read(copy);
+        assertFalse(stripped, stripped.contains("secret"));
+        assertFalse(stripped, stripped.contains("cret"));
+        for (String kept : new String[]{"Quoted", "quoted.example", "home.example", "local.example", "host/folder",
+                "my@folder"})
+            assertTrue(kept + " in " + stripped, stripped.replace("\\/", "/").contains(kept));
+        JSONArray readable = new JSONArray(stripped.substring(0, stripped.length() - 1));
+        assertEquals(2, readable.length());
+        assertEquals("Quoted", new JSONObject(readable.getString(0)).getString("SERVER_NAME"));
     }
 
     @Test

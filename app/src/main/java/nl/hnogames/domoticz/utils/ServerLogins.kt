@@ -5,6 +5,8 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
+import nl.hnogames.domoticzapi.Utils.LoginMigration
 import nl.hnogames.domoticzapi.Utils.LoginVault
 import nl.hnogames.domoticzapi.Utils.LoginVaults
 import nl.hnogames.domoticzapi.Utils.ServerUtil
@@ -22,9 +24,17 @@ object ServerLogins {
     private const val SEALED = "LOGIN_SEALED"
     private val PASSWORDS = listOf(REMOTE_PASSWORD, LOCAL_PASSWORD)
     private val LOGIN = PASSWORDS + "LOGIN_ID" + SEALED
+    /** These can hold a login of their own, as in "user:password@host". */
+    private val ADDRESSES = listOf(
+        "REMOTE_SERVER_URL", "REMOTE_SERVER_DIRECTORY", "LOCAL_SERVER_URL", "LOCAL_SERVER_DIRECTORY",
+    )
 
     /** Where the oldest versions kept the passwords. */
     val OLD_PASSWORD_KEYS = listOf("remote_server_password", "local_server_password")
+
+    /** The preferences of the oldest versions which say where their one server is and how to sign in to it. */
+    private fun isOldSetting(key: String) =
+        key.startsWith("remote_server_") || key.startsWith("local_server_") || key == "use_ony_local"
 
     /** What has to be equal for a password to go where it went before, with the value of a missing field. */
     private val CONNECTION = mapOf(
@@ -37,6 +47,8 @@ object ServerLogins {
 
     /** The value of the preference [key] as an export holds it, or null when it is left out. */
     fun forExport(key: String, value: Any): Any? = when {
+        isOldSetting(key) && (key.endsWith("_url") || key.endsWith("_directory")) && value is String ->
+            LoginMigration.withoutUserInfo(value, key.endsWith("_directory"))
         key != SERVERS && key != ACTIVE -> value
         value !is String -> null
         key == ACTIVE -> (parse(value) as? JsonObject)?.let { write(withoutLogins(it)) }
@@ -55,17 +67,25 @@ object ServerLogins {
     private fun withoutLogins(element: JsonElement): JsonElement {
         if (element is JsonObject) {
             LOGIN.forEach { element.remove(it) }
+            ADDRESSES.forEach { name -> address(element, name)?.let { element.addProperty(name, stripped(name, it)) } }
             element.entrySet().forEach { withoutLogins(it.value) }
         }
         if (element is JsonArray) element.forEach { withoutLogins(it) }
         return element
     }
 
+    private fun address(server: JsonObject, name: String): String? =
+        (server.get(name) as? JsonPrimitive)?.takeIf { it.isString }?.asString
+
+    private fun stripped(name: String, value: String) =
+        LoginMigration.withoutUserInfo(value, name.endsWith("_DIRECTORY"))
+
     /**
      * [file] with its servers merged with those of the [device]; [passwordless] names the servers which arrive with a
-     * user name and no password.
+     * user name and no password. [replacesDamaged] is true when the file's list takes the place of one which cannot be
+     * read.
      */
-    class Merged(val file: Map<String, Any?>, val passwordless: List<String>) {
+    class Merged(val file: Map<String, Any?>, val passwordless: List<String>, val replacesDamaged: Boolean) {
         override fun toString() = "Merged"
     }
 
@@ -78,13 +98,20 @@ object ServerLogins {
         // next to a damaged list the server in use still has its login
         val candidates = entries.ifEmpty { listOfNotNull(phoneActive) }
         val result = LinkedHashMap(file)
+        // an old password goes to the server the old settings of this phone name, so a file must not change those
+        if (OLD_PASSWORD_KEYS.any { !(device[it] as? String).isNullOrEmpty() }) result.keys.removeAll { isOldSetting(it) }
+        // an address which the file holds as an export does keeps the login this phone has in it
+        result.keys.removeAll { key ->
+            isOldSetting(key) && device[key]?.let { forExport(key, it) != it && forExport(key, it) == result[key] } == true
+        }
+        val damaged = storedList != null && !ServerUtil.isReadableServerList(storedList)
         val passwordless = LinkedHashSet<String>()
 
         (file[SERVERS] as? String)?.let { text ->
             val theirs = parse(text) as? JsonArray
-            if (theirs == null) {
-                // what cannot be merged is not written: it could name a login of this phone
-                if (text.isNotEmpty()) result.remove(SERVERS)
+            // a file without one server which can be read brings none: the servers here stay
+            if (theirs == null || theirs.none { isUsable(it) }) {
+                result.remove(SERVERS)
                 return@let
             }
             val merged = JsonArray()
@@ -95,20 +122,26 @@ object ServerLogins {
             result[SERVERS] = if (same) storedList else write(merged.apply { kept.forEach { add(it) } })
         }
 
-        (file[ACTIVE] as? String)?.let { text ->
+        // next to a damaged list the server in use is the one which can still be read: only a new list replaces it
+        if (damaged && result[SERVERS] == null) result.remove(ACTIVE)
+
+        (result[ACTIVE] as? String)?.let { text ->
             val theirs = parse(text) as? JsonObject
-            if (theirs == null) {
-                if (text.isNotEmpty()) result.remove(ACTIVE)
+            if (theirs == null || !isUsable(theirs)) {
+                result.remove(ACTIVE)
                 return@let
             }
             val inUse = phoneActive?.takeIf { sameServer(it, theirs) && sameConnection(it, theirs) }
             val unnamed = LinkedHashSet<String>()
             val merged = entry(theirs, inUse?.let { listOf(it) } ?: candidates, unnamed)
             result[ACTIVE] = if (merged == phoneActive) storedActive else write(merged)
-            if (file[SERVERS] == null) passwordless.addAll(unnamed)
+            if (result[SERVERS] == null) passwordless.addAll(unnamed)
         }
-        return Merged(result, passwordless.toList())
+        return Merged(result, passwordless.toList(), damaged && result[SERVERS] != null)
     }
+
+    private fun isUsable(server: JsonElement) =
+        server is JsonObject && ServerUtil.isReadableServerList("[$server]")
 
     /** The entry [theirs] of a file with the login it gets here. Its own sealed login is never taken. */
     private fun entry(theirs: JsonObject, phone: List<JsonObject>, passwordless: MutableSet<String>): JsonObject {
@@ -120,7 +153,12 @@ object ServerLogins {
         ) {
             LOGIN.forEach { result.remove(it) }
             LOGIN.forEach { name -> mine.get(name)?.let { result.add(name, it) } }
-        } else if (lacksPassword(result)) passwordless.add(text(result, "SERVER_NAME"))
+        }
+        // a login inside an address of this phone, which an export leaves out, stays as it is stored
+        if (mine != null) ADDRESSES.forEach { name ->
+            address(mine, name)?.takeIf { stripped(name, it) != it }?.let { result.addProperty(name, it) }
+        }
+        if (text(result, SEALED).isEmpty() && lacksPassword(result)) passwordless.add(text(result, "SERVER_NAME"))
         return result
     }
 
@@ -163,7 +201,9 @@ object ServerLogins {
         val fields = CONNECTION.all { (name, missing) ->
             val one = text(a, name, missing)
             val other = text(b, name, missing)
-            if (missing == "true" || missing == "false") one.equals(other, ignoreCase = true) else one == other
+            if (missing == "true" || missing == "false") one.equals(other, ignoreCase = true)
+            // [b] may hold the address of [a] as an export does. Never strip [b]: "other.host/x@home" would pass as "home"
+            else one == other || name in ADDRESSES && stripped(name, one) == other
         }
         if (!fields) return false
         val home = listOf("IS_LOCAL_SERVER_ADDRESS_DIFFERENT", "USE_ONLY_LOCAL")

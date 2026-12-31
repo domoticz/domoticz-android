@@ -672,13 +672,8 @@ public class ServerUtil {
         if (pinned || !serverListDamaged || backupDir == null)
             return false;
         String stored = prefs.getString(SERVER_PREFS, "");
-        File copy = new File(backupDir, "damaged_servers_" + System.currentTimeMillis() + ".json");
-        try (FileOutputStream out = new FileOutputStream(copy)) {
-            out.write(LoginMigration.withoutPasswords(stored).getBytes(StandardCharsets.UTF_8));
-            out.getFD().sync();
-        } catch (IOException e) {
+        if (!copyDamagedList(stored, backupDir))
             return false;
-        }
         synchronized (LOCK) {
             // only what was copied may be replaced
             if (!stored.equals(prefs.getString(SERVER_PREFS, "")))
@@ -689,6 +684,24 @@ public class ServerUtil {
             write();
         }
         return true;
+    }
+
+    /**
+     * Writes a damaged list, without its passwords, to a new file in the no-backup folder.
+     *
+     * @return false when it could not be written: the list must then stay as it is
+     */
+    public static boolean copyDamagedList(String stored, File backupDir) {
+        if (stored == null || backupDir == null)
+            return false;
+        File copy = new File(backupDir, "damaged_servers_" + System.currentTimeMillis() + ".json");
+        try (FileOutputStream out = new FileOutputStream(copy)) {
+            out.write(LoginMigration.withoutPasswords(stored).getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+            return true;
+        } catch (IOException | RuntimeException | LinkageError e) {
+            return false;
+        }
     }
 
     /**

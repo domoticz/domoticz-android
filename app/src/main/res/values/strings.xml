@@ -609,6 +609,8 @@
     <string name="export">Export</string>
     <string name="settings_export_warning">The exported file holds device codes in plain text. Anyone who can read the file can use them. Server passwords are not in it.</string>
     <string name="settings_import_passwords">Passwords are not in this file. Enter the password for: %1$s</string>
+    <string name="settings_import_servers_replaced">The saved server list could not be read and was replaced by the one of the file. Passwords saved in it have to be typed again.</string>
+    <string name="settings_exported_no_servers">The saved server list cannot be read, so the exported file holds no list of servers.</string>
     <string name="reset_settings">Reset all app settings (WARNING!!)</string>
     <string name="import_settings">Import settings</string>
     <string name="multi_server_settings">Enable multiple server support</string>

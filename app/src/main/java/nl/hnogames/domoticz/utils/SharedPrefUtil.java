@@ -66,6 +66,8 @@ public class SharedPrefUtil {
     private final EnumSet<LostCodes> lostCodes = EnumSet.noneOf(LostCodes.class);
     private int importWaiting;
     private final List<String> importPasswordless = new ArrayList<>();
+    private boolean importServersReplaced;
+    private boolean exportWithoutServers;
     private ImportRefusal importRefusal;
     private int importRefusalText;
     private ImportWayOut importWayOut = ImportWayOut.NONE;
@@ -1107,6 +1109,8 @@ public class SharedPrefUtil {
             for (String key : oSavePrefs.keySet())
                 Log.i("PREFS", "Exported: " + key);
 
+            exportWithoutServers = !ServerUtil.isReadableServerList(prefs.getString("remote_servers", ""));
+
             boolean written = SettingsExport.write(oSavePrefs,
                     () -> mContext.getContentResolver().openOutputStream(file),
                     () -> exportSize(file),
@@ -1156,6 +1160,11 @@ public class SharedPrefUtil {
         }
     }
 
+    /** True when the server list could not be read, so the last export holds no list of servers. */
+    public boolean isExportWithoutServers() {
+        return exportWithoutServers;
+    }
+
     /** How many imported routines the last import left for a review. */
     public int getImportWaiting() {
         return importWaiting;
@@ -1182,9 +1191,14 @@ public class SharedPrefUtil {
      */
     public String getImportNotice() {
         StringBuilder notice = new StringBuilder();
-        if (!importPasswordless.isEmpty())
+        if (importServersReplaced)
+            notice.append(mContext.getString(R.string.settings_import_servers_replaced));
+        if (!importPasswordless.isEmpty()) {
+            if (notice.length() > 0)
+                notice.append("\n\n");
             notice.append(mContext.getString(R.string.settings_import_passwords,
                     TextUtils.join(", ", importPasswordless)));
+        }
         for (LostCodes why : lostCodes) {
             int text;
             switch (why) {
@@ -1226,6 +1240,7 @@ public class SharedPrefUtil {
         lostCodes.clear();
         importWaiting = 0;
         importPasswordless.clear();
+        importServersReplaced = false;
         importRefusal = null;
         importWayOut = ImportWayOut.NONE;
         ImportOutcome outcome = new ImportOutcome();
@@ -1238,11 +1253,12 @@ public class SharedPrefUtil {
             RoutineUpgrade.atStart(mContext);
             switchedOn = KindMaster.on(mContext);
             res = RoutineSideEffects.of(mContext).around(() -> RoutineImport.apply(
-                    entries, prefs, this::voiceNormalizer, outcome));
+                    entries, prefs, this::voiceNormalizer, outcome, mContext.getNoBackupFilesDir()));
             if (res) {
                 lostCodes.addAll(outcome.getLost());
                 importWaiting = outcome.getWaiting();
                 importPasswordless.addAll(outcome.getPasswordless());
+                importServersReplaced = outcome.getServersReplaced();
             } else {
                 importRefusal = outcome.getRefusal();
                 importRefusalText = outcome.getRefusalText();

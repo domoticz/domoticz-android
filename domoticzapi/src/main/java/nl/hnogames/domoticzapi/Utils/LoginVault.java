@@ -143,6 +143,8 @@ public final class LoginVault {
     private final Map<String, String> sealed = bounded();
     private final Map<String, Logins> opened = bounded();
     private final Map<String, Failure> failed = bounded();
+    /** When a value could not be sealed: a save must not ask failing keys each time. */
+    private final Map<String, Long> unsealed = bounded();
     /** The highest key number any text was sealed with: a new key never takes the number of one which is gone. */
     private int highestSeen;
 
@@ -169,6 +171,7 @@ public final class LoginVault {
             synchronized (this) {
                 text = sealedText(key);
                 if (text != null) return text;
+                if (failedToSeal(plain)) return null;
 
                 int number = cipher.newestKey();
                 if (number == 0 || number < highestSeen) {
@@ -179,7 +182,7 @@ public final class LoginVault {
                 Box box = cipher.encrypt(number, plain.getBytes(StandardCharsets.UTF_8), bound);
                 text = VERSION + ':' + number + ':' + hex(box.iv) + ':' + hex(box.data);
                 Opened check = read(boundTo, text);
-                if (check.status != Status.OPENED || !check.logins.equals(logins)) return null;
+                if (check.status != Status.OPENED || !check.logins.equals(logins)) return sealingFailed(plain);
                 highestSeen = Math.max(highestSeen, number);
                 synchronized (cacheLock) {
                     sealed.put(key, text);
@@ -191,8 +194,26 @@ public final class LoginVault {
             }
         } catch (Exception e) {
             // what it says may hold the login: it goes nowhere
-            return null;
+            try {
+                return sealingFailed(encode(logins));
+            } catch (JSONException ignored) {
+                return null;
+            }
         }
+    }
+
+    private boolean failedToSeal(String plain) {
+        synchronized (cacheLock) {
+            Long at = unsealed.get(hash(plain));
+            return at != null && clock.millis() - at < RETRY_AFTER_MILLIS;
+        }
+    }
+
+    private String sealingFailed(String plain) {
+        synchronized (cacheLock) {
+            unsealed.put(hash(plain), clock.millis());
+        }
+        return null;
     }
 
     /**

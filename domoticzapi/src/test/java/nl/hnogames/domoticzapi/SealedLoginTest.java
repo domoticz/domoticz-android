@@ -18,6 +18,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 
@@ -25,6 +26,8 @@ import nl.hnogames.domoticzapi.Containers.PlanInfo;
 import nl.hnogames.domoticzapi.Containers.ServerInfo;
 import nl.hnogames.domoticzapi.Interfaces.PlansReceiver;
 import nl.hnogames.domoticzapi.Utils.BasicOrigins;
+import nl.hnogames.domoticzapi.Utils.LoginHeaders;
+import nl.hnogames.domoticzapi.Utils.RequestUtil;
 import nl.hnogames.domoticzapi.Utils.FakeKeys;
 import nl.hnogames.domoticzapi.Utils.LoginVault;
 import nl.hnogames.domoticzapi.Utils.LoginVaults;
@@ -372,6 +375,21 @@ public class SealedLoginTest {
             }
         }
         assertEquals(TwoFactor.State.values().length, told[0]);
+    }
+
+    @Test
+    public void aRefusedPostWithAnUnreadableLoginCarriesNoAuthorization() throws Exception {
+        FakePrefs prefs = prefs();
+        unreadable();
+        ServerInfo home = new ServerUtil(prefs).getActiveServer();
+        LoginHeaders headers = LoginHeaders.password(home.getRemoteServerUsername(), home.getRemoteServerPassword())
+                .withoutBasic();
+        RequestUtil.makeJsonPostRequest(null, "https://home.example/json.htm", new HashMap<>(),
+                new SessionUtil(prefs, "post"), headers, queue, false, new RequestUtil.Attempt());
+
+        assertEquals(1, refuseAll());
+        assertEquals(Request.Method.POST, queue.all.get(0).getMethod());
+        assertNull(queue.all.get(0).getHeaders().get("Authorization"));
     }
 
     @Test

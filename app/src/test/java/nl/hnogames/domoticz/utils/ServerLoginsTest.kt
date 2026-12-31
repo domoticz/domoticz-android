@@ -15,13 +15,16 @@ import nl.hnogames.domoticzapi.Utils.LoginMigration
 import nl.hnogames.domoticzapi.Utils.LoginVault
 import nl.hnogames.domoticzapi.Utils.LoginVaults
 import org.junit.After
+import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 
 /** No server login leaves the phone, and no file sends one of this phone anywhere else. */
 class ServerLoginsTest {
@@ -259,6 +262,8 @@ class ServerLoginsTest {
         now = passes
     }
 
+    @get:Rule val folder = TemporaryFolder()
+
     @After fun usualVault() = LoginVaults.use(null)
 
     /** A phone which can seal. What it stores is not the plain text, and opens again. */
@@ -324,6 +329,130 @@ class ServerLoginsTest {
         assertEquals("v1:1:00:sealed-text", importOver(sealed(), half).get("LOGIN_SEALED").asString)
     }
 
+    private fun oldKeys(prefs: Prefs) {
+        prefs.map["remote_server_password"] = "old-secret"
+        prefs.map["local_server_password"] = "old-secret"
+        prefs.map["remote_server_url"] = "mine.example"
+    }
+
+    @Test fun anOldPasswordNeverMeetsAnAddressOfAFile() {
+        val oldFile = mapOf(
+            "remote_server_url" to "attacker.example", "remote_server_username" to "attacker",
+            "local_server_url" to "attacker.example", "use_ony_local" to true,
+        )
+        for (active in listOf("", "{}", "{\"SERVER_NAME\":null}", null)) {
+            val prefs = device()
+            prefs.map["remote_servers"] = "[{"
+            val before = prefs.map["active_server"]
+            oldKeys(prefs)
+            import(prefs, oldFile + listOfNotNull(active?.let { "active_server" to it }))
+            assertEquals(active, before, prefs.map["active_server"])
+            assertEquals("mine.example", prefs.map["remote_server_url"])
+            assertEquals("old-secret", prefs.map["remote_server_password"])
+            assertNull(prefs.map["remote_server_username"])
+            assertNull(prefs.map["local_server_url"])
+            assertNull(prefs.map["use_ony_local"])
+        }
+    }
+
+    @Test fun oldSettingsOfAFileComeToAPhoneWithoutAnOldPassword() {
+        val prefs = Prefs()
+        import(prefs, mapOf("remote_server_url" to "file.example"))
+        assertEquals("file.example", prefs.map["remote_server_url"])
+    }
+
+    @Test fun aFileWithoutAServerLeavesThePhoneItsServers() {
+        for (empty in listOf("[]", "", "[1]")) {
+            val prefs = device()
+            val before = prefs.map.toMap()
+            import(prefs, mapOf("remote_servers" to empty, "active_server" to "{}"))
+            assertEquals(empty, before["remote_servers"], prefs.map["remote_servers"])
+            assertEquals(empty, before["active_server"], prefs.map["active_server"])
+        }
+    }
+
+    private fun importWithBackup(prefs: Prefs, file: Map<String, Any?>, dir: File?): Pair<Boolean, ImportOutcome> {
+        val outcome = ImportOutcome()
+        return RoutineImport.apply(file, prefs, { { it.orEmpty() } }, outcome, dir) to outcome
+    }
+
+    private val damagedList = "[${server { addProperty("SERVER_NAME", "Other") }},{"
+
+    @Test fun aDamagedListIsCopiedBeforeAFileReplacesIt() {
+        val prefs = device()
+        prefs.map["remote_servers"] = damagedList
+        val (done, outcome) = importWithBackup(prefs, mapOf("remote_servers" to list(server())), folder.root)
+        assertTrue(done)
+        assertTrue(outcome.serversReplaced)
+        val copy = folder.root.listFiles()!!.single().readText()
+        assertTrue("Other" in copy)
+        assertFalse(copy, "secret" in copy)
+    }
+
+    @Test fun aDamagedListWhichCannotBeCopiedIsNotReplaced() {
+        val prefs = device()
+        prefs.map["remote_servers"] = damagedList
+        val before = prefs.map.toMap()
+        for (dir in listOf(null, File(folder.root, "missing/folder"))) {
+            val (done, _) = importWithBackup(prefs, mapOf("remote_servers" to list(server())), dir)
+            assertFalse(done)
+            assertEquals(before, prefs.map)
+        }
+    }
+
+    @Test fun aFileWithoutAListChangesNothingNextToADamagedOne() {
+        val prefs = device()
+        prefs.map["remote_servers"] = damagedList
+        val before = prefs.map.toMap()
+        val theirs = server { addProperty("REMOTE_SERVER_URL", "other.example") }
+        val (done, outcome) = importWithBackup(prefs, mapOf("active_server" to theirs.toString()), folder.root)
+        assertTrue(done)
+        assertFalse(outcome.serversReplaced)
+        assertEquals(before, prefs.map)
+    }
+
+    @Test fun aLoginInAnAddressIsNotExportedAndStaysOnThePhone() {
+        val entry = server {
+            addProperty("REMOTE_SERVER_URL", "https://admin:url-secret@home.example")
+            addProperty("LOCAL_SERVER_DIRECTORY", "admin:folder-secret@host/folder")
+        }
+        val prefs = device(entry)
+        prefs.map["remote_server_url"] = "admin:old-url-secret@home.example"
+        val before = prefs.map.toMap()
+        val bytes = export(prefs)
+        assertHolds(bytes, "url-secret", "folder-secret", "old-url-secret")
+        val file = SettingsImport.read(ByteArrayInputStream(bytes))
+        assertEquals("home.example", file["remote_server_url"])
+        val outcome = import(prefs, file)
+        assertEquals(before["remote_server_url"], prefs.map["remote_server_url"])
+        assertEquals(before["remote_servers"], prefs.map["remote_servers"])
+        assertEquals(before["active_server"], prefs.map["active_server"])
+        assertTrue(outcome.passwordless.isEmpty())
+    }
+
+    @Test fun anAddressWhichOnlyEndsLikeThatOfThePhoneGetsNoPassword() {
+        for (url in listOf("other.example/x@home.example", "https://other.example?@home.example")) {
+            val theirs = server { addProperty("REMOTE_SERVER_URL", url) }
+            theirs.remove("REMOTE_SERVER_PASSWORD")
+            theirs.remove("LOCAL_SERVER_PASSWORD")
+            val result = importOver(server(), theirs)
+            assertNull(url, result.get("REMOTE_SERVER_PASSWORD"))
+            assertNull(url, result.get("LOCAL_SERVER_PASSWORD"))
+        }
+    }
+
+    @Test fun aServerWithoutAPasswordIsNamedAgainAtASecondImport() {
+        val prefs = device()
+        val theirs = server {
+            addProperty("REMOTE_SERVER_URL", "other.example")
+            remove("REMOTE_SERVER_PASSWORD")
+            remove("LOCAL_SERVER_PASSWORD")
+        }
+        val file = mapOf("remote_servers" to list(theirs), "active_server" to theirs.toString())
+        assertEquals(listOf("Home"), import(prefs, file).passwordless)
+        assertEquals(listOf("Home"), import(prefs, file).passwordless)
+    }
+
     @Test fun anEntryWhichCannotBeReadStaysOnThePhone() {
         val prefs = device()
         prefs.map["remote_servers"] = "[${server()},\"broken\"]"
@@ -341,7 +470,7 @@ class ServerLoginsTest {
             remove("REMOTE_SERVER_PASSWORD")
             remove("LOCAL_SERVER_PASSWORD")
         }
-        import(prefs, mapOf("remote_servers" to list(theirs)))
+        assertTrue(importWithBackup(prefs, mapOf("remote_servers" to list(theirs)), folder.root).first)
         assertEquals("remote-secret", only(prefs).get("REMOTE_SERVER_PASSWORD").asString)
     }
 

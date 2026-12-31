@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -42,10 +43,29 @@ public final class LoginMigration {
     /** How often it starts over when the servers were saved while it sealed. */
     private static final int ATTEMPTS = 3;
 
-    /** A field which holds a password or the hash of one, also in a text which does not parse. */
-    private static final Pattern PASSWORD = Pattern.compile(
-            "(\"[a-z_]*password\"\\s*:\\s*)(\"(?:[^\"\\\\]++|\\\\.)*+(?:\"|\\\\?\\z)|[^\"\\s,:\\[\\]{}]++)",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    /**
+     * The patterns for damaged copies, in a class of their own: a pattern which the engine of a phone does not take must
+     * not fail this class, which every start uses.
+     */
+    private static final class Patterns {
+        /** A field which holds a password or the hash of one, also in a text which does not parse. */
+        private static final Pattern PASSWORD = Pattern.compile(
+                "(\"[a-z_]*password\"\\s*:\\s*)(\"(?:[^\"\\\\]++|\\\\.)*+(?:\"|\\\\?\\z)|[^\"\\s,:\\[\\]\\{\\}]++)",
+                Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+        /** The value of a field of a server stored as a quoted string, up to its closing quote. */
+        private static final String QUOTED_VALUE = "((?:[^\"\\\\]++|\\\\\\\\(?:\\\\.|[^\\\\])|\\\\[^\"\\\\])*+)";
+        private static final Pattern QUOTED_PASSWORD = Pattern.compile(
+                "(\\\\\"[a-z_]*password\\\\\"\\s*:\\s*\\\\\")" + QUOTED_VALUE, Pattern.CASE_INSENSITIVE);
+        /** An address or folder, which can hold a login in front of an "@". */
+        private static final Pattern ADDRESS = Pattern.compile(
+                "(\"[a-z_]*_(url|directory)\"\\s*:\\s*\")((?:[^\"\\\\]++|\\\\.)*+)", Pattern.CASE_INSENSITIVE);
+        private static final Pattern QUOTED_ADDRESS = Pattern.compile(
+                "(\\\\\"[a-z_]*_(url|directory)\\\\\"\\s*:\\s*\\\\\")" + QUOTED_VALUE, Pattern.CASE_INSENSITIVE);
+    }
+
+    /** Also as JSON can write it, with escaped slashes. */
+    private static final Pattern SCHEME = Pattern.compile("^\\s*[a-z][a-z0-9+.-]*:(?:\\\\*/){2}",
+            Pattern.CASE_INSENSITIVE);
 
     private LoginMigration() {
     }
@@ -79,7 +99,8 @@ public final class LoginMigration {
                     stripCopies(backupDir);
                 return done;
             }
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // also errors, as of a class which cannot be set up: the start of the app goes on
             // what it says may quote the stored text: it goes nowhere
         }
         return false;
@@ -219,9 +240,40 @@ public final class LoginMigration {
         return true;
     }
 
-    /** [text] with every password and password hash in it emptied. */
+    /**
+     * [text] with every password and password hash in it emptied, and the logins taken out of its addresses; also in a
+     * server which is stored as a quoted string.
+     */
     static String withoutPasswords(String text) {
-        return PASSWORD.matcher(text).replaceAll("$1\"\"");
+        String result = Patterns.PASSWORD.matcher(text).replaceAll("$1\"\"");
+        result = Patterns.QUOTED_PASSWORD.matcher(result).replaceAll("$1");
+        return withoutLogins(Patterns.QUOTED_ADDRESS, withoutLogins(Patterns.ADDRESS, result));
+    }
+
+    private static String withoutLogins(Pattern field, String text) {
+        Matcher matcher = field.matcher(text);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String value = withoutUserInfo(matcher.group(3), "directory".equalsIgnoreCase(matcher.group(2)));
+            matcher.appendReplacement(result, Matcher.quoteReplacement(matcher.group(1) + value));
+        }
+        matcher.appendTail(result);
+        return result.toString();
+    }
+
+    /**
+     * A stored address without "user:password@" in front of it. A [folder] can have an "@" in its name, so there only
+     * what has a password goes.
+     */
+    public static String withoutUserInfo(String value, boolean folder) {
+        int at = value.lastIndexOf('@');
+        if (at < 0)
+            return value;
+        Matcher scheme = SCHEME.matcher(value);
+        int start = scheme.find() ? scheme.end() : 0;
+        if (at < start || folder && value.substring(start, at).indexOf(':') < 0)
+            return value;
+        return value.substring(0, start) + value.substring(at + 1);
     }
 
     /** Takes the passwords out of the copies of damaged lists which older versions made. */

@@ -167,9 +167,14 @@ public class SettingsActivity extends AppCompatAssistActivity {
     /** What happens with the file of the export or the import. */
     private void onFilePicked(int requestCode, Uri uri) {
         if (requestCode == EXPORT_SETTINGS) {
-            if ((new SharedPrefUtil(this)).saveSharedPreferencesToFile(uri))
-                fragment.showSnackbar(getString(R.string.settings_exported), MessageKind.SUCCESS);
-            else
+            SharedPrefUtil exported = new SharedPrefUtil(this);
+            if (exported.saveSharedPreferencesToFile(uri)) {
+                if (exported.isExportWithoutServers())
+                    RoutineConfirmDialog.notice(getSupportFragmentManager(), getString(R.string.settings_exported),
+                            getString(R.string.settings_exported_no_servers));
+                else
+                    fragment.showSnackbar(getString(R.string.settings_exported), MessageKind.SUCCESS);
+            } else
                 fragment.showSnackbar(getString(R.string.settings_export_failed), MessageKind.ERROR);
         }
         if (requestCode == IMPORT_SETTINGS) {

@@ -3,6 +3,7 @@ package nl.hnogames.domoticz.routines.engine
 import android.content.Context
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import nl.hnogames.domoticzapi.Utils.SessionUtil
+import java.io.File
 import android.content.Intent
 import android.content.SharedPreferences
 import nl.hnogames.domoticz.R
@@ -99,6 +100,10 @@ class ImportOutcome {
     /** The names of the servers which arrived without a password. */
     var passwordless: List<String> = emptyList()
         internal set
+
+    /** A server list which could not be read was replaced by that of the file. */
+    var serversReplaced = false
+        internal set
     var refusal: ImportRefusal? = null
         internal set
 
@@ -138,19 +143,20 @@ object RoutineImport {
 
     /**
      * Writes [file] in one commit, under the locks of the routines, the servers and the sessions from the read to the
-     * commit. False when it was refused or could not be stored.
+     * commit. False when it was refused or could not be stored. A server list which cannot be read is only replaced
+     * after a copy of it is in [backupDir].
      */
     @JvmStatic
     fun apply(
         file: Map<String, Any?>, prefs: SharedPreferences,
-        normalize: () -> (String?) -> String, outcome: ImportOutcome,
+        normalize: () -> (String?) -> String, outcome: ImportOutcome, backupDir: File? = null,
     ): Boolean = RoutineStore.locked {
-        ServerUtil.locked { SessionUtil.locked { write(file, prefs, normalize, outcome) } }
+        ServerUtil.locked { SessionUtil.locked { write(file, prefs, normalize, outcome, backupDir) } }
     }
 
     private fun write(
         file: Map<String, Any?>, prefs: SharedPreferences,
-        normalize: () -> (String?) -> String, outcome: ImportOutcome,
+        normalize: () -> (String?) -> String, outcome: ImportOutcome, backupDir: File?,
     ): Boolean {
         val device = prefs.all
         fun mine(key: String) = device[key] as? String
@@ -168,6 +174,10 @@ object RoutineImport {
                 outcome.lost = plan.lost
                 outcome.waiting = plan.waiting
                 outcome.passwordless = servers.passwordless
+                if (servers.replacesDamaged && SERVERS in plan.values) {
+                    if (!ServerUtil.copyDamagedList(mine(SERVERS), backupDir)) return false
+                    outcome.serversReplaced = true
+                }
                 // an editor of its own, so a failed import leaves nothing pending
                 val editor = prefs.edit()
                 // in the same commit: no session may stay with a server whose address or login the file changes
