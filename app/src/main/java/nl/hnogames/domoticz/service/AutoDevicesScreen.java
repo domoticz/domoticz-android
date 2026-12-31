@@ -196,7 +196,10 @@ public class AutoDevicesScreen extends Screen implements DefaultLifecycleObserve
 
     /** A header action takes an icon, not a title. */
     private CarIcon headerIcon(int drawable) {
-        return new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), drawable)).build();
+        // the vectors are black: the tint makes them follow the host
+        return new CarIcon.Builder(IconCompat.createWithResource(getCarContext(), drawable))
+                .setTint(CarColor.DEFAULT)
+                .build();
     }
 
     private Row createRow(Object item) {

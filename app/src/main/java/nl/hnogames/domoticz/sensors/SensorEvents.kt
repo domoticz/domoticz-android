@@ -70,16 +70,19 @@ class EventBatch(private val later: (Long, () -> Unit) -> Unit, private val run:
 }
 
 /**
- * Android Auto connecting or disconnecting. The first value is how it is when the watching starts, which is no change.
- * [sends] is asked at each change, as premium can end without anything stored changing.
+ * Android Auto connecting or disconnecting. The first value is how it is when the watching starts: a change only when
+ * it differs from what [sent] says the server has, as when the car started the process. [sends] is asked at each
+ * change, as premium can end without anything stored changing.
  */
-class CarChanges(private val sends: () -> Boolean, private val run: () -> Unit) {
+class CarChanges(private val sent: () -> Boolean?, private val sends: () -> Boolean, private val run: () -> Unit) {
     private var last: Int? = null
 
     fun value(type: Int) {
         val before = last
         last = type
-        if (before != null && before != type && sends()) run()
+        val changed = if (before != null) before != type
+        else sent().let { it != null && it != (type != 0) }
+        if (changed && sends()) run()
     }
 }
 
@@ -169,7 +172,8 @@ object SensorEvents {
                 carObserver = null
                 return
             }
-            val changes = CarChanges({ sendsCar(context) }) { SensorScheduler.runNow(context) }
+            val sent = { SensorStore.of(context).lastSent(PhoneSensor.ANDROID_AUTO)?.let { it.nvalue == 1 } }
+            val changes = CarChanges(sent, { sendsCar(context) }) { SensorScheduler.runNow(context) }
             val observer = Observer<Int> { type ->
                 try {
                     changes.value(type)

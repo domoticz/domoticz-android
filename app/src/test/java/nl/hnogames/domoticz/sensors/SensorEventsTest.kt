@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class SensorEventsTest {
     private fun state(vararg chosen: PhoneSensor, on: Boolean = true, faster: Boolean = false) = SensorState(
@@ -57,7 +58,7 @@ class SensorEventsTest {
     fun eachChangeOfAndroidAutoMakesOneRun() {
         var sends = true
         var runs = 0
-        val changes = CarChanges({ sends }) { runs++ }
+        val changes = CarChanges({ null }, { sends }) { runs++ }
         // how it is when the watching starts
         changes.value(0)
         assertEquals(0, runs)
@@ -70,6 +71,34 @@ class SensorEventsTest {
         sends = false
         changes.value(2)
         assertEquals(2, runs)
+    }
+
+    @Test
+    fun theFirstValueRunsOnlyWhenTheServerHasSomethingElse() {
+        fun runsAtStart(sent: Boolean?, type: Int): Int {
+            var runs = 0
+            CarChanges({ sent }, { true }) { runs++ }.value(type)
+            return runs
+        }
+        // the car screen started the process
+        assertEquals(1, runsAtStart(false, 2))
+        assertEquals(1, runsAtStart(true, 0))
+        // a normal start of the app
+        assertEquals(0, runsAtStart(false, 0))
+        assertEquals(0, runsAtStart(true, 2))
+        assertEquals(0, runsAtStart(null, 2))
+    }
+
+    @Test
+    fun theCarIsWatchedAndLetGo() {
+        val events = File("src/main/java/nl/hnogames/domoticz/sensors/SensorEvents.kt").readText()
+        val apply = events.substringAfter("private fun apply(context: Context) {").substringBefore("private fun watchCar")
+        assertTrue(apply.contains("watchCar(context)"))
+        val watch = events.substringAfter("private fun watchCar(context: Context) {")
+            .substringBefore("private fun sendsCar")
+        assertTrue(watch.contains("carObserver?.let { car?.removeObserver(it) }"))
+        assertTrue(watch.contains("type.observeForever(observer)"))
+        assertTrue(watch.contains("lastSent(PhoneSensor.ANDROID_AUTO)"))
     }
 
     @Test

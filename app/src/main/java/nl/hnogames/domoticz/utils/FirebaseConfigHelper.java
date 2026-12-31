@@ -69,12 +69,13 @@ public class FirebaseConfigHelper {
 
                     @Override
                     public void onError(String error) {
-                        Log.e(TAG, "Failed to retrieve FCM token after initialization: " + error);
+                        // the message is not logged: it can hold details of the project
+                        Log.e(TAG, "Failed to retrieve FCM token after initialization");
                     }
                 });
                 return true;
             } catch (Exception e) {
-                Log.e(TAG, "Firebase initialization failed", e);
+                Log.e(TAG, "Firebase initialization failed: " + e.getClass().getSimpleName());
                 return false;
             }
         }
@@ -88,7 +89,7 @@ public class FirebaseConfigHelper {
             // After initializing FirebaseApp, the default instance is used
             return FirebaseMessaging.getInstance();
         } catch (IllegalStateException e) {
-            Log.e(TAG, "Firebase not initialized", e);
+            Log.e(TAG, "Firebase not initialized: " + e.getClass().getSimpleName());
             return null;
         }
     }

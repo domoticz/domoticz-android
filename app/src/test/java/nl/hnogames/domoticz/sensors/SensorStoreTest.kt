@@ -356,6 +356,16 @@ class SensorStoreTest {
     }
 
     @Test
+    fun whatWasLastSentToTheChosenServerIsFoundWithoutTheServerList() {
+        val sent = """"servers":[{"id":"h","name":"Home","devices":{"android_auto":{"name":"a","sent":{"n":1,"s":"","t":5}}}}]"""
+        prefs.document = """{"server":{"id":"h","name":"Home"},$sent}"""
+        assertEquals(1, store.lastSent(PhoneSensor.ANDROID_AUTO)?.nvalue)
+        assertNull(store.lastSent(PhoneSensor.CHARGER))
+        prefs.document = """{"server":{"id":"o","name":"Office"},$sent}"""
+        assertNull(store.lastSent(PhoneSensor.ANDROID_AUTO))
+    }
+
+    @Test
     fun theLastGoodRunIsKeptThroughFailures() {
         store.setOn(true)
         store.setServer("h", "Home")

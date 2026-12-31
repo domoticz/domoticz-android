@@ -492,6 +492,19 @@ class SensorStore(
     }
 
     /**
+     * What was last sent of [sensor] to the chosen server, or null. Found without the server list, so only under the
+     * name the server had then.
+     */
+    fun lastSent(sensor: PhoneSensor): Sent? = synchronized(LOCK) {
+        val document = load() ?: return null
+        val chosen = state(document).server ?: return null
+        val records = document.optJSONArray(SERVERS) ?: return null
+        (0 until records.length()).map { records.getJSONObject(it) }
+            .firstOrNull { it.optString(ID) == chosen.id && it.optString(NAME) == chosen.name }
+            ?.let { record(it).devices[sensor]?.sent }
+    }
+
+    /**
      * Changes the record of [target] in one commit. False when the data cannot be read or written, or [target] is not
      * one of [servers].
      */

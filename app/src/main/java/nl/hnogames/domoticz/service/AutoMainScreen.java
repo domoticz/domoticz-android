@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.car.app.CarContext;
 import androidx.car.app.Screen;
 import androidx.car.app.model.Action;
+import androidx.car.app.model.CarColor;
 import androidx.car.app.model.CarIcon;
 import androidx.car.app.model.GridItem;
 import androidx.car.app.model.GridTemplate;
@@ -84,7 +85,9 @@ public class AutoMainScreen extends Screen {
                         .setStartHeaderAction(Action.APP_ICON)
                         .addEndHeaderAction(new Action.Builder()
                                 .setIcon(new CarIcon.Builder(IconCompat.createWithResource(
-                                        getCarContext(), R.drawable.ic_auto_refresh)).build())
+                                        getCarContext(), R.drawable.ic_auto_refresh))
+                                        .setTint(CarColor.DEFAULT)
+                                        .build())
                                 .setOnClickListener(this::refresh)
                                 .build())
                         .build())
