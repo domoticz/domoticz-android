@@ -32,7 +32,10 @@ class HealthWarningSheet : AppBottomSheet() {
         view.findViewById<ImageView>(R.id.permission_icon).setImageResource(R.drawable.watch_24px)
         view.findViewById<TextView>(R.id.permission_title).setText(R.string.sensors_health_warning_title)
         view.findViewById<TextView>(R.id.permission_why).text =
-            getString(R.string.sensors_health_warning_text, requireArguments().getString(ARG_NAME))
+            getString(
+                R.string.sensors_health_warning_text, requireArguments().getString(ARG_NAME),
+                getString(R.string.sensors_health_data_activity),
+            )
         view.findViewById<TextView>(R.id.permission_denied).visibility = View.GONE
         view.findViewById<TextView>(R.id.permission_positive).apply {
             setText(R.string.sensors_warning_agree)

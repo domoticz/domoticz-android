@@ -72,7 +72,7 @@ class SensorGateTest {
                 it.group == SensorCategory.CAR && it != PhoneSensor.ANDROID_AUTO ->
                     SensorNeeds(feature = Feature.SENSOR_CAR_FUEL)
                 it.group == SensorCategory.MOVEMENT -> SensorNeeds(feature = Feature.SENSOR_ACTIVITY)
-                it == PhoneSensor.STEPS_TODAY -> SensorNeeds(health = HealthKind.STEPS)
+                it.health != null -> SensorNeeds(health = it.health)
                 else -> SensorNeeds()
             }
             assertEquals(it.name, expected, it.needs)

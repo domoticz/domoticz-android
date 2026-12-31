@@ -19,6 +19,6 @@ data class HealthConsent(
 
     companion object {
         /** HEALTH_CONSENT_VERSION, the version of the health warning: raised when its text promises something else. */
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }

@@ -6,7 +6,9 @@ import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SendPlan
 import nl.hnogames.domoticz.sensors.Sent
+import nl.hnogames.domoticz.sensors.SensorEncoder
 import nl.hnogames.domoticz.sensors.SensorNeeds
+import nl.hnogames.domoticz.sensors.health
 import nl.hnogames.domoticz.sensors.SensorValue
 import nl.hnogames.domoticz.ui.sensors.AskStep
 import nl.hnogames.domoticz.ui.sensors.HealthAsk
@@ -20,55 +22,107 @@ import java.time.ZoneId
 class HealthSourceTest {
     private class Link(
         var availability: HealthAvailability = HealthAvailability.AVAILABLE,
-        var granted: Set<String>? = setOf(HealthPermissions.READ_STEPS, HealthPermissions.BACKGROUND),
+        var granted: Set<String>? = setOf(HealthKind.STEPS.permission, HealthPermissions.BACKGROUND),
         var background: Boolean = true,
-        var answer: () -> HealthCount = { HealthCount.Value(1200) },
+        var answer: (HealthKind) -> HealthAnswer<Double> = { HealthAnswer.Value(1200.0) },
     ) : HealthLink {
-        val asked = ArrayList<Pair<Instant, Instant>>()
+        val asked = ArrayList<Pair<HealthKind, Pair<Instant, Instant>>>()
+        val limits = ArrayList<Long>()
         override fun availability() = availability
         override fun backgroundAvailable() = background
         override fun granted() = granted
-        override fun steps(from: Instant, to: Instant): HealthCount {
-            asked += from to to
-            return answer()
+        override fun total(kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<Double> {
+            asked += kind to (from to to)
+            limits += timeoutMs
+            return answer(kind)
         }
 
         override fun permissionContract(): ActivityResultContract<Set<String>, Set<String>> = error("not used")
         override fun settings(): Intent = error("not used")
     }
 
-    private val problems = ArrayList<HealthProblem?>()
+    private val problems = ArrayList<Map<HealthKind, HealthProblem?>>()
 
-    private fun read(link: Link, at: String = "2026-03-29T10:00:00Z"): Long? {
-        val source = LinkHealth(link, { ZoneId.of("Europe/Amsterdam") }, { Instant.parse(at) }, { problems += it })
+    private fun source(link: Link, at: String = "2026-03-29T10:00:00Z", elapsed: () -> Long = { 0 }) =
+        LinkHealth(link, { ZoneId.of("Europe/Amsterdam") }, { Instant.parse(at) }, { problems += it }, elapsed)
+
+    private fun sent(sensor: PhoneSensor, source: HealthSource): String? =
+        sensor.health?.let(source::reading)?.let { SensorEncoder.encode(sensor, it) }?.svalue
+
+    private fun read(link: Link): String? {
+        val source = source(link)
         source.prepare(listOf(PhoneSensor.STEPS_TODAY))
         source.prepare(listOf(PhoneSensor.STEPS_TODAY))
-        return source.count(HealthKind.STEPS)
+        return sent(PhoneSensor.STEPS_TODAY, source)
     }
 
     @Test
     fun readsOnceFromLocalMidnight() {
         val link = Link()
-        assertEquals(1200L, read(link))
+        assertEquals("1200", read(link))
         // the day on which the clock is put forward starts an hour before UTC midnight
-        assertEquals(listOf(Instant.parse("2026-03-28T23:00:00Z") to Instant.parse("2026-03-29T10:00:00Z")), link.asked)
-        assertEquals(listOf<HealthProblem?>(null), problems)
+        assertEquals(
+            listOf(HealthKind.STEPS to (Instant.parse("2026-03-28T23:00:00Z") to Instant.parse("2026-03-29T10:00:00Z"))),
+            link.asked,
+        )
+        assertEquals(listOf(mapOf<HealthKind, HealthProblem?>(HealthKind.STEPS to null)), problems)
+    }
+
+    @Test
+    fun eachTotalHasItsUnitAndPrecision() {
+        val totals = mapOf(
+            PhoneSensor.STEPS_TODAY to (8123.0 to "8123"),
+            PhoneSensor.DISTANCE_TODAY to (6.25001 to "6.3"),
+            PhoneSensor.FLOORS_TODAY to (3.4 to "3"),
+            PhoneSensor.ELEVATION_TODAY to (41.5 to "42"),
+            PhoneSensor.TOTAL_CALORIES_TODAY to (2210.7 to "2211"),
+            PhoneSensor.ACTIVE_CALORIES_TODAY to (0.0 to "0"),
+            PhoneSensor.HYDRATION_TODAY to (1.75001 to "1.8"),
+        )
+        val link = Link(answer = { kind -> HealthAnswer.Value(totals.entries.single { it.key.health == kind }.value.first) })
+        val source = source(link)
+        source.prepare(totals.keys)
+        for ((sensor, value) in totals) assertEquals(sensor.name, value.second, sent(sensor, source))
+        assertEquals(totals.size, link.asked.size)
+        assertNull(totalReading(HealthKind.FLOORS, Double.NaN))
+        // a height which was only lost is no value to send
+        source(Link(answer = { HealthAnswer.Value(-4.0) })).let {
+            it.prepare(listOf(PhoneSensor.ELEVATION_TODAY))
+            assertNull(sent(PhoneSensor.ELEVATION_TODAY, it))
+        }
+    }
+
+    @Test
+    fun allReadsShareOneTimeLimit() {
+        var time = 0L
+        val link = Link(answer = { time += 12_000; HealthAnswer.Value(1.0) })
+        val sensors = PhoneSensor.values().filter { it.health != null }.take(5)
+        val source = source(link, elapsed = { time })
+        source.prepare(sensors.take(2))
+        // the time between two rounds of a run does not count
+        time += 3_600_000
+        source.prepare(sensors)
+        assertEquals(listOf(10_000L, 10_000L, 6_000L), link.limits)
+        assertEquals(
+            List(2) { HealthProblem.FAILED }, sensors.drop(3).map { problems.last()[it.health] },
+        )
+        assertNull(sent(sensors[4], source))
     }
 
     @Test
     fun nothingIsReadForOtherSensors() {
         val link = Link()
-        val source = LinkHealth(link)
+        val source = source(link)
         source.prepare(listOf(PhoneSensor.STEPS))
-        assertNull(source.count(HealthKind.STEPS))
+        assertNull(source.reading(HealthKind.STEPS))
         assertEquals(0, link.asked.size)
     }
 
     @Test
     fun noRecordIsNoValueButAnAnswerOfNoneIs() {
-        assertNull(read(Link(answer = { HealthCount.NoData })))
-        assertEquals(0L, read(Link(answer = { HealthCount.Value(0) })))
-        assertEquals(listOf(HealthProblem.NO_DATA, null), problems)
+        assertNull(read(Link(answer = { HealthAnswer.NoData })))
+        assertEquals("0", read(Link(answer = { HealthAnswer.Value(0.0) })))
+        assertEquals(listOf(HealthProblem.NO_DATA, null), problems.map { it[HealthKind.STEPS] })
     }
 
     @Test
@@ -76,9 +130,10 @@ class HealthSourceTest {
         assertNull(read(Link(answer = { throw SecurityException("secret") })))
         assertNull(read(Link(answer = { throw IllegalStateException("secret") })))
         assertNull(read(Link(answer = { throw NoClassDefFoundError("secret") })))
-        assertNull(read(Link(answer = { HealthCount.Refused })))
+        assertNull(read(Link(answer = { HealthAnswer.Refused })))
         assertEquals(
-            listOf(HealthProblem.REFUSED, HealthProblem.FAILED, HealthProblem.FAILED, HealthProblem.REFUSED), problems,
+            listOf(HealthProblem.REFUSED, HealthProblem.FAILED, HealthProblem.FAILED, HealthProblem.REFUSED),
+            problems.map { it[HealthKind.STEPS] },
         )
     }
 
@@ -88,18 +143,22 @@ class HealthSourceTest {
         assertEquals(
             HealthAccess(HealthAvailability.INSTALL), HealthAccess.of(Link(HealthAvailability.INSTALL)),
         )
-        assertEquals(emptySet<String>(), HealthAccess.of(Link()).missing)
+        assertEquals(emptySet<String>(), HealthAccess.of(Link()).missing(HealthKind.STEPS))
+        // only the permission of the sensor being turned on is asked
+        assertEquals(setOf(HealthKind.HYDRATION.permission), HealthAccess.of(Link()).missing(HealthKind.HYDRATION))
+        assertEquals(false, HealthAccess.of(Link()).facts(HealthKind.HYDRATION).permission)
+        assertEquals(true, HealthAccess.of(Link()).facts(HealthKind.STEPS).permission)
         // withdrawn, or not to be asked
         for (granted in listOf(emptySet<String>(), null)) {
             val access = HealthAccess.of(Link(granted = granted))
-            assertEquals(false, access.facts().permission)
-            assertEquals(false, access.facts().background)
+            assertEquals(false, access.facts(HealthKind.STEPS).permission)
+            assertEquals(false, access.facts(HealthKind.STEPS).background)
         }
-        val onlyRead = Link(granted = setOf(HealthPermissions.READ_STEPS))
-        assertEquals(setOf(HealthPermissions.BACKGROUND), HealthAccess.of(onlyRead).missing)
+        val onlyRead = Link(granted = setOf(HealthKind.STEPS.permission))
+        assertEquals(setOf(HealthPermissions.BACKGROUND), HealthAccess.of(onlyRead).missing(HealthKind.STEPS))
         // a phone without that permission reads while the app is open
         onlyRead.background = false
-        assertEquals(emptySet<String>(), HealthAccess.of(onlyRead).missing)
+        assertEquals(emptySet<String>(), HealthAccess.of(onlyRead).missing(HealthKind.STEPS))
         assertEquals(true, HealthAccess.of(onlyRead).openOnly)
     }
 
@@ -110,7 +169,7 @@ class HealthSourceTest {
             askStep(needs, false, access?.let { HealthAsk(it, consented) }) { true }
         val install = HealthAccess(HealthAvailability.INSTALL)
         val none = HealthAccess(HealthAvailability.AVAILABLE)
-        val all = HealthAccess(HealthAvailability.AVAILABLE, read = true, background = true)
+        val all = HealthAccess(HealthAvailability.AVAILABLE, setOf(HealthKind.STEPS.permission), background = true)
         assertEquals(AskStep.HEALTH_PERMISSION, step(null, true))
         assertEquals(AskStep.HEALTH_APP, step(install, false))
         assertEquals(AskStep.HEALTH_WARNING, step(none, false))
@@ -121,11 +180,15 @@ class HealthSourceTest {
 
     @Test
     fun aNewDayIsAChange() {
-        fun due(old: Long, new: Long) =
-            SendPlan.due(PhoneSensor.STEPS_TODAY, Sent(0, "$old", 0), SensorValue(0, "$new"), 1)
-        assertEquals(SendPlan.Due.CHANGED, due(8000, 12))
-        assertEquals(SendPlan.Due.CHANGED, due(20, 0))
-        assertNull(due(8000, 8010))
+        fun due(old: String, new: String, sensor: PhoneSensor = PhoneSensor.STEPS_TODAY) =
+            SendPlan.due(sensor, Sent(0, old, 0), SensorValue(0, new), 1)
+        assertEquals(SendPlan.Due.CHANGED, due("8000", "12"))
+        assertEquals(SendPlan.Due.CHANGED, due("20", "0"))
+        assertNull(due("8000", "8010"))
+        // any lower total, however small the step
+        for (sensor in PhoneSensor.values().filter { it.health?.lastReading == false }) {
+            assertEquals(sensor.name, SendPlan.Due.CHANGED, due("0.1", "0.0", sensor))
+        }
     }
 
     @Test

@@ -361,15 +361,11 @@ object SensorsModel {
 
     /** Why the last read of Health Connect gave [sensor] nothing. */
     fun healthStatus(state: SensorState, sensor: PhoneSensor): SensorStatus? =
-        if (sensor.health == null) {
-            null
-        } else {
-            when (state.healthProblem) {
-                HealthProblem.FAILED -> SensorStatus.HEALTH_FAILED
-                HealthProblem.NO_DATA -> SensorStatus.HEALTH_NO_DATA
-                HealthProblem.REFUSED -> SensorStatus.HEALTH_REFUSED
-                null -> null
-            }
+        when (sensor.health?.let(state::healthProblem)) {
+            HealthProblem.FAILED -> SensorStatus.HEALTH_FAILED
+            HealthProblem.NO_DATA -> SensorStatus.HEALTH_NO_DATA
+            HealthProblem.REFUSED -> SensorStatus.HEALTH_REFUSED
+            null -> null
         }
 
     /** Why the watch gave [sensor] nothing. Whether it is connected is told by the phone, so that one is not held. */

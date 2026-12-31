@@ -473,17 +473,25 @@ class SensorStoreTest {
 
     @Test
     fun whatAReadOfHealthConnectSaidGoesWithItsSensor() {
-        fun problem() = healthStore.state()!!.healthProblem
+        fun problem(kind: HealthKind = HealthKind.STEPS) = healthStore.state()!!.healthProblem(kind)
+        fun note(problem: HealthProblem?, kind: HealthKind = HealthKind.STEPS) =
+            healthStore.healthProblems(mapOf(kind to problem))
         healthStore.setOn(true)
-        healthStore.setChoice(PhoneSensor.FREE_STORAGE, true)
-        healthStore.healthProblem(HealthProblem.NO_DATA)
+        healthStore.setChoices(listOf(PhoneSensor.FREE_STORAGE, PhoneSensor.CHARGER), true)
+        note(HealthProblem.NO_DATA)
+        note(HealthProblem.FAILED, HealthKind.DISTANCE)
         assertEquals(HealthProblem.NO_DATA, problem())
+        // one kind says nothing about another
+        assertEquals(HealthProblem.FAILED, problem(HealthKind.DISTANCE))
         healthStore.setChoice(PhoneSensor.FREE_STORAGE, false)
         assertNull(problem())
-        healthStore.healthProblem(HealthProblem.FAILED)
+        assertEquals(HealthProblem.FAILED, problem(HealthKind.DISTANCE))
+        note(null, HealthKind.DISTANCE)
+        assertNull(problem(HealthKind.DISTANCE))
+        note(HealthProblem.FAILED)
         healthStore.setOn(false)
         assertNull(problem())
-        healthStore.healthProblem(HealthProblem.REFUSED)
+        note(HealthProblem.REFUSED)
         healthStore.forgetInstall()
         assertNull(problem())
     }

@@ -13,10 +13,10 @@ import nl.hnogames.domoticz.permissions.PermissionManager
 import nl.hnogames.domoticz.permissions.PermissionRegistry
 import nl.hnogames.domoticz.sensors.Consent
 import nl.hnogames.domoticz.sensors.HealthConsent
+import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.source.HealthAccess
 import nl.hnogames.domoticz.sensors.source.HealthAvailability
 import nl.hnogames.domoticz.sensors.source.HealthConnect
-import nl.hnogames.domoticz.sensors.source.HealthPermissions
 import nl.hnogames.domoticz.sensors.PhoneFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
 import nl.hnogames.domoticz.sensors.SensorGate
@@ -48,7 +48,7 @@ fun askStep(
         health == null -> AskStep.HEALTH_PERMISSION
         health.access.availability != HealthAvailability.AVAILABLE -> AskStep.HEALTH_APP
         !health.consented -> AskStep.HEALTH_WARNING
-        health.access.missing.isNotEmpty() -> AskStep.HEALTH_PERMISSION
+        health.access.missing(needs.health).isNotEmpty() -> AskStep.HEALTH_PERMISSION
         else -> AskStep.NONE
     }
     needs.location && !consented -> AskStep.WARNING
@@ -82,6 +82,10 @@ class SensorAccess(
     private var asked: Set<String> = saved?.getStringArray(STATE_ASKED).orEmpty().toSet()
     private var hadRead = saved?.getBoolean(STATE_HAD_READ) == true
 
+    /** What the sensor being asked for reads: only its permission is asked. */
+    private var kind: HealthKind? =
+        saved?.getString(STATE_KIND)?.let { name -> HealthKind.values().firstOrNull { it.name == name } }
+
     fun listen() {
         HealthWarningSheet.listen(activity.supportFragmentManager, activity) { agreed, id, name, group ->
             if (!agreed || group == null) {
@@ -93,12 +97,13 @@ class SensorAccess(
             store.setHealthConsent(group, HealthConsent(HealthConsent.VERSION, id, name, System.currentTimeMillis(), hosts))
             // not known after the app was ended meanwhile: the next tap asks
             val access = readings.health.value
+            val wanted = kind
             when {
-                access == null -> {
+                access == null || wanted == null -> {
                     pending = null
                     readings.loadHealth()
                 }
-                access.missing.isNotEmpty() -> requestHealth(access)
+                access.missing(wanted).isNotEmpty() -> requestHealth(access, wanted)
                 else -> done()
             }
         }
@@ -123,6 +128,7 @@ class SensorAccess(
         out.putString(STATE_PENDING, pending?.id)
         out.putStringArray(STATE_ASKED, asked.toTypedArray())
         out.putBoolean(STATE_HAD_READ, hadRead)
+        out.putString(STATE_KIND, kind?.name)
     }
 
     /**
@@ -151,6 +157,7 @@ class SensorAccess(
         val step = askStep(needs, consented, health) { PermissionGate.isUsable(activity, it) }
         if (step == AskStep.NONE) return true
         pending = sensor
+        kind = needs.health
         when (step) {
             AskStep.WARNING -> LocationWarningSheet.show(
                 activity.supportFragmentManager, server.serverUniqueId, server.serverName.orEmpty(),
@@ -158,7 +165,7 @@ class SensorAccess(
             AskStep.HEALTH_WARNING -> HealthWarningSheet.show(
                 activity.supportFragmentManager, server.serverUniqueId, server.serverName.orEmpty(), group!!,
             )
-            AskStep.HEALTH_PERMISSION -> requestHealth(access!!)
+            AskStep.HEALTH_PERMISSION -> requestHealth(access!!, needs.health!!)
             AskStep.HEALTH_APP -> {
                 pending = null
                 healthStore()
@@ -168,9 +175,9 @@ class SensorAccess(
         return false
     }
 
-    private fun requestHealth(access: HealthAccess) {
-        asked = access.missing
-        hadRead = access.read
+    private fun requestHealth(access: HealthAccess, kind: HealthKind) {
+        asked = access.missing(kind)
+        hadRead = access.read(kind)
         try {
             healthRequest?.launch(asked)
         } catch (e: ActivityNotFoundException) {
@@ -179,7 +186,7 @@ class SensorAccess(
     }
 
     private fun healthAnswered(granted: Set<String>) {
-        val read = hadRead || HealthPermissions.READ_STEPS in granted
+        val read = hadRead || kind?.permission in granted
         val refused = !read || asked.none { it in granted }
         readings.expire()
         readings.expireHealth()
@@ -231,6 +238,7 @@ class SensorAccess(
         private const val STATE_PENDING = "pending_sensor"
         private const val STATE_ASKED = "health_asked"
         private const val STATE_HAD_READ = "health_had_read"
+        private const val STATE_KIND = "health_kind"
         private const val HEALTH_STORE =
             "market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding"
 

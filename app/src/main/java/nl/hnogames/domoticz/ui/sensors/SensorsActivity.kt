@@ -340,7 +340,7 @@ class SensorsActivity : AppCompatAssistActivity(), SensorsClicks {
         return SensorGate.block(
             needs,
             GateFacts(
-                health?.consented ?: consented, health?.access?.facts() ?: SensorAccess.facts(this, needs),
+                health?.consented ?: consented, health?.access?.facts(needs.health!!) ?: SensorAccess.facts(this, needs),
                 address ?: AddressVerdict.SAFE,
             ),
         )

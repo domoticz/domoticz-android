@@ -160,9 +160,11 @@ class SensorState(
     /** How long updates had stopped, in milliseconds, as the user still has to see it; else 0. */
     val stopped: Long = 0,
     private val healthConsents: Map<HealthGroup, HealthConsent> = emptyMap(),
-    /** Why the last run which read Health Connect got no value; null when it did. */
-    val healthProblem: HealthProblem? = null,
+    private val healthProblems: Map<HealthKind, HealthProblem> = emptyMap(),
 ) {
+    /** Why the last run which read [kind] from Health Connect got no value; null when it did. */
+    fun healthProblem(kind: HealthKind): HealthProblem? = healthProblems[kind]
+
     fun healthConsent(group: HealthGroup): HealthConsent? = healthConsents[group]
 
     fun healthConsented(group: HealthGroup, target: ServerInfo, servers: List<ServerInfo>): Boolean =
@@ -219,7 +221,7 @@ class SensorStore(
         if (!chosen) forgetValues(it, sensors)
         if (!chosen) forgetHealthConsents(it, sensors)
         // what a read said is of no use once its sensor is off
-        if (!chosen && sensors.any { sensor -> health(sensor) != null }) it.remove(HEALTH_PROBLEM)
+        if (!chosen) forgetHealthProblems(it, sensors)
         if (!chosen) forgetEvents(it, sensors)
         if (!chosen && sensors.any { sensor -> sensor.watch }) forgetWatch(it)
     }
@@ -543,8 +545,25 @@ class SensorStore(
         it.put(CONSENT, json.put(NAME, consent.serverName).put(AT, consent.time))
     }
 
-    fun healthProblem(problem: HealthProblem?): Boolean = write {
-        if (problem == null) it.remove(HEALTH_PROBLEM) else it.put(HEALTH_PROBLEM, problem.name)
+    /** What a run's reads said, per kind which it read; null is a read which gave a value. */
+    fun healthProblems(read: Map<HealthKind, HealthProblem?>): Boolean = write {
+        val all = it.optJSONObject(HEALTH_PROBLEM) ?: JSONObject()
+        read.forEach { (kind, problem) ->
+            if (problem == null) all.remove(kind.name) else all.put(kind.name, problem.name)
+        }
+        it.put(HEALTH_PROBLEM, all)
+    }
+
+    private fun healthProblems(document: JSONObject): Map<HealthKind, HealthProblem> {
+        val all = document.optJSONObject(HEALTH_PROBLEM) ?: return emptyMap()
+        return HealthKind.values().mapNotNull { kind ->
+            HealthProblem.values().firstOrNull { it.name == all.optString(kind.name) }?.let { kind to it }
+        }.toMap()
+    }
+
+    private fun forgetHealthProblems(document: JSONObject, sensors: List<PhoneSensor>) {
+        val all = document.optJSONObject(HEALTH_PROBLEM) ?: return
+        sensors.mapNotNull(health).forEach { all.remove(it.name) }
     }
 
     /** Lenient: what is not understood is no consent. */
@@ -715,8 +734,7 @@ class SensorStore(
             notListening = notListening(document),
             stopped = document.optJSONObject(GAP)?.takeIf { !it.optBoolean(DISMISSED) }?.optLong(MILLIS) ?: 0L,
             healthConsents = healthConsents(document),
-            healthProblem = document.optString(HEALTH_PROBLEM)
-                .let { name -> HealthProblem.values().firstOrNull { it.name == name } },
+            healthProblems = healthProblems(document),
         )
     }
 

@@ -6,9 +6,20 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.aggregate.AggregateMetric
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.FloorsClimbedRecord
+import androidx.health.connect.client.records.HydrationRecord
 import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Length
+import androidx.health.connect.client.units.Volume
+import nl.hnogames.domoticz.sensors.HealthKind
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.time.Instant
@@ -16,8 +27,25 @@ import java.time.Instant
 object HealthConnect {
     fun link(context: Context): HealthLink? = Client(context.applicationContext)
 
-    /** For each call: two of them in a run stay far below its time. */
-    private const val TIMEOUT_MS = 10_000L
+    private val TOTALS: Map<HealthKind, AggregateMetric<Any>> = mapOf(
+        HealthKind.STEPS to StepsRecord.COUNT_TOTAL,
+        HealthKind.DISTANCE to DistanceRecord.DISTANCE_TOTAL,
+        HealthKind.FLOORS to FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL,
+        HealthKind.ELEVATION to ElevationGainedRecord.ELEVATION_GAINED_TOTAL,
+        HealthKind.TOTAL_CALORIES to TotalCaloriesBurnedRecord.ENERGY_TOTAL,
+        HealthKind.ACTIVE_CALORIES to ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
+        HealthKind.HYDRATION to HydrationRecord.VOLUME_TOTAL,
+    )
+
+    /** A total of the library in the unit of its sensor; null when there is no record. */
+    internal fun number(kind: HealthKind, total: Any?): Double? = when (total) {
+        is Long -> total.toDouble()
+        is Double -> total
+        is Length -> if (kind == HealthKind.DISTANCE) total.inKilometers else total.inMeters
+        is Energy -> total.inKilocalories
+        is Volume -> total.inLiters
+        else -> null
+    }
 
     private class Client(private val context: Context) : HealthLink {
         private val client by lazy { HealthConnectClient.getOrCreate(context) }
@@ -44,7 +72,7 @@ object HealthConnect {
         }
 
         override fun granted(): Set<String>? = try {
-            runBlocking { withTimeout(TIMEOUT_MS) { client.permissionController.getGrantedPermissions() } }
+            runBlocking { withTimeout(LinkHealth.CALL_MS) { client.permissionController.getGrantedPermissions() } }
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt()
             null
@@ -54,14 +82,17 @@ object HealthConnect {
             null
         }
 
-        override fun steps(from: Instant, to: Instant): HealthCount = healthCount {
-            runBlocking {
-                withTimeout(TIMEOUT_MS) {
-                    val request = AggregateRequest(setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, to))
-                    client.aggregate(request)[StepsRecord.COUNT_TOTAL]
+        override fun total(kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<Double> =
+            healthAnswer {
+                TOTALS[kind]?.let { metric ->
+                    runBlocking {
+                        withTimeout(timeoutMs) {
+                            val request = AggregateRequest(setOf(metric), TimeRangeFilter.between(from, to))
+                            number(kind, client.aggregate(request)[metric])
+                        }
+                    }
                 }
             }
-        }
 
         override fun permissionContract(): ActivityResultContract<Set<String>, Set<String>> =
             PermissionController.createRequestPermissionResultContract()

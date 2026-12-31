@@ -6,9 +6,11 @@ import nl.hnogames.domoticz.sensors.HealthKind
 import nl.hnogames.domoticz.sensors.HealthRules
 import nl.hnogames.domoticz.sensors.PhoneFacts
 import nl.hnogames.domoticz.sensors.PhoneSensor
+import nl.hnogames.domoticz.sensors.SensorReading
 import nl.hnogames.domoticz.sensors.health
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToLong
 
 /** INSTALL: Health Connect is not installed or out of date. */
 enum class HealthAvailability { AVAILABLE, INSTALL, UNSUPPORTED }
@@ -16,17 +18,16 @@ enum class HealthAvailability { AVAILABLE, INSTALL, UNSUPPORTED }
 /** Why the last read gave no value. */
 enum class HealthProblem { FAILED, NO_DATA, REFUSED }
 
-/** What a read gave. The count is in no toString. */
-sealed class HealthCount {
-    class Value(val count: Long) : HealthCount()
-    object NoData : HealthCount()
-    object Refused : HealthCount()
-    object Failed : HealthCount()
+/** What a read gave. The value is in no toString. */
+sealed class HealthAnswer<out T> {
+    class Value<T>(val value: T) : HealthAnswer<T>()
+    object NoData : HealthAnswer<Nothing>()
+    object Refused : HealthAnswer<Nothing>()
+    object Failed : HealthAnswer<Nothing>()
 }
 
-/** The names of the permissions, as the free app must not declare them. */
+/** The names of the permissions besides those of [HealthKind], as the free app must not declare them. */
 object HealthPermissions {
-    const val READ_STEPS = "android.permission.health.READ_STEPS"
     const val BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 }
 
@@ -41,7 +42,8 @@ interface HealthLink {
     /** The granted permissions; null when that could not be asked. */
     fun granted(): Set<String>?
 
-    fun steps(from: Instant, to: Instant): HealthCount
+    /** The total of a kind of the activity group, in the unit of its sensor. Takes at most [timeoutMs]. */
+    fun total(kind: HealthKind, from: Instant, to: Instant, timeoutMs: Long): HealthAnswer<Double>
 
     fun permissionContract(): ActivityResultContract<Set<String>, Set<String>>
 
@@ -49,42 +51,43 @@ interface HealthLink {
     fun settings(): Intent
 }
 
-/** A count which the library gave, or why it gave none; null is no record. */
-fun healthCount(call: () -> Long?): HealthCount =
-    healthGuard { call()?.let { HealthCount.Value(it) } ?: HealthCount.NoData }
+/** A value which the library gave, or why it gave none; null is no record. */
+fun <T : Any> healthAnswer(call: () -> T?): HealthAnswer<T> =
+    healthGuard { call()?.let { HealthAnswer.Value(it) } ?: HealthAnswer.NoData }
 
 /** The exception's message never leaves here, as it may tell about health data. */
-private fun healthGuard(call: () -> HealthCount): HealthCount = try {
+private fun <T> healthGuard(call: () -> HealthAnswer<T>): HealthAnswer<T> = try {
     call()
 } catch (e: SecurityException) {
-    HealthCount.Refused
+    HealthAnswer.Refused
 } catch (e: InterruptedException) {
     Thread.currentThread().interrupt()
-    HealthCount.Failed
+    HealthAnswer.Failed
 } catch (e: Exception) {
     // a time limit too
-    HealthCount.Failed
+    HealthAnswer.Failed
 } catch (e: LinkageError) {
-    HealthCount.Failed
+    HealthAnswer.Failed
 }
 
 /** What Health Connect allows now. Nothing is allowed which was not said. */
 data class HealthAccess(
     val availability: HealthAvailability,
-    val read: Boolean = false,
+    val granted: Set<String> = emptySet(),
     /** Granted, or the phone has no such permission. */
     val background: Boolean = false,
     /** The phone only reads while the app is on screen. */
     val openOnly: Boolean = false,
 ) {
-    /** What is still to be asked. */
-    val missing: Set<String>
-        get() = listOfNotNull(
-            HealthPermissions.READ_STEPS.takeIf { !read }, HealthPermissions.BACKGROUND.takeIf { !background },
-        ).toSet()
+    fun read(kind: HealthKind): Boolean = kind.permission in granted
 
-    fun facts() = PhoneFacts(
-        permission = read, background = background, healthApp = availability == HealthAvailability.AVAILABLE,
+    /** What is still to be asked for a sensor of this kind, and nothing for any other. */
+    fun missing(kind: HealthKind): Set<String> = listOfNotNull(
+        kind.permission.takeIf { !read(kind) }, HealthPermissions.BACKGROUND.takeIf { !background },
+    ).toSet()
+
+    fun facts(kind: HealthKind) = PhoneFacts(
+        permission = read(kind), background = background, healthApp = availability == HealthAvailability.AVAILABLE,
     )
 
     companion object {
@@ -96,10 +99,7 @@ data class HealthAccess(
                 HealthAccess(availability)
             } else {
                 val possible = link.backgroundAvailable()
-                HealthAccess(
-                    availability, HealthPermissions.READ_STEPS in granted,
-                    !possible || HealthPermissions.BACKGROUND in granted, !possible,
-                )
+                HealthAccess(availability, granted, !possible || HealthPermissions.BACKGROUND in granted, !possible)
             }
         } catch (e: RuntimeException) {
             HealthAccess(HealthAvailability.UNSUPPORTED)
@@ -109,38 +109,78 @@ data class HealthAccess(
     }
 }
 
+/** A total in the unit and with the precision of its sensor. */
+fun totalReading(kind: HealthKind, total: Double): SensorReading? = when {
+    total.isNaN() || total.isInfinite() -> null
+    kind == HealthKind.DISTANCE || kind == HealthKind.HYDRATION -> SensorReading.Decimal(total)
+    else -> SensorReading.Whole(total.roundToLong())
+}
+
 /** The health values for [SensorReader]. */
 interface HealthSource {
     fun prepare(sensors: Collection<PhoneSensor>) {}
 
-    fun count(kind: HealthKind): Long? = null
+    /** Null when there is nothing to send. */
+    fun reading(kind: HealthKind): SensorReading? = null
 }
 
-/** Reads each value once, so one instance serves one run or one round of a page. */
+/**
+ * Reads each kind once, so one instance serves one run or one round of a page. All its reads share [BUDGET_MS]: what
+ * does not fit fails, and is read again by the next run.
+ */
 class LinkHealth(
     private val link: HealthLink?,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val now: () -> Instant = Instant::now,
-    private val keep: (HealthProblem?) -> Unit = {},
+    private val keep: (Map<HealthKind, HealthProblem?>) -> Unit = {},
+    private val elapsed: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : HealthSource {
-    private var steps: HealthCount? = null
+    private val values = HashMap<HealthKind, SensorReading?>()
+    private var spent = 0L
 
     override fun prepare(sensors: Collection<PhoneSensor>) {
-        if (steps != null || sensors.none { it.health == HealthKind.STEPS }) return
         val link = link ?: return
-        val at = now()
-        val read = healthGuard { link.steps(HealthRules.dayStart(at, zone()), at) }
-        steps = read
-        keep(
-            when (read) {
-                is HealthCount.Value -> null
-                HealthCount.NoData -> HealthProblem.NO_DATA
-                HealthCount.Refused -> HealthProblem.REFUSED
-                HealthCount.Failed -> HealthProblem.FAILED
-            },
-        )
+        val kinds = sensors.mapNotNull { it.health }.distinct().filter { it !in values }
+        if (kinds.isEmpty()) return
+        val problems = LinkedHashMap<HealthKind, HealthProblem?>()
+        for (kind in kinds) {
+            val answer = read(link, kind)
+            values[kind] = (answer as? HealthAnswer.Value)?.value
+            problems[kind] = when (answer) {
+                is HealthAnswer.Value -> null
+                HealthAnswer.NoData -> HealthProblem.NO_DATA
+                HealthAnswer.Refused -> HealthProblem.REFUSED
+                HealthAnswer.Failed -> HealthProblem.FAILED
+            }
+        }
+        keep(problems)
     }
 
-    override fun count(kind: HealthKind): Long? =
-        (steps as? HealthCount.Value)?.takeIf { kind == HealthKind.STEPS }?.count?.takeIf { it >= 0 }
+    private fun read(link: HealthLink, kind: HealthKind): HealthAnswer<SensorReading> {
+        val at = now()
+        val total = timed { link.total(kind, HealthRules.dayStart(at, zone()), at, it) }
+        return total.then { totalReading(kind, it) }
+    }
+
+    /** A call with its share of the time which is left for all of them. */
+    private fun <T> timed(call: (Long) -> HealthAnswer<T>): HealthAnswer<T> {
+        val left = BUDGET_MS - spent
+        if (left <= 0) return HealthAnswer.Failed
+        val start = elapsed()
+        return healthGuard { call(minOf(left, CALL_MS)) }.also { spent += elapsed() - start }
+    }
+
+    private fun <T, R : Any> HealthAnswer<T>.then(make: (T) -> R?): HealthAnswer<R> = when (this) {
+        is HealthAnswer.Value -> healthAnswer { make(value) }
+        HealthAnswer.NoData -> HealthAnswer.NoData
+        HealthAnswer.Refused -> HealthAnswer.Refused
+        HealthAnswer.Failed -> HealthAnswer.Failed
+    }
+
+    override fun reading(kind: HealthKind): SensorReading? = values[kind]
+
+    companion object {
+        const val CALL_MS = 10_000L
+        const val BUDGET_MS = 30_000L
+    }
 }

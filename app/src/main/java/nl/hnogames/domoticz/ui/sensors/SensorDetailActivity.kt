@@ -206,7 +206,7 @@ class SensorDetailActivity : AppCompatAssistActivity() {
         val facts = needs.health?.let { kind ->
             val access = readings.health.value ?: return null
             val agreed = server != null && state.healthConsented(kind.group, server, servers)
-            GateFacts(agreed, access.facts(), address ?: AddressVerdict.SAFE)
+            GateFacts(agreed, access.facts(kind), address ?: AddressVerdict.SAFE)
         } ?: GateFacts(consented, SensorAccess.facts(this, needs), address ?: AddressVerdict.SAFE)
         return SensorGate.block(needs, facts)
     }

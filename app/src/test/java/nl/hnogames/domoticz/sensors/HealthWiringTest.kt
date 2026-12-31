@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.sensors
 
+import nl.hnogames.domoticz.sensors.source.HealthPermissions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,9 +46,19 @@ class HealthWiringTest {
 
     @Test
     fun thePaidAppAsksOnlyForWhatItReads() {
+        val declared = elements("paid", "uses-permission").map { it.androidName() }.filter { "health" in it }
         assertEquals(
-            listOf("android.permission.health.READ_STEPS", "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"),
-            elements("paid", "uses-permission").map { it.androidName() }.filter { "health" in it },
+            listOf(
+                "READ_STEPS", "READ_DISTANCE", "READ_FLOORS_CLIMBED", "READ_ELEVATION_GAINED",
+                "READ_TOTAL_CALORIES_BURNED", "READ_ACTIVE_CALORIES_BURNED", "READ_HYDRATION",
+                "READ_HEALTH_DATA_IN_BACKGROUND",
+            ).map { "android.permission.health.$it" },
+            declared,
+        )
+        // each has a sensor which reads it, and each sensor its permission
+        assertEquals(
+            PhoneSensor.values().mapNotNull { it.health?.permission }.toSet() + HealthPermissions.BACKGROUND,
+            declared.toSet(),
         )
     }
 

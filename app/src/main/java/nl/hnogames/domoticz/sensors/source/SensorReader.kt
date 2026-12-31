@@ -1,7 +1,7 @@
 package nl.hnogames.domoticz.sensors.source
 
 import android.content.Context
-import nl.hnogames.domoticz.sensors.HealthKind
+import nl.hnogames.domoticz.sensors.health
 import nl.hnogames.domoticz.sensors.HomeRule
 import nl.hnogames.domoticz.sensors.LocationRule
 import nl.hnogames.domoticz.sensors.PhoneSensor
@@ -219,7 +219,10 @@ class SensorReader(
             PhoneSensor.BEACON_SCANNING -> flag(network.beaconScanning())
             PhoneSensor.CALL_STATE -> network.callState()?.let(PhoneMapping::callState)
             PhoneSensor.STEPS -> motion.value(Motion.STEPS)?.let(NetworkMapping::steps)
-            PhoneSensor.STEPS_TODAY -> health.count(HealthKind.STEPS)?.let { SensorReading.Whole(it) }
+            PhoneSensor.STEPS_TODAY, PhoneSensor.DISTANCE_TODAY, PhoneSensor.FLOORS_TODAY,
+            PhoneSensor.ELEVATION_TODAY, PhoneSensor.TOTAL_CALORIES_TODAY, PhoneSensor.ACTIVE_CALORIES_TODAY,
+            PhoneSensor.HYDRATION_TODAY,
+            -> sensor.health?.let(health::reading)
             PhoneSensor.ACTIVITY -> events.event(sensor)?.let(MovementMapping::activity)
             PhoneSensor.SLEEP_CONFIDENCE -> events.event(sensor)?.let { SensorReading.Percent(it.toInt()) }
             PhoneSensor.SLEEP_DURATION -> events.event(sensor)?.let { SensorReading.Whole(it) }

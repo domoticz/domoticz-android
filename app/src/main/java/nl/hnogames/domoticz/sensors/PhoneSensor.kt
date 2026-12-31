@@ -190,6 +190,18 @@ enum class PhoneSensor(
     // read from Health Connect, which the phone says whether it has
     STEPS_TODAY("steps_today", true, SensorDeviceType.custom("steps"), "Steps today", 50.0, SensorCategory.HEALTH,
         minApi = 28),
+    DISTANCE_TODAY("distance_today", true, SensorDeviceType.custom("km"), "Distance today", 0.1,
+        SensorCategory.HEALTH, minApi = 28),
+    FLOORS_TODAY("floors_today", true, SensorDeviceType.custom("floors"), "Floors today", 1.0, SensorCategory.HEALTH,
+        minApi = 28),
+    ELEVATION_TODAY("elevation_today", true, SensorDeviceType.custom("m"), "Elevation today", 5.0,
+        SensorCategory.HEALTH, minApi = 28),
+    TOTAL_CALORIES_TODAY("total_calories_today", true, SensorDeviceType.custom("kcal"), "Total calories today", 25.0,
+        SensorCategory.HEALTH, minApi = 28),
+    ACTIVE_CALORIES_TODAY("active_calories_today", true, SensorDeviceType.custom("kcal"), "Active calories today",
+        10.0, SensorCategory.HEALTH, minApi = 28),
+    HYDRATION_TODAY("hydration_today", true, SensorDeviceType.custom("L"), "Hydration today", 0.1,
+        SensorCategory.HEALTH, minApi = 28),
     // the watch is asked when the phone sends, see WatchSource
     WATCH_BATTERY_LEVEL("watch_battery_level", true, SensorDeviceType.PERCENTAGE, "Watch battery level", 1.0,
         SensorCategory.WATCH),

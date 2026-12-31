@@ -15,8 +15,8 @@ object ForegroundRun {
     private const val MOST_MINUTES = 15
     private val APP_OPEN = listOf(
         PhoneSensor.LIGHT, PhoneSensor.AIR_PRESSURE, PhoneSensor.PROXIMITY, PhoneSensor.FOLD_STATE,
-        PhoneSensor.STEPS, PhoneSensor.STEPS_TODAY,
-    ) + PhoneSensor.values().filter { it.location }
+        PhoneSensor.STEPS,
+    ) + PhoneSensor.values().filter { it.location || it.health != null }
 
     /** Not more often than every 15 minutes, or the interval when that is shorter. */
     fun due(state: SensorState, paused: Boolean, now: Long, up: Long = 0, boot: Int = 0): Boolean {

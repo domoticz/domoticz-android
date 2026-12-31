@@ -125,6 +125,24 @@ class SensorUi(
             PhoneSensor.STEPS_TODAY -> SensorUi(
                 R.string.sensors_name_steps_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
             )
+            PhoneSensor.DISTANCE_TODAY -> SensorUi(
+                R.string.sensors_name_distance_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
+            )
+            PhoneSensor.FLOORS_TODAY -> SensorUi(
+                R.string.sensors_name_floors_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
+            )
+            PhoneSensor.ELEVATION_TODAY -> SensorUi(
+                R.string.sensors_name_elevation_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
+            )
+            PhoneSensor.TOTAL_CALORIES_TODAY -> SensorUi(
+                R.string.sensors_name_total_calories_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
+            )
+            PhoneSensor.ACTIVE_CALORIES_TODAY -> SensorUi(
+                R.string.sensors_name_active_calories_today, R.drawable.watch_24px, R.string.sensors_note_steps_today,
+            )
+            PhoneSensor.HYDRATION_TODAY -> SensorUi(
+                R.string.sensors_name_hydration_today, R.drawable.opacity_24px, R.string.sensors_note_steps_today,
+            )
             PhoneSensor.ACTIVITY ->
                 SensorUi(R.string.sensors_name_activity, R.drawable.watch_24px, R.string.sensors_note_activity)
             PhoneSensor.SLEEP_CONFIDENCE -> SensorUi(

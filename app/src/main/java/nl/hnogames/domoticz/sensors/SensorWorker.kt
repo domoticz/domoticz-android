@@ -83,6 +83,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
             }
             // the server of the run itself, which can be another one when it was switched just now
             var server = target
+            val healthLink = HealthConnect.link(context)
+            // asked once for the run, not for every health sensor
+            val healthAccess by lazy { HealthAccess.of(healthLink) }
             val run = SensorRun(
                 store = store,
                 servers = servers,
@@ -92,7 +95,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     RunLocation(AndroidFusedLocation(context), SystemClock::elapsedRealtime, LastRunLocation::keep),
                     addresses = AndroidAddresses(context).let { RunAddress(it::line, LastRunAddress::keep, it::present) },
                     watch = RunWatch(AndroidWatchLink(context), store.watchMemory, LastRunWatch::keep),
-                    health = LinkHealth(HealthConnect.link(context), keep = { store.healthProblem(it) }),
+                    health = LinkHealth(healthLink, keep = { store.healthProblems(it) }),
                 ),
                 home = { of, ask ->
                     server = of
@@ -108,7 +111,9 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
                     })
                 },
                 onWifi = { onWifi(context) },
-                phoneFacts = { phoneFacts(context, it) },
+                phoneFacts = { needs ->
+                    needs.health?.let { healthAccess.facts(it) } ?: phoneFacts(context, needs)
+                },
                 // the follow-up asks for no other one, so that there is no chain
                 retryLater = {
                     if (!inputData.getBoolean(SensorScheduler.KEY_RETRY, false)) SensorScheduler.retryLater(context)
@@ -184,7 +189,7 @@ class SensorWorker(context: Context, params: WorkerParameters) : Worker(context,
         /** What the phone allows now, for a sensor with these needs. */
         fun phoneFacts(context: Context, needs: SensorNeeds): PhoneFacts {
             // blocks: the pages ask Health Connect away from the main thread
-            if (needs.health != null) return HealthAccess.of(HealthConnect.link(context)).facts()
+            needs.health?.let { return HealthAccess.of(HealthConnect.link(context)).facts(it) }
             fun granted(permission: String) =
                 ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
             val location = context.getSystemService(LocationManager::class.java)
