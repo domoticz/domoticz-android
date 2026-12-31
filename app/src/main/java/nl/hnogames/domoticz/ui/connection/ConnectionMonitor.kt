@@ -42,8 +42,15 @@ object ConnectionMonitor {
             main.removeCallbacks(giveUp)
             if (state.phase == ConnectionState.Phase.RECONNECTING) main.postDelayed(giveUp, GIVE_UP_MS)
             onChange()
+            // Domoticz answers again without a new try: a list which stayed is still old
+            if (state.phase == ConnectionState.Phase.OK && KeptList.pages.takeStale()) main.post(onReconnect)
         }
-        tracker.onReconnect = onReconnect
+        tracker.onReconnect = {
+            KeptList.pages.reloading()
+            onReconnect()
+        }
+        // posted: a page is told of before it is resumed
+        KeptList.pages.onChange = { main.post(onChange) }
         tracker.follow()
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return
         if (callback != null) return
@@ -66,8 +73,11 @@ object ConnectionMonitor {
         callback = null
         tracker.onChange = null
         tracker.onReconnect = null
+        KeptList.pages.onChange = null
         main.removeCallbacks(giveUp)
     }
 
     fun retry() = tracker.retry()
+
+    fun listKept() = tracker.unreached()
 }

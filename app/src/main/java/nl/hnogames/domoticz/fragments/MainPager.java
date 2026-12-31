@@ -138,6 +138,8 @@ public class MainPager extends RefreshFragment implements DomoticzFragmentListen
                 if (getActivity() instanceof MainActivity)
                     ((MainActivity) getActivity()).clearSearch();
                 RefreshFragment();
+                // posted: the new page is not the one in view yet
+                vpPager.post(nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages()::changed);
             }
 
             @Override

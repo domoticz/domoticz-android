@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.fragments
 
+import nl.hnogames.domoticz.ui.connection.KeptList
 import nl.hnogames.domoticz.ui.message.MessageKind
 import nl.hnogames.domoticz.ui.message.AppMessages
 import android.content.Context
@@ -186,6 +187,8 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
                 stateView?.isVisible = false
                 mSwipeRefreshLayout.isVisible = true
                 adapter.submitList(state.cards)
+                val model = viewModel
+                KeptList.show(this, state.cards.size, !state.transientError) { model.loadedAt }
                 if (state.transientError && !wasTransientError)
                     view?.let { AppMessages.show(it.context, R.string.energy_refresh_failed, MessageKind.ERROR) }
                 wasTransientError = state.transientError
@@ -193,6 +196,7 @@ class Energy : DomoticzCardFragment(), DomoticzFragmentListener, ContentWidthLis
             }
         }
         wasTransientError = false
+        KeptList.pages.gone(this)
     }
 
     private fun showLoading() {

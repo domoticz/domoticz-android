@@ -818,17 +818,21 @@ public class Switches extends DomoticzRecyclerFragment implements DomoticzFragme
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void GetSwitches() {
-        SerializableManager.readSerializedObject(mContext, "Switches", new TypeToken<ArrayList<DevicesInfo>>() {
-        }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<DevicesInfo>>) switches -> {
-            if (switches != null)
+        String cacheKey = nl.hnogames.domoticz.utils.ListCache.key(mContext, "Switches");
+        SerializableManager.readSerializedWithAge(mContext, cacheKey, new TypeToken<ArrayList<DevicesInfo>>() {
+        }.getType(), (SerializableManager.AgedCallback<ArrayList<DevicesInfo>>) (switches, savedAt) -> {
+            if (switches != null) {
+                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, switches, savedAt);
                 createListView(switches);
+            }
 
             StaticHelper.getDomoticz(mContext).getDevices(new DevicesReceiver() {
                 @Override
 
                 public void onReceiveDevices(ArrayList<DevicesInfo> switches) {
                     extendedStatusSwitches = switches;
-                    SerializableManager.saveSerializable(mContext, switches, "Switches");
+                    SerializableManager.saveSerializable(mContext, switches, cacheKey);
+                    nl.hnogames.domoticz.ui.connection.KeptList.fresh(Switches.this, switches);
                     successHandling(switches.toString(), false);
                     createListView(switches);
                 }

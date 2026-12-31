@@ -27,6 +27,10 @@ data class ConnectionState(
         return copy(phase = next, failures = count)
     }
 
+    /** A list stayed on screen as its request got no answer: the bar has to say so at once. */
+    fun unreached(): ConnectionState =
+        if (phase == Phase.NO_NETWORK) this else copy(phase = gone(), failures = maxOf(failures, FAILURES))
+
     /** A network without internet counts too: the server can be in it. */
     fun network(available: Boolean): ConnectionState = when {
         !available -> copy(phase = Phase.NO_NETWORK, online = false)

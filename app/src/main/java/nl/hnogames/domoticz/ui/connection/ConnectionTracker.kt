@@ -26,6 +26,11 @@ class ConnectionTracker(private val server: () -> String, private val now: () ->
 
     fun retry() = set(state.retry())
 
+    fun unreached() {
+        follow()
+        set(state.unreached())
+    }
+
     fun gaveUp() = set(state.gaveUp())
 
     /** Starts anew once another server is in use. */

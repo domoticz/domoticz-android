@@ -219,6 +219,22 @@ class EnergyLoaderTest {
         assertEquals(listOf("settings"), src.calls)
     }
 
+    /** The connection bar shows this as the age of the cards. */
+    @Test
+    fun theAgeIsThatOfTheLastMetersRead() {
+        var wall = 1_000L
+        loader.wallClock = { wall }
+        loadFully()
+        assertEquals(1_000L, loader.loadedAt)
+        wall = 2_000L
+        loader.tick()
+        src.deviceReqs.removeAt(0).second(Result.failure(IOException("x")))
+        assertEquals(1_000L, loader.loadedAt)
+        src.key = "B"
+        loader.tick()
+        assertEquals(null, loader.loadedAt)
+    }
+
     @Test
     fun errorWithDataKeepsDataAndFlagsTransient() {
         loadFully()

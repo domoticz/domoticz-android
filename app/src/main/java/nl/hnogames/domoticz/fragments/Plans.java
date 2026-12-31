@@ -217,9 +217,11 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
     }
 
     public void GetPlans() {
-        SerializableManager.readSerializedObject(mContext, "Plans", new TypeToken<ArrayList<PlanInfo>>() {
-        }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<PlanInfo>>) plans -> {
+        String cacheKey = nl.hnogames.domoticz.utils.ListCache.key(mContext, "Plans");
+        SerializableManager.readSerializedWithAge(mContext, cacheKey, new TypeToken<ArrayList<PlanInfo>>() {
+        }.getType(), (SerializableManager.AgedCallback<ArrayList<PlanInfo>>) (plans, savedAt) -> {
             if (plans != null) {
+                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, plans, savedAt);
                 Plans.this.mPlans = plans;
                 createListView();
             }
@@ -227,7 +229,8 @@ public class Plans extends DomoticzCardFragment implements DomoticzFragmentListe
                 @Override
                 public void OnReceivePlans(ArrayList<PlanInfo> plans) {
                     successHandling(plans.toString(), false);
-                    SerializableManager.saveSerializable(mContext, plans, "Plans");
+                    SerializableManager.saveSerializable(mContext, plans, cacheKey);
+                    nl.hnogames.domoticz.ui.connection.KeptList.fresh(Plans.this, plans);
                     Plans.this.mPlans = plans;
                     createListView();
                 }

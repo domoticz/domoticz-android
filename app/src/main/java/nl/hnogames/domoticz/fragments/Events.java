@@ -196,6 +196,7 @@ public class Events extends DomoticzRecyclerFragment implements DomoticzFragment
             @Override
 
             public void onReceiveEvents(final ArrayList<EventInfo> mEventInfos) {
+                nl.hnogames.domoticz.ui.connection.KeptList.fresh(Events.this, mEventInfos);
                 createListView(mEventInfos);
             }
 

@@ -336,6 +336,9 @@ public class DomoticzDashboardFragment extends Fragment {
 
         if (mPhoneConnectionUtil == null)
             mPhoneConnectionUtil = new PhoneConnectionUtil(getContext());
+        if (nl.hnogames.domoticz.ui.connection.KeptList.keep(this, gridView, mSwipeRefreshLayout, error,
+                mPhoneConnectionUtil.isNetworkAvailable()))
+            return;
         if (mPhoneConnectionUtil.isNetworkAvailable()) {
             if (Domoticz.isMissingResult(error)) {
                 setMessage(getString(R.string.no_data_on_domoticz));

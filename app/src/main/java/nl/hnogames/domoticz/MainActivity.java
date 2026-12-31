@@ -1991,7 +1991,8 @@ public class MainActivity extends AppCompatAssistActivity {
             return;
         bar.findViewById(R.id.connection_retry).setOnClickListener(v -> ConnectionMonitor.INSTANCE.retry());
         ConnectionBar.INSTANCE.render(bar, ConnectionBarModel.Companion.of(ConnectionMonitor.INSTANCE.getState(), isAppLocked(),
-                latestFragment instanceof nl.hnogames.domoticz.fragments.Error));
+                latestFragment instanceof nl.hnogames.domoticz.fragments.Error,
+                nl.hnogames.domoticz.ui.connection.KeptList.INSTANCE.getPages().ageInView()));
     }
 
     /**

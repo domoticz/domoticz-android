@@ -215,6 +215,7 @@ public class Cameras extends DomoticzCardFragment implements DomoticzFragmentLis
                     public void OnReceiveCameras(ArrayList<CameraInfo> c) {
                         successHandling(c.toString(), false);
                         SerializableManager.saveSerializable(context, c, "Cameras");
+                        nl.hnogames.domoticz.ui.connection.KeptList.fresh(Cameras.this, c);
                         Cameras = c;
                         createListView();
                     }

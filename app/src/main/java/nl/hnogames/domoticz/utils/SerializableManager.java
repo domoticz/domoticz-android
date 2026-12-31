@@ -108,12 +108,32 @@ public class SerializableManager {
         });
     }
 
-    /** Deletes what earlier versions cached of the logs, events and user variables; nothing ever read it. */
+    /** {@link #readSerializedObject} with the time at which the object was saved. */
+    public static <T> void readSerializedWithAge(Context context, String fileName, Type typeOfT, AgedCallback<T> callback) {
+        executor.execute(() -> {
+            try {
+                JsonCacheManager.Aged aged = getJsonCacheManager(context).getJsonWithAge(fileName);
+                T result = aged == null ? null : new Gson().fromJson(aged.json, typeOfT);
+                long savedAt = aged == null ? 0 : System.currentTimeMillis() - aged.ageMs;
+                new Handler(Looper.getMainLooper()).post(() -> callback.onObjectLoaded(result, savedAt));
+            } catch (Exception e) {
+                removeSerializable(context, fileName);
+            }
+        });
+    }
+
+    public interface AgedCallback<T> {
+        void onObjectLoaded(T object, long savedAt);
+    }
+
+    /** Deletes what earlier versions cached of the logs, events and user variables; nothing ever read it, and the lists
+     * which were not kept per server, see {@link ListCache}. */
     public static void removeUnreadCaches(Context context) {
         Context app = context.getApplicationContext();
         executor.execute(() -> {
             try {
-                getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables"));
+                getJsonCacheManager(app).removeCaches(Arrays.asList("Logs", "Events", "UserVariables",
+                        "Switches", "Devices", "Plans", "Scenes", "TemperatureDevices", "WeatherDevices", "UtilityDevices"));
             } catch (Exception e) {
                 Log.w("SerializableManager", "Removing old caches failed: " + e.getClass().getSimpleName());
             }

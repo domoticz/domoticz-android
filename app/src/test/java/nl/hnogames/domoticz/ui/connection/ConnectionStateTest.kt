@@ -79,6 +79,23 @@ class ConnectionStateTest {
     }
 
     @Test
+    fun aKeptListShowsTheBarAtOnce() {
+        val start = ConnectionState()
+        val kept = start.noAnswer().unreached()
+        assertEquals(ConnectionState.Phase.UNREACHABLE, kept.phase)
+        // the outcome of the same request may still come after it
+        assertEquals(ConnectionState.Phase.UNREACHABLE, kept.noAnswer().phase)
+        assertEquals(ConnectionState.Phase.NO_NETWORK, start.network(false).unreached().phase)
+    }
+
+    @Test
+    fun theTimeOfTheListInViewGoesBeforeTheLastAnswer() {
+        val unreachable = ConnectionState().answered(9).noAnswer().noAnswer()
+        assertEquals(3L, ConnectionBarModel.of(unreachable, locked = false, errorPage = false, listAt = 3)?.lastUpdate)
+        assertEquals(9L, ConnectionBarModel.of(unreachable, locked = false, errorPage = false)?.lastUpdate)
+    }
+
+    @Test
     fun noBarWhenAllIsWellLockedOrOnTheErrorPage() {
         assertNull(ConnectionBarModel.of(start, locked = false, errorPage = false))
         assertNull(ConnectionBarModel.of(unreachable, locked = true, errorPage = false))

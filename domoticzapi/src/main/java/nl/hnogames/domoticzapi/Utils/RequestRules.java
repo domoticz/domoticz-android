@@ -61,7 +61,7 @@ public final class RequestRules {
      * Whether a failed request says that the server answered: TRUE with any reply, also a refusal or an error, FALSE
      * when nothing came back, null when it says neither.
      */
-    static Boolean wasAnswered(Throwable error) {
+    public static Boolean wasAnswered(Throwable error) {
         if (!(error instanceof VolleyError)) return null;
         if (((VolleyError) error).networkResponse != null || error instanceof ParseError) return true;
         if (error instanceof TimeoutError || error instanceof NetworkError) return false;

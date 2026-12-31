@@ -72,6 +72,8 @@ class EnergyViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Loads when there is no data yet. */
+    val loadedAt: Long? get() = loader.loadedAt
+
     fun start() = loader.start()
 
     /** Pull to refresh: everything, the week graphs too. */

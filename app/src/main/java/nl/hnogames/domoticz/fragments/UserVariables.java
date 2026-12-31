@@ -332,6 +332,7 @@ public class UserVariables extends DomoticzRecyclerFragment implements DomoticzF
 
             public void onReceiveUserVariables(ArrayList<UserVariableInfo> mVarInfos) {
                 UserVariables.this.mUserVariableInfos = mVarInfos;
+                nl.hnogames.domoticz.ui.connection.KeptList.fresh(UserVariables.this, mVarInfos);
                 createListView();
             }
 

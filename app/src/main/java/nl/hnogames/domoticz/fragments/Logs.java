@@ -147,12 +147,15 @@ public class Logs extends DomoticzRecyclerFragment implements DomoticzFragmentLi
             StaticHelper.getDomoticz(mContext).getLogs(new LogsReceiver() {
                 @Override
                 public void onReceiveLogs(ArrayList<LogInfo> mLogInfos) {
+                    nl.hnogames.domoticz.ui.connection.KeptList.fresh(Logs.this, mLogInfos);
                     createListView(mLogInfos);
                 }
 
                 @Override
                 public void onError(Exception error) {
-                    if (LogLevel == DomoticzValues.Log.LOGLEVEL.ALL)
+                    // no answer says nothing about this level: what is on screen stays
+                    if (LogLevel == DomoticzValues.Log.LOGLEVEL.ALL
+                            || Boolean.FALSE.equals(nl.hnogames.domoticzapi.Utils.RequestRules.wasAnswered(error)))
                         errorHandling(error);
                     else
                         createListView(new ArrayList<LogInfo>());

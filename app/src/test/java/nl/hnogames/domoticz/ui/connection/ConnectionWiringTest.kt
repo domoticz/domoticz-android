@@ -17,6 +17,26 @@ class ConnectionWiringTest {
         assertTrue(main.contains("ConnectionBarModel.Companion.of(ConnectionMonitor.INSTANCE.getState(), isAppLocked(),"))
     }
 
+    /** A load which reads or saves a list under a shared name would show one server's list for another. */
+    @Test
+    fun theListsAreCachedPerServerAndTellTheirAge() {
+        listOf(
+            "Switches.java", "Scenes.java", "Dashboard.java", "Plan.java", "Plans.java", "SensorCardsFragment.kt",
+        ).forEach {
+            val page = source("fragments/$it")
+            assertTrue(it, page.contains("ListCache.key("))
+            assertTrue(it, page.contains("KeptList.cached(this, "))
+            assertTrue(it, page.contains("KeptList.fresh("))
+            assertTrue(it, !Regex("Serializable(Object|WithAge)?\\([^,]+, [^,]+, \"").containsMatchIn(page))
+        }
+        listOf("Cameras", "Events", "Logs", "UserVariables").forEach {
+            assertTrue(it, source("fragments/$it.java").contains("KeptList.fresh("))
+        }
+        listOf("Recycler", "Card", "Plans", "Dashboard").forEach {
+            assertTrue(it, source("app/Domoticz${it}Fragment.java").contains("KeptList.keep(this, "))
+        }
+    }
+
     @Test
     fun theListPagesDoNotRepeatWhatTheBarTells() {
         listOf("Recycler", "Card", "Plans", "Dashboard").forEach {

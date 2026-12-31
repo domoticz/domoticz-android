@@ -7,10 +7,13 @@ import nl.hnogames.domoticz.R
 import java.text.DateFormat
 
 /** What the bar shows. It names no server. */
-data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastAnswer: Long?) {
+data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastUpdate: Long?) {
     companion object {
-        /** Null for no bar. Nothing shows while the app is [locked], nor over a page which tells the error itself. */
-        fun of(state: ConnectionState, locked: Boolean, errorPage: Boolean): ConnectionBarModel? {
+        /**
+         * Null for no bar. Nothing shows while the app is [locked], nor over a page which tells the error itself. The
+         * time is that of the list in view ([listAt]), else of the last answer.
+         */
+        fun of(state: ConnectionState, locked: Boolean, errorPage: Boolean, listAt: Long? = null): ConnectionBarModel? {
             if (locked || errorPage) return null
             val title = when (state.phase) {
                 ConnectionState.Phase.OK -> return null
@@ -18,7 +21,7 @@ data class ConnectionBarModel(val title: Int, val busy: Boolean, val lastAnswer:
                 ConnectionState.Phase.UNREACHABLE -> R.string.connection_unreachable
                 ConnectionState.Phase.RECONNECTING -> R.string.connection_connecting
             }
-            return ConnectionBarModel(title, state.phase == ConnectionState.Phase.RECONNECTING, state.lastAnswer)
+            return ConnectionBarModel(title, state.phase == ConnectionState.Phase.RECONNECTING, listAt ?: state.lastAnswer)
         }
     }
 }
@@ -36,8 +39,8 @@ object ConnectionBar {
         val text = bar.context.getString(model.title)
         if (title.text.toString() != text) title.text = text
         val time = bar.findViewById<TextView>(R.id.connection_time)
-        time.visibility = if (model.lastAnswer == null) View.GONE else View.VISIBLE
-        model.lastAnswer?.let {
+        time.visibility = if (model.lastUpdate == null) View.GONE else View.VISIBLE
+        model.lastUpdate?.let {
             val at = DateUtils.formatSameDayTime(it, System.currentTimeMillis(), DateFormat.MEDIUM, DateFormat.SHORT)
             time.text = bar.context.getString(R.string.connection_last_update, at)
         }

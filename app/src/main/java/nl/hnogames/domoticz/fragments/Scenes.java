@@ -417,17 +417,21 @@ public class Scenes extends DomoticzRecyclerFragment implements DomoticzFragment
     }
 
     public void GetScenes() {
-        SerializableManager.readSerializedObject(mContext, "Scenes", new TypeToken<ArrayList<SceneInfo>>() {
-        }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<SceneInfo>>) scenes -> {
-            if (scenes != null)
+        String cacheKey = nl.hnogames.domoticz.utils.ListCache.key(mContext, "Scenes");
+        SerializableManager.readSerializedWithAge(mContext, cacheKey, new TypeToken<ArrayList<SceneInfo>>() {
+        }.getType(), (SerializableManager.AgedCallback<ArrayList<SceneInfo>>) (scenes, savedAt) -> {
+            if (scenes != null) {
+                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, scenes, savedAt);
                 createListView(scenes);
+            }
 
 
             StaticHelper.getDomoticz(mContext).getScenes(new ScenesReceiver() {
                 @Override
 
                 public void onReceiveScenes(ArrayList<SceneInfo> scenes) {
-                    SerializableManager.saveSerializable(mContext, scenes, "Scenes");
+                    SerializableManager.saveSerializable(mContext, scenes, cacheKey);
+                    nl.hnogames.domoticz.ui.connection.KeptList.fresh(Scenes.this, scenes);
                     successHandling(scenes.toString(), false);
                     createListView(scenes);
                 }

@@ -34,6 +34,12 @@ class EnergyLoader(
     var state: EnergyScreenState = EnergyScreenState.Loading
         private set
 
+    var wallClock: () -> Long = System::currentTimeMillis
+
+    /** When the meters on screen were read, by the wall clock. */
+    var loadedAt: Long? = null
+        private set
+
     private var lastServer: String? = null
     private var setup: EnergySetup? = null
     private var devices: Map<Int, DeviceFields>? = null
@@ -134,6 +140,7 @@ class EnergyLoader(
             dayLoading = false
             setup = null; devices = null; serverToday = null; oldestDay = null; shownDay = null
             lastBalanceAt = 0L
+            loadedAt = null
             failed.fill(false)
             pastDays.clear()
             setBalance(null)
@@ -179,6 +186,7 @@ class EnergyLoader(
             r.onSuccess { map ->
                 failed[Kind.DEVICES.ordinal] = false
                 devices = map
+                loadedAt = wallClock()
                 if (thenBalance) requestBalance(token) else publish()
             }.onFailure { e -> fail(Kind.DEVICES, e, token) }
         }

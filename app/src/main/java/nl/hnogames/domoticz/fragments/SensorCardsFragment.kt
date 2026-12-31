@@ -42,6 +42,8 @@ import nl.hnogames.domoticz.ui.device.range.RangeEditorHost
 import nl.hnogames.domoticz.ui.device.detail.DeviceDetailSheet
 import nl.hnogames.domoticz.ui.filterbar.FilterSet
 import nl.hnogames.domoticz.utils.CameraUtil
+import nl.hnogames.domoticz.ui.connection.KeptList
+import nl.hnogames.domoticz.utils.ListCache
 import nl.hnogames.domoticz.utils.SerializableManager
 import nl.hnogames.domoticz.utils.UsefulBits
 import nl.hnogames.domoticzapi.Containers.DevicesInfo
@@ -155,14 +157,19 @@ abstract class SensorCardsFragment : DomoticzRecyclerFragment(), DomoticzFragmen
             val manager = gridView?.layoutManager
             if (!devices.isNullOrEmpty() && manager != null) layoutState = manager.onSaveInstanceState()
             val type = object : TypeToken<ArrayList<DevicesInfo>>() {}.type
-            SerializableManager.readSerializedObject(
-                context, cacheKey, type,
-                SerializableManager.JsonCacheCallback<ArrayList<DevicesInfo>> { cached ->
-                    if (cached != null) createListView(cached)
+            val key = ListCache.key(context, cacheKey)
+            SerializableManager.readSerializedWithAge(
+                context, key, type,
+                SerializableManager.AgedCallback<ArrayList<DevicesInfo>> { cached, savedAt ->
+                    if (cached != null) {
+                        KeptList.cached(this, cached, savedAt)
+                        createListView(cached)
+                    }
                     StaticHelper.getDomoticz(context).getDevices(object : DevicesReceiver {
                         override fun onReceiveDevices(received: ArrayList<DevicesInfo>) {
                             devices = received
-                            SerializableManager.saveSerializable(context, received, cacheKey)
+                            SerializableManager.saveSerializable(context, received, key)
+                            KeptList.fresh(this@SensorCardsFragment, received)
                             successHandling(received.toString(), false)
                             createListView(received)
                         }

@@ -945,15 +945,19 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
     }
 
     public void GetDevices() {
-        SerializableManager.readSerializedObject(mContext, "Plan" + planID, new TypeToken<ArrayList<DevicesInfo>>() {
-        }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<DevicesInfo>>) devices -> {
-            if (devices != null)
+        String cacheKey = nl.hnogames.domoticz.utils.ListCache.key(mContext, "Plan" + planID);
+        SerializableManager.readSerializedWithAge(mContext, cacheKey, new TypeToken<ArrayList<DevicesInfo>>() {
+        }.getType(), (SerializableManager.AgedCallback<ArrayList<DevicesInfo>>) (devices, savedAt) -> {
+            if (devices != null) {
+                nl.hnogames.domoticz.ui.connection.KeptList.cached(this, devices, savedAt);
                 processDevices(devices);
+            }
             try {
                 StaticHelper.getDomoticz(mContext).getDevices(new DevicesReceiver() {
                     @Override
                     public void onReceiveDevices(ArrayList<DevicesInfo> devices1) {
-                        SerializableManager.saveSerializable(mContext, devices1, "Plan" + planID);
+                        SerializableManager.saveSerializable(mContext, devices1, cacheKey);
+                        nl.hnogames.domoticz.ui.connection.KeptList.fresh(Plan.this, devices1);
                         processDevices(devices1);
                     }
 
@@ -976,7 +980,8 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
         });
 
         if (mSharedPrefs.addPlansToDashboard() && planID <= 0) {
-            SerializableManager.readSerializedObject(mContext, "Plans", new TypeToken<ArrayList<PlanInfo>>() {
+            String plansKey = nl.hnogames.domoticz.utils.ListCache.key(mContext, "Plans");
+            SerializableManager.readSerializedObject(mContext, plansKey, new TypeToken<ArrayList<PlanInfo>>() {
             }.getType(), (SerializableManager.JsonCacheCallback<ArrayList<PlanInfo>>) plans -> {
                 if (plans != null)
                     processPlans(plans);
@@ -985,7 +990,7 @@ public class Plan extends DomoticzPlansFragment implements DomoticzFragmentListe
                     StaticHelper.getDomoticz(mContext).getPlans(new PlansReceiver() {
                         @Override
                         public void OnReceivePlans(ArrayList<PlanInfo> plans) {
-                            SerializableManager.saveSerializable(mContext, plans, "Plans");
+                            SerializableManager.saveSerializable(mContext, plans, plansKey);
                             processPlans(plans);
                         }
 
