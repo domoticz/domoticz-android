@@ -328,6 +328,48 @@ class SensorRunTest {
         assertEquals(1, followUps)
     }
 
+    @Test
+    fun theTimeLimitOfARunLeavesNoPressureBehind() {
+        pressure()
+        limits = RunLimits(millis = 50)
+        server.onCall = { if (it.startsWith("update")) ticks += 60 }
+        measure(130, 85, "second")
+        run()
+        assertEquals(1, server.updates.size)
+        assertEquals(1, followUps)
+        run()
+        assertEquals(setOf("0|130", "0|85"), pressures())
+        assertEquals(1, followUps)
+    }
+
+    @Test
+    fun aRefusedPressureStartsNoChainOfRuns() {
+        pressure()
+        measure(130, 85, "second")
+        server.broken += "update ${idx(diastolicSensor)}"
+        run()
+        assertEquals(setOf("0|130"), pressures())
+        // at once, so that the refused one still waits
+        repeat(2) { run() }
+        assertEquals(0, followUps)
+    }
+
+    @Test
+    fun aFactorDoesNotTouchThePressureWhichIsOff() {
+        pressure()
+        store.setOptions(diastolicSensor, SensorOptions(wifiOnly = true))
+        store.setChoice(diastolicSensor, false)
+        val stored = JSONObject(prefs.value!!)
+        stored.getJSONObject("options").getJSONObject(systolicSensor.id).put("wifiOnly", false)
+        prefs.value = stored.toString()
+        store.setOptions(systolicSensor, SensorsModel.factorChange(store.state()!!, systolicSensor, 5)!!)
+        assertTrue(store.state()!!.options(diastolicSensor).wifiOnly)
+        // a changed switch still counts for both
+        store.setOptions(systolicSensor, SensorOptions(factor = 5, wifiOnly = true))
+        store.setOptions(systolicSensor, SensorOptions(factor = 5, wifiOnly = false))
+        assertFalse(store.state()!!.options(diastolicSensor).wifiOnly)
+    }
+
     /** As stored before the two shared "Only on Wi-Fi": only the diastolic one holds it. */
     private fun wifiOnlyOfDiastolicAlone() {
         pressure()

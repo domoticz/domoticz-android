@@ -419,8 +419,12 @@ class SensorStore(
     fun setOptions(sensor: PhoneSensor, options: SensorOptions): Boolean = write {
         val all = it.optJSONObject(OPTIONS) ?: JSONObject()
         val own = all.optJSONObject(sensor.id) ?: JSONObject()
+        val changed = own.optBoolean(WIFI_ONLY) != options.wifiOnly
         all.put(sensor.id, own.put(FACTOR, options.factor).put(WIFI_ONLY, options.wifiOnly))
-        sensor.partner?.let { partner ->
+        // one which is off keeps its own choice unless this one changes
+        sensor.partner?.takeIf { partner ->
+            changed || it.optJSONObject(CHOICES)?.optBoolean(partner.id, partner.defaultOn) ?: partner.defaultOn
+        }?.let { partner ->
             val other = all.optJSONObject(partner.id) ?: JSONObject()
             all.put(partner.id, other.put(WIFI_ONLY, options.wifiOnly))
         }

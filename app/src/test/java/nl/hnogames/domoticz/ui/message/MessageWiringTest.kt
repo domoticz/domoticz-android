@@ -75,6 +75,7 @@ class MessageWiringTest {
         assertTrue(deliver.contains("hold(message, it, callback)"))
         val flush = messages.substringAfter("private fun flush()").substringBefore("fun offer(")
         assertTrue(flush.contains("deliver(activity.applicationContext, message, null, callback,"))
+        assertTrue(Regex("""if \(pending\.isEmpty\) \{\s+heldCallback = null\s+return""").containsMatchIn(flush))
         // split screen: a screen of the app can have the focus while the other one was resumed last
         val front = messages.substringAfter("private fun asideInFront()").substringBefore("private fun hold(")
         assertTrue(front.contains("screen.get()?.hasWindowFocus() == true"))

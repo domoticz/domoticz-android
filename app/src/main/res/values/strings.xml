@@ -2407,8 +2407,8 @@
     <string name="sensors_name_last_awake_time">Last awake time</string>
     <string name="sensors_name_last_fell_asleep">Last fell asleep</string>
     <string name="sensors_name_last_woke_up">Last woke up</string>
-    <string name="sensors_note_last_sleep">Of the last sleep in Health Connect.</string>
-    <string name="sensors_note_last_sleep_stage">Of the last sleep in Health Connect. A night without sleep stages sends nothing here, so the device keeps an earlier night.</string>
+    <string name="sensors_note_last_sleep">Of the last sleep in Health Connect. It is sent from 30 minutes after it ended.</string>
+    <string name="sensors_note_last_sleep_stage">Of the last sleep in Health Connect. A night without sleep stages for all of it sends nothing here, so the device keeps an earlier night.</string>
     <string name="sensors_name_last_weight">Last weight</string>
     <string name="sensors_name_last_lean_body_mass">Last lean body mass</string>
     <string name="sensors_name_last_bone_mass">Last bone mass</string>

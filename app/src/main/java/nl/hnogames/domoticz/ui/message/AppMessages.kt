@@ -122,7 +122,10 @@ object AppMessages {
         focusWatch?.let { (view, listener) -> view.viewTreeObserver.removeOnWindowFocusChangeListener(listener) }
         focusWatch = null
         val activity = screen.get()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return
-        if (pending.isEmpty) return
+        if (pending.isEmpty) {
+            heldCallback = null
+            return
+        }
         if (!activity.hasWindowFocus()) {
             val view = activity.window.decorView
             val listener = ViewTreeObserver.OnWindowFocusChangeListener { focused -> if (focused) main.post { flush() } }
