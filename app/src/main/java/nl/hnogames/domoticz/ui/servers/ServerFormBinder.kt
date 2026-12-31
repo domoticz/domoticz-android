@@ -205,7 +205,7 @@ class ServerFormBinder(
         v.secure.isChecked = address.secure
         v.httpWarning.isVisible = editor.isPlainPublic(side)
         text(v.username, address.username, null)
-        val stored = editor.hasStoredPassword(side)
+        val stored = editor.offersKeep(side)
         var view = editor.passwordView(side)
         // nothing to remove: an empty field says it
         if (view == PasswordView.REMOVED && !stored) view = PasswordView.FIELD
@@ -222,8 +222,7 @@ class ServerFormBinder(
         v.passwordMoves.isVisible = editor.passwordMoves(side)
         v.passwordChange.isVisible = view == PasswordView.SAVED || view == PasswordView.REMOVED
         v.passwordKeep.isVisible = stored && view != PasswordView.SAVED
-        v.passwordRemove.isVisible = view == PasswordView.SAVED || view == PasswordView.RETYPE ||
-            view == PasswordView.FIELD && stored
+        v.passwordRemove.isVisible = editor.offersRemove(side)
     }
 
     private fun renderHome(draft: ServerDraft) {

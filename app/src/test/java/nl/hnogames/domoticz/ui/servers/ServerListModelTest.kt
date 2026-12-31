@@ -30,6 +30,18 @@ class ServerListModelTest {
         assertFalse(rows.first().toString().contains("example"))
     }
 
+    @Test fun aCardAsksForAPasswordWhichIsMissingOrUnreadable() {
+        fun needs(change: ServerInfo.() -> Unit) = ServerListModel.rows(listOf(server("1", "a").apply(change)), null)
+            .single().needsPassword
+        assertFalse(needs {})
+        assertTrue(needs { setSealedLogin("v1:1:00:00") })
+        assertTrue(needs { remoteServerUsername = "me" })
+        assertFalse(needs { remoteServerUsername = "me"; remoteServerPassword = "pw" })
+        assertFalse(needs { localServerUsername = "me" })
+        assertTrue(needs { localServerUsername = "me"; setIsLocalServerAddressDifferent(true) })
+        assertTrue(needs { localServerUsername = "me"; useOnlyLocal = true })
+    }
+
     @Test fun aDamagedListCountsOverAnIncompleteOne() {
         assertEquals(ListProblem.DAMAGED, ServerListModel.problem(damaged = true, unreadable = true))
         assertEquals(ListProblem.INCOMPLETE, ServerListModel.problem(damaged = false, unreadable = true))

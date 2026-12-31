@@ -270,6 +270,20 @@ public class ServerInfo {
         return LOGIN_SEALED != null;
     }
 
+    /** True when the sealed login failed to open again, a while after it had failed: worth telling the user. */
+    public boolean hasLastingUnreadableLogin() {
+        String sealed = LOGIN_SEALED;
+        return sealed != null && LoginVaults.get().isLasting("login:" + LOGIN_ID, sealed);
+    }
+
+    /** Drops a login which cannot be read, for one which the user typed or removed. */
+    public void dropSealedLogin() {
+        if (LOGIN_SEALED == null)
+            return;
+        LOGIN_SEALED = null;
+        LOGIN_ID = null;
+    }
+
     /**
      * Tries to read the sealed login; what cannot be read stays as it is.
      *

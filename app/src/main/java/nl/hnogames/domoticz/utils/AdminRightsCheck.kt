@@ -21,7 +21,8 @@ object AdminRightsCheck {
         val domoticz = StaticHelper.getDomoticz(context)
         val username = domoticz.getUserCredentials(Domoticz.Authentication.USERNAME)
         val password = domoticz.getUserCredentials(Domoticz.Authentication.PASSWORD)
-        if (!AdminAccess.usesLogin(username, password)) {
+        val unreadable = StaticHelper.getServerUtil(context).activeServer.hasUnreadableLogin()
+        if (!AdminAccess.usesLogin(username, password, unreadable)) {
             result.onState(AdminAccess.State.FULL)
             return
         }
@@ -43,7 +44,8 @@ object AdminRightsCheck {
         }
 
         ask { first ->
-            if (first != null) {
+            if (first != null || unreadable) {
+                // without the password there is nothing to log in with
                 finish(first)
             } else {
                 // No session yet: log in, as the main screen does, and ask again

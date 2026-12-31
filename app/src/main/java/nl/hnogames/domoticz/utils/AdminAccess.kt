@@ -8,9 +8,13 @@ object AdminAccess {
 
     private const val ADMIN_RIGHTS = 2
 
-    /** The app only logs in when both are filled in; without them the server either needs no login or refuses everything. */
+    /**
+     * The app only logs in when both are filled in; without them the server either needs no login or refuses everything.
+     * A password which is saved but [unreadable] counts as one: what this user may do is then not known.
+     */
     @JvmStatic
-    fun usesLogin(username: String?, password: String?): Boolean = !username.isNullOrEmpty() && !password.isNullOrEmpty()
+    fun usesLogin(username: String?, password: String?, unreadable: Boolean = false): Boolean =
+        !username.isNullOrEmpty() && (unreadable || !password.isNullOrEmpty())
 
     /**
      * [server] is what the server just answered (a server or network without login answers administrator), [saved]

@@ -9,6 +9,28 @@ class SignInDesk {
     var prompting: String? = null
         private set
     private val closed = HashSet<String>()
+    private var toldUnreadable = false
+    private var notifiedUnreadable = false
+
+    /**
+     * What to do about a password which stays unreadable: the screen and the notification each tell it once while the
+     * app runs. With the app in front on another screen it waits for the main one.
+     */
+    fun unreadable(onScreen: Boolean, inForeground: Boolean, locked: Boolean): SignInAction {
+        if (onScreen) {
+            if (locked || toldUnreadable) return SignInAction.NOTHING
+            toldUnreadable = true
+            return SignInAction.PROMPT
+        }
+        if (inForeground || notifiedUnreadable) return SignInAction.NOTHING
+        notifiedUnreadable = true
+        return SignInAction.NOTIFY
+    }
+
+    /** The user is on the way to enter it. */
+    fun enteringPassword() {
+        toldUnreadable = true
+    }
 
     /**
      * [onScreen]: the main screen is in front. A [background] request never prompts. [claimNotice] is true only the

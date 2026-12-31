@@ -46,6 +46,8 @@ class AppLockWiringTest {
     fun aDamagedServerListIsToldToTheLock() {
         val lock = source("security/LockActivity.kt").substringAfter("private fun serverPasswords(): LockPasswords {")
         assertTrue("damaged = { servers.isServerListDamaged }," in lock.substringBefore("private fun render("))
+        // a login which could not be read is tried again
+        assertTrue("openActiveLogin()" in lock.substringBefore("private fun render("))
     }
 
     @Test

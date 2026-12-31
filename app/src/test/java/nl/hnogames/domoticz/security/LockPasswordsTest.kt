@@ -76,6 +76,17 @@ class LockPasswordsTest {
     }
 
     @Test
+    fun anUnreadableLoginIsToldAndNeverOpensTheLockByItself() {
+        val server = ServerInfo()
+        server.setSealedLogin("v1:1:00:00")
+        val passwords = LockPasswords.read({ false }, { false }, { server })
+        assertTrue(passwords.unreadable)
+        assertFalse(passwords.isSet)
+        assertFalse(UnlockWay.of(biometrics = false, password = passwords.isSet, screenLock = true).letIn)
+        assertTrue(UnlockWay.of(biometrics = false, password = passwords.isSet, screenLock = false).letIn)
+    }
+
+    @Test
     fun whatCannotBeReadIsToldAndTheRestStillCounts() {
         val server = ServerInfo()
         server.setRemoteServerPassword("away")

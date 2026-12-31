@@ -688,6 +688,8 @@ public class Domoticz {
         }
         // there is no password to log in with, and a code would not replace it: nobody is asked for one
         if (refused && getServerUtil().getActiveServer().hasUnreadableLogin()) {
+            TwoFactor.Listener listener = TwoFactor.listener;
+            if (listener != null) listener.onLoginUnreadable();
             if (parser != null)
                 parser.onError(new SignInNeededException());
             return;

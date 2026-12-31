@@ -13,6 +13,8 @@ data class ServerRow(
     val address: String,
     val active: Boolean,
     val enabled: Boolean,
+    /** The password has to be entered again. */
+    val needsPassword: Boolean = false,
 ) {
     override fun toString() = "ServerRow(active=$active, enabled=$enabled)"
 }
@@ -42,7 +44,17 @@ object ServerListModel {
             address = address(it, servers),
             active = active != null && same(it, active.serverUniqueId, active.serverName),
             enabled = it.isEnabled,
+            needsPassword = needsPassword(it),
         )
+    }
+
+    /** A saved password cannot be read, or an address in use has a user name without a password. */
+    fun needsPassword(server: ServerInfo): Boolean {
+        fun lacks(username: String?, password: String?) = !username.isNullOrEmpty() && password.isNullOrEmpty()
+        return server.hasUnreadableLogin() ||
+            !server.useOnlyLocal && lacks(server.remoteServerUsername, server.remoteServerPassword) ||
+            (server.useOnlyLocal || server.isLocalServerAddressDifferent) &&
+            lacks(server.localServerUsername, server.localServerPassword)
     }
 
     /** The host; port and folder too when another server has the same one. */

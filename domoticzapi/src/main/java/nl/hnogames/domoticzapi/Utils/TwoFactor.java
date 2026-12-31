@@ -27,6 +27,10 @@ public final class TwoFactor {
         /** [serverName] no longer waits for a code: what asked for one can go. */
         default void onSettled(String serverName) {
         }
+
+        /** A server refused a request while its saved password cannot be read. */
+        default void onLoginUnreadable() {
+        }
     }
 
     public static volatile Listener listener;

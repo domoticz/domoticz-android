@@ -43,6 +43,8 @@ class AdminAccessTest {
 
     @Test
     fun withoutLoginEverythingIsAllowed() {
+        assertTrue(AdminAccess.usesLogin("someone", "", unreadable = true))
+        assertFalse(AdminAccess.usesLogin("", "", unreadable = true))
         assertFalse(AdminAccess.usesLogin("", ""))
         assertFalse(AdminAccess.usesLogin("someone", null))
         assertEquals(State.FULL, AdminAccess.decide(false, null, null))

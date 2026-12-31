@@ -40,6 +40,13 @@
                 android:textDirection="ltr"
                 android:textAlignment="viewStart" />
             <TextView
+                android:id="@+id/server_card_password"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorError"
+                android:text="@string/server_editor_enter_password" />
+            <TextView
                 android:id="@+id/server_card_active"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

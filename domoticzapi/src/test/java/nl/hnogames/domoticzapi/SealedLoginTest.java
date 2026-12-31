@@ -335,6 +335,18 @@ public class SealedLoginTest {
 
     @Test
     public void aRefusalWithAnUnreadableLoginAsksNobodyForACode() throws Exception {
+        final int[] told = {0};
+        TwoFactor.listener = new TwoFactor.Listener() {
+            @Override
+            public void onSignInNeeded(String server, boolean background) {
+                asked.add(server);
+            }
+
+            @Override
+            public void onLoginUnreadable() {
+                told[0]++;
+            }
+        };
         for (TwoFactor.State state : TwoFactor.State.values()) {
             FakePrefs prefs = prefs();
             unreadable();
@@ -351,6 +363,19 @@ public class SealedLoginTest {
             assertEquals(state, session.getSecondFactor("Home"));
             for (Request<?> request : queue.all) assertEquals(Request.Method.GET, request.getMethod());
         }
+        assertEquals(TwoFactor.State.values().length, told[0]);
+    }
+
+    @Test
+    public void aFailureIsLastingOnlyAtASecondTryLater() throws Exception {
+        FakePrefs prefs = prefs();
+        unreadable();
+        assertFalse(new ServerUtil(prefs).getActiveServer().hasLastingUnreadableLogin());
+        assertFalse(new ServerUtil(prefs).getActiveServer().hasLastingUnreadableLogin());
+        now += 31_000;
+        assertTrue(new ServerUtil(prefs).getActiveServer().hasLastingUnreadableLogin());
+        readableAgain();
+        assertFalse(new ServerUtil(prefs).getActiveServer().hasLastingUnreadableLogin());
     }
 
     @Test

@@ -45,7 +45,7 @@ class LockPasswords private constructor(
                 it.remoteServerPassword,
                 it.useOnlyLocal,
                 it.isLocalServerAddressDifferent,
-                unreadable,
+                unreadable || it.hasUnreadableLogin(),
             )
         } ?: none(unreadable)
 

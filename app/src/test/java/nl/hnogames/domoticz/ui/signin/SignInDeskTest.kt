@@ -48,4 +48,22 @@ class SignInDeskTest {
         desk.signedIn("a")
         assertEquals(SignInAction.PROMPT, needed("b"))
     }
+
+    @Test
+    fun anUnreadablePasswordIsToldOnceOnScreenAndOnceByNotification() {
+        val desk = SignInDesk()
+        assertEquals(SignInAction.NOTHING, desk.unreadable(onScreen = false, inForeground = true, locked = false))
+        assertEquals(SignInAction.NOTHING, desk.unreadable(onScreen = true, inForeground = true, locked = true))
+        assertEquals(SignInAction.NOTIFY, desk.unreadable(onScreen = false, inForeground = false, locked = false))
+        assertEquals(SignInAction.NOTHING, desk.unreadable(onScreen = false, inForeground = false, locked = false))
+        assertEquals(SignInAction.PROMPT, desk.unreadable(onScreen = true, inForeground = true, locked = false))
+        assertEquals(SignInAction.NOTHING, desk.unreadable(onScreen = true, inForeground = true, locked = false))
+    }
+
+    @Test
+    fun whoEntersThePasswordIsNotToldAgain() {
+        val desk = SignInDesk()
+        desk.enteringPassword()
+        assertEquals(SignInAction.NOTHING, desk.unreadable(onScreen = true, inForeground = true, locked = false))
+    }
 }

@@ -1,5 +1,6 @@
 package nl.hnogames.domoticz.ui.signin
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -16,6 +17,7 @@ import nl.hnogames.domoticz.R
 import nl.hnogames.domoticz.app.AppController
 import nl.hnogames.domoticz.security.AppLock
 import nl.hnogames.domoticz.sensors.SensorSignIn
+import nl.hnogames.domoticz.ui.servers.ServerEditorActivity
 import nl.hnogames.domoticzapi.Containers.ServerInfo
 import nl.hnogames.domoticzapi.Utils.ServerUtil
 import nl.hnogames.domoticzapi.Utils.SessionUtil
@@ -26,11 +28,18 @@ import java.lang.ref.WeakReference
 object SignIn {
     private const val CHANNEL = "sign_in"
     private const val EXTRA_SERVER = "signInServer"
+    private const val EXTRA_PASSWORD = "passwordServer"
+    private const val UNREADABLE_TAG = "login_unreadable"
+
+    /** After this the keys are asked again, see LoginVault. */
+    private const val RECHECK_MILLIS = 31_000L
 
     private val desk = SignInDesk()
     private val main = Handler(Looper.getMainLooper())
     private var screen = WeakReference<FragmentActivity>(null)
     private var wanted: String? = null
+    private var wantedPassword: String? = null
+    private var recheck = false
 
     @JvmStatic
     fun init(context: Context) {
@@ -42,6 +51,10 @@ object SignIn {
 
             override fun onSettled(serverName: String) {
                 main.post { settled(app, serverName) }
+            }
+
+            override fun onLoginUnreadable() {
+                main.post { checkLogins(app) }
             }
         }
     }
@@ -86,6 +99,10 @@ object SignIn {
         // what the notification asked for is kept until the unlock
         if (AppLock.isLocked(activity)) return
         val app = activity.applicationContext
+        val password = wantedPassword
+        wantedPassword = null
+        if (password != null) main.post { enterPassword(activity, password) }
+        main.post { checkLogins(app) }
         val name = wanted ?: ServerUtil(app).activeServer?.serverName ?: return
         wanted = null
         if (SessionUtil(app).getSecondFactor(name) == TwoFactor.State.NEEDED) main.post { handle(app, name, false) }
@@ -99,6 +116,11 @@ object SignIn {
     /** The app was opened from the notification. */
     @JvmStatic
     fun opened(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_PASSWORD)?.let {
+            intent.removeExtra(EXTRA_PASSWORD)
+            wantedPassword = it
+            desk.enteringPassword()
+        }
         val name = intent?.getStringExtra(EXTRA_SERVER) ?: return
         intent.removeExtra(EXTRA_SERVER)
         wanted = name
@@ -122,32 +144,93 @@ object SignIn {
         SensorSignIn.changed(context, name, false)
     }
 
+    /** Opens the editor of a server whose saved password cannot be read. */
+    fun enterPassword(context: Context, name: String) {
+        val server = server(context, name)?.takeIf { it.hasUnreadableLogin() } ?: return
+        context.startActivity(ServerEditorActivity.intent(context, server))
+    }
+
+    /** Tells of a saved password which stays unreadable; a passing failure is looked at again and not told. */
+    private fun checkLogins(app: Context, again: Boolean = false) {
+        val servers = ServerUtil(app)
+        val broken = (listOfNotNull(servers.activeServer) + servers.serverList.orEmpty())
+            .filter { it.isEnabled && it.hasUnreadableLogin() }
+        if (broken.isEmpty()) {
+            NotificationManagerCompat.from(app).cancel(UNREADABLE_TAG, 0)
+            return
+        }
+        val server = broken.firstOrNull { it.hasLastingUnreadableLogin() }
+        if (server == null) {
+            if (!again && !recheck) {
+                recheck = true
+                main.postDelayed({
+                    recheck = false
+                    checkLogins(app, true)
+                }, RECHECK_MILLIS)
+            }
+            return
+        }
+        val activity = screen.get()
+        val fragments = activity?.supportFragmentManager
+        // shown, or restored after a process death
+        if (fragments?.findFragmentByTag(LoginNoticeDialogFragment.TAG) != null) return
+        if (fragments?.isStateSaved == true) return
+        val locked = activity != null && AppLock.isLocked(activity)
+        when (desk.unreadable(activity != null, AppController.isAppInForeground(), locked)) {
+            SignInAction.PROMPT ->
+                LoginNoticeDialogFragment.of(server.serverName).showNow(fragments ?: return, LoginNoticeDialogFragment.TAG)
+            SignInAction.NOTIFY -> notifyUnreadable(app, server.serverName)
+            SignInAction.NOTHING -> Unit
+        }
+    }
+
     private fun cancelNotice(context: Context, name: String) =
         NotificationManagerCompat.from(context).cancel(CHANNEL, name.hashCode())
 
-    private fun notify(app: Context, name: String) {
-        val manager = NotificationManagerCompat.from(app)
+    private fun notify(app: Context, name: String) = post(
+        app, CHANNEL, name.hashCode(),
+        builder(app, app.getString(R.string.sign_in_notification, name), EXTRA_SERVER, name, name.hashCode()).build(),
+    )
+
+    private fun notifyUnreadable(app: Context, name: String) {
+        val text = app.getString(R.string.sign_in_password_unreadable, name)
+        // the lock screen gets the title alone, without the server
+        val public = NotificationCompat.Builder(app, CHANNEL)
+            .setSmallIcon(R.drawable.domoticz_white)
+            .setContentTitle(app.getString(nl.hnogames.domoticzapi.R.string.sign_in_needed))
+            .build()
+        val notification = builder(app, text, EXTRA_PASSWORD, name, UNREADABLE_TAG.hashCode())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
+            .build()
+        post(app, UNREADABLE_TAG, 0, notification)
+    }
+
+    private fun builder(app: Context, text: String, extra: String, name: String, request: Int): NotificationCompat.Builder {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
+            NotificationManagerCompat.from(app).createNotificationChannel(
                 NotificationChannel(CHANNEL, app.getString(R.string.sign_in_code_title), NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
         val open = Intent(app, MainActivity::class.java)
-            .putExtra(EXTRA_SERVER, name)
+            .putExtra(extra, name)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val notification = NotificationCompat.Builder(app, CHANNEL)
+        return NotificationCompat.Builder(app, CHANNEL)
             .setSmallIcon(R.drawable.domoticz_white)
             .setContentTitle(app.getString(nl.hnogames.domoticzapi.R.string.sign_in_needed))
-            .setContentText(app.getString(R.string.sign_in_notification, name))
+            .setContentText(text)
             .setContentIntent(
                 PendingIntent.getActivity(
-                    app, name.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    app, request, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
             )
             .setAutoCancel(true)
-            .build()
+    }
+
+    private fun post(app: Context, tag: String, id: Int, notification: Notification) {
         try {
-            manager.notify(CHANNEL, name.hashCode(), notification)
+            NotificationManagerCompat.from(app).notify(tag, id, notification)
         } catch (ignored: SecurityException) {
             // notifications are not allowed: the prompt comes when the app is opened
         }

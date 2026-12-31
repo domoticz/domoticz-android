@@ -46,6 +46,18 @@ internal fun connectsElsewhere(before: ServerInfo, after: ServerInfo): Boolean {
     return connection(before) != connection(after)
 }
 
+/** Whether [after] sends a login somewhere else, or with another user name, than [before]. */
+internal fun movesLogin(before: ServerInfo, after: ServerInfo): Boolean {
+    fun target(s: ServerInfo) = listOf(
+        s.remoteServerUrl.orEmpty(), s.remoteServerPort.orEmpty(), s.remoteServerSecure,
+        s.remoteServerDirectory.orEmpty(), s.remoteServerUsername.orEmpty(),
+        s.localServerUrl.orEmpty(), s.localServerPort.orEmpty(), s.localServerSecure,
+        s.localServerDirectory.orEmpty(), s.localServerUsername.orEmpty(),
+        s.getIsLocalServerAddressDifferent(),
+    )
+    return target(before) != target(after)
+}
+
 /** What the password of one address shows. */
 enum class PasswordView {
     /** One is stored and stays. It is not filled into a field. */
@@ -107,6 +119,9 @@ class ServerEditorController(
     /** The sides where the stored login is not the one the form was filled from: keeping keeps its user name too. */
     private val stale = mutableSetOf<TestedAddress>()
 
+    /** The stored login could not be read at some moment of this edit. */
+    private var wasUnreadable = false
+
     /** The sides that had a stored password, so that losing the server does not turn "keep" into "empty". */
     private val hadPassword = mutableSetOf<TestedAddress>()
 
@@ -167,6 +182,7 @@ class ServerEditorController(
             return
         }
         original = server
+        wasUnreadable = server.hasUnreadableLogin()
         baseline = ServerDraft.from(server)
         draft = baseline
         for (side in TestedAddress.values()) if (stored(side).isNotEmpty()) hadPassword += side
@@ -279,7 +295,7 @@ class ServerEditorController(
     fun removeLogin(side: TestedAddress) {
         setUsername(side, "")
         removePassword(side)
-        if (stored(side).isNotEmpty()) stale += side
+        if (stored(side).isNotEmpty() || unreadable) stale += side
         persist()
     }
 
@@ -294,7 +310,7 @@ class ServerEditorController(
     }
 
     fun passwordView(side: TestedAddress): PasswordView = when {
-        needsRetype(side) -> PasswordView.RETYPE
+        needsRetype(side) || lacksPassword(side) -> PasswordView.RETYPE
         endpoint(side).password == Password.Clear -> PasswordView.REMOVED
         side !in changing && endpoint(side).password == Password.Keep && stored(side).isNotEmpty() -> PasswordView.SAVED
         else -> PasswordView.FIELD
@@ -302,6 +318,46 @@ class ServerEditorController(
 
     /** Whether there is a stored password to go back to. */
     fun hasStoredPassword(side: TestedAddress): Boolean = stored(side).isNotEmpty()
+
+    /** Whether "keep the saved password" leads back to something. */
+    fun offersKeep(side: TestedAddress): Boolean =
+        hasStoredPassword(side) || unreadable && endpoint(side).password != Password.Keep
+
+    /** Whether there is a password, saved or waited for, to remove. */
+    fun offersRemove(side: TestedAddress): Boolean = when (passwordView(side)) {
+        PasswordView.SAVED -> true
+        PasswordView.RETYPE -> hasStoredPassword(side) || side in required || unreadable
+        PasswordView.FIELD -> hasStoredPassword(side)
+        PasswordView.REMOVED -> false
+    }
+
+    private val unreadable: Boolean get() = original?.hasUnreadableLogin() == true
+
+    /** A user name is stored, or typed over an unreadable login, and there is no password to go with it. */
+    private fun lacksPassword(side: TestedAddress): Boolean {
+        if (original == null || endpoint(side).password != Password.Keep || stored(side).isNotEmpty()) return false
+        return endpoint(baseline, side).username.isNotEmpty() || unreadable && endpoint(side).username.isNotBlank()
+    }
+
+    private val shownSides: List<TestedAddress>
+        get() = if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
+
+    /**
+     * The sides whose password must be typed or removed before [edited] is stored over [base], whose login is or was
+     * unreadable: an old password must never go to a new address once it can be read, and a new one typed for one
+     * address must not leave the other without.
+     */
+    private fun untypedSides(base: ServerInfo, edited: ServerInfo): List<TestedAddress> {
+        val sealed = base.hasUnreadableLogin()
+        val typed = sealed && shownSides.any { endpoint(it).password != Password.Keep }
+        if (!typed && !movesLogin(base, edited)) return emptyList()
+        val before = ServerDraft.from(base)
+        return shownSides.filter {
+            val has = endpoint(before, it).username.isNotEmpty() || endpoint(it).username.isNotBlank()
+            val kept = if (it == TestedAddress.REMOTE) base.remoteServerPassword else base.localServerPassword
+            endpoint(it).password == Password.Keep && has && (sealed || !kept.isNullOrEmpty())
+        }
+    }
 
     private fun needsRetype(side: TestedAddress) = side in required && endpoint(side).password == Password.Keep
 
@@ -424,11 +480,23 @@ class ServerEditorController(
         }
         val base = current ?: original
         // without the stored server there is no password to keep
-        if (base == null) for (side in hadPassword) if (endpoint(side).password == Password.Keep) required += side
-        val sides = if (draft.localDiffers) TestedAddress.values().toList() else listOf(TestedAddress.REMOTE)
-        if (sides.any { needsRetype(it) }) return tell(EditorNotice.ENTER_PASSWORD)
+        if (base == null) for (side in shownSides) {
+            val had = side in hadPassword || wasUnreadable && endpoint(side).username.isNotBlank()
+            if (had && endpoint(side).password == Password.Keep) required += side
+        }
+        if (shownSides.any { needsRetype(it) }) return tell(EditorNotice.ENTER_PASSWORD)
 
         val edited = draft.applyTo(if (base != null) ServerUtil.copyOf(base) else ServerInfo())
+        if (base != null && wasUnreadable) {
+            val untyped = untypedSides(base, edited)
+            if (untyped.isNotEmpty()) {
+                // one which can be read by now is only sent on by choice
+                if (!base.hasUnreadableLogin()) required += untyped
+                return tell(EditorNotice.ENTER_PASSWORD)
+            }
+            val typed = shownSides.any { endpoint(it).password != Password.Keep }
+            if (typed || movesLogin(base, edited)) edited.dropSealedLogin()
+        }
         val result = if (current != null) env.update(current.serverUniqueId, current.serverName, edited)
         else env.add(edited)
         when (result) {
@@ -465,6 +533,7 @@ class ServerEditorController(
             endpoint(it).password == Password.Keep && (before == null || login(before, it) != login(server, it))
         }
         original = server
+        wasUnreadable = wasUnreadable || server.hasUnreadableLogin()
         val fresh = ServerDraft.from(server)
         draft = draft.rebased(baseline, fresh, logins)
         baseline = fresh
@@ -572,6 +641,7 @@ class ServerEditorController(
             .put("base", write(baseline, null))
             .put("step", step.name)
             .put("networkName", networkName)
+            .put("unreadable", wasUnreadable)
         for (side in TestedAddress.values()) {
             val typed = endpoint(side).password
             json.put(
@@ -651,6 +721,7 @@ class ServerEditorController(
         val json = state[KEY]?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return false
         val stored = id?.let { env.find(it, name) }
         original = stored
+        wasUnreadable = json.optBoolean("unreadable") || stored?.hasUnreadableLogin() == true
         val fresh = stored?.let { ServerDraft.from(it) }
         val base = read(json.getJSONObject("base"), null, fresh ?: ServerDraft.create())
         baseline = base
@@ -679,6 +750,11 @@ class ServerEditorController(
                     required += side
                     stale += side
                 }
+            }
+            // read since: the form which moved must not take it along unseen
+            val now = original
+            if (now != null && wasUnreadable && !now.hasUnreadableLogin()) {
+                required += untypedSides(now, draft.applyTo(ServerUtil.copyOf(now)))
             }
         }
         step = EditorStep.valueOf(json.getString("step"))

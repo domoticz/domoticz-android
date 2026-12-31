@@ -498,7 +498,7 @@
     <string name="connection_last_answer">Domoticz last answered %1$s</string>
     <string name="connection_list_stale">This list is not up to date</string>
     <string name="connection_age_unknown">Time of the last update unknown</string>
-    <string name="app_lock_unreadable">Not all saved servers can be read and this phone has no screen lock. Tap Unlock to open the app.</string>
+    <string name="app_lock_unreadable">Not all saved passwords can be read and this phone has no screen lock. Tap Unlock to open the app.</string>
     <plurals name="app_lock_wait_seconds">
         <item quantity="one">Too many wrong codes. Try again in %1$d second.</item>
         <item quantity="other">Too many wrong codes. Try again in %1$d seconds.</item>
@@ -2082,6 +2082,8 @@
     <string name="sign_in_code_unreachable">Cannot reach the server.</string>
     <string name="sign_in_action">Sign in</string>
     <string name="sign_in_notification">Tap to sign in to %1$s.</string>
+    <string name="sign_in_password_unreadable">The saved password for %1$s can\'t be read on this phone. Enter it again.</string>
+    <string name="sign_in_enter_password">Enter password</string>
     <string name="server_editor_test_code">The server asks for a sign-in code.</string>
     <string name="server_editor_sign_in_code">Sign in with a code</string>
     <string name="routine_refused_sign_in">Sign in needed</string>

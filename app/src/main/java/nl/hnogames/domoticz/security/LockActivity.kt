@@ -116,7 +116,8 @@ class LockActivity : AppCompatAssistActivity() {
     )
 
     private fun serverPasswords(): LockPasswords {
-        val servers by lazy { StaticHelper.getServerUtil(this) }
+        // a login which could not be read is tried again, so a passing failure does not stay
+        val servers by lazy { StaticHelper.getServerUtil(this).apply { openActiveLogin() } }
         return LockPasswords.read(
             damaged = { servers.isServerListDamaged },
             hasUnreadable = { servers.hasUnreadableServers() },

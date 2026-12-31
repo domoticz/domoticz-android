@@ -156,6 +156,167 @@ class ServerEditorControllerTest {
     private fun restored(id: String? = "id-1") =
         ServerEditorController(state, env).apply { start(id, id?.let { "Home" }) }
 
+    /** As stored, with a password which cannot be read. */
+    private fun sealedServer(different: Boolean = false) = server().apply {
+        remoteServerPassword = ""
+        if (different) {
+            setIsLocalServerAddressDifferent(true)
+            localServerUrl = "192.168.1.2"
+            localServerPort = "8080"
+            localServerUsername = "me"
+        } else setLocalSameAddressAsRemote()
+        loginId = "L1"
+        setSealedLogin("v1:1:00:00")
+    }
+
+    private fun refused(editor: ServerEditorController) {
+        editor.save()
+        assertEquals(EditorNotice.ENTER_PASSWORD, editor.notice)
+        assertTrue(env.updated.isEmpty())
+        assertNull(editor.finished)
+    }
+
+    private fun keptText(saved: ServerInfo) {
+        assertEquals("v1:1:00:00", saved.sealedLogin)
+        assertEquals("L1", saved.loginId)
+    }
+
+    @Test fun anUnreadablePasswordIsAskedFor() {
+        env.stored = sealedServer()
+        val editor = editing()
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        assertFalse(editor.offersKeep(remote))
+        assertTrue(editor.offersRemove(remote))
+        assertFalse(editor.isDirty)
+    }
+
+    @Test fun aUserNameWithoutAPasswordAsksForItAndStillSaves() {
+        env.stored = server().apply { remoteServerPassword = "" }
+        val editor = editing()
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        assertFalse(editor.offersRemove(remote))
+        editor.setName("House")
+        editor.save()
+        assertEquals(true, editor.finished)
+    }
+
+    @Test fun aRenameKeepsAnUnreadableLoginWhole() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setName("House")
+        editor.addNetworkNamed("Home wifi")
+        editor.save()
+        keptText(env.updated.single())
+    }
+
+    @Test fun anUnreadablePasswordDoesNotGoWithAChangedConnection() {
+        val changes = listOf<(ServerEditorController) -> Unit>(
+            { it.setAddress(remote, "other.example.org") },
+            { it.setPort(remote, "8443") },
+            { it.setSecure(remote, false) },
+            { it.setDirectory(remote, "dz") },
+            { it.setUsername(remote, "you") },
+            { it.setLocalDiffers(true) },
+        )
+        for (change in changes) {
+            state.map.clear()
+            env.stored = sealedServer()
+            val editor = editing()
+            change(editor)
+            refused(editor)
+        }
+    }
+
+    @Test fun aTypedPasswordReplacesTheUnreadableOneAtANewAddress() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setAddress(remote, "other.example.org")
+        editor.setPassword(remote, "new")
+        editor.save()
+        val saved = env.updated.single()
+        assertEquals("new", saved.remoteServerPassword)
+        assertNull(saved.sealedLogin)
+    }
+
+    @Test fun oneTypedPasswordOfTwoIsNotEnough() {
+        env.stored = sealedServer(different = true)
+        val editor = editing()
+        editor.setPassword(remote, "new")
+        refused(editor)
+
+        editor.setPassword(TestedAddress.LOCAL, "home")
+        editor.save()
+        val saved = env.updated.single()
+        assertEquals("new", saved.remoteServerPassword)
+        assertEquals("home", saved.localServerPassword)
+        assertNull(saved.sealedLogin)
+    }
+
+    @Test fun removingTheUnreadablePasswordDropsItsText() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.removePassword(remote)
+        assertTrue(editor.offersKeep(remote))
+        editor.save()
+        assertNull(env.updated.single().sealedLogin)
+    }
+
+    @Test fun theUnreadablePasswordCanBeKeptAfterAll() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.removePassword(remote)
+        editor.keepPassword(remote)
+        editor.setName("House")
+        editor.save()
+        keptText(env.updated.single())
+    }
+
+    @Test fun aLoginReadInTheMeantimeDoesNotFollowToANewAddress() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setAddress(remote, "other.example.org")
+        env.stored = server().apply { setLocalSameAddressAsRemote() }
+        refused(editor)
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        refused(editor)
+    }
+
+    @Test fun aLoginReadAfterAProcessDeathDoesNotFollowToANewAddress() {
+        env.stored = sealedServer()
+        editing().setAddress(remote, "other.example.org")
+        env.stored = server().apply { setLocalSameAddressAsRemote() }
+        val editor = restored()
+        assertEquals(PasswordView.RETYPE, editor.passwordView(remote))
+        refused(editor)
+    }
+
+    @Test fun aServerAddedAgainKeepsTheTextOnlyWhereItWas() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setName("House")
+        env.stored = null
+        editor.save()
+        editor.addAsNew()
+        keptText(env.added.single())
+    }
+
+    @Test fun aServerAddedAgainElsewhereNeedsThePassword() {
+        env.stored = sealedServer()
+        val editor = editing()
+        editor.setAddress(remote, "other.example.org")
+        env.stored = null
+        editor.save()
+        editor.addAsNew()
+        assertTrue(env.added.isEmpty())
+        assertEquals(EditorNotice.ENTER_PASSWORD, editor.notice)
+    }
+
+    private fun ServerEditorController.addNetworkNamed(ssid: String) {
+        askNetwork()
+        setNetworkName(ssid)
+        addNetwork()
+    }
+
     @Test fun aNewServerIsAdded() {
         val editor = adding()
         editor.setName("Cabin")
