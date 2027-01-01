@@ -7,8 +7,12 @@ import android.preference.PreferenceManager;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class SessionUtil {
     private static final String SET_COOKIE_KEY = "Set-Cookie";
@@ -18,6 +22,10 @@ public class SessionUtil {
     /** How long "waits for a code" is believed: after that one login without a code is tried again. */
     static final long NEEDED_LASTS_MILLIS = 6 * 60 * 60 * 1000L;
     private static final Object COOKIE_LOCK = new Object();
+    /** How often the cookie of a key was stored, cleared or removed. Guarded by COOKIE_LOCK, as is PENDING. */
+    private static final Map<String, Long> GENERATIONS = new HashMap<>();
+    /** The cookie of the newest put of a key, while it is still being sealed. */
+    private static final Map<String, String> PENDING = new HashMap<>();
 
     /** Runs [work] while no session cookie is stored or cleared. See {@link ServerUtil#locked} for the order. */
     public static <T> T locked(ServerUtil.Locked<T> work) {
@@ -78,6 +86,7 @@ public class SessionUtil {
             SharedPreferences.Editor editor = prefs.edit();
             for (String key : sessionKeys(scope))
                 editor.remove(key);
+            supersede(sessionKeys(scope));
             editor.apply();
         }
     }
@@ -151,12 +160,58 @@ public class SessionUtil {
 
     /** Stores [cookie] sealed, or in clear text while the phone cannot seal it. */
     public final void putSessionCookie(String cookie) {
-        // sealed before the lock: the keys can be slow, and a removal must not wait for them
+        put(cookie, null);
+    }
+
+    /** Nothing is written when the session was stored, cleared or removed again while [cookie] was sealed. */
+    private void put(String cookie, String expires) {
+        long ticket;
+        synchronized (COOKIE_LOCK) {
+            ticket = supersede(PREF_SESSION_COOKIE);
+            PENDING.put(PREF_SESSION_COOKIE, cookie);
+        }
+        // sealed outside the lock: the keys can be slow, and a removal must not wait for them
         String stored = sealed(PREF_SESSION_COOKIE, cookie);
         synchronized (COOKIE_LOCK) {
+            if (ticket != generation(PREF_SESSION_COOKIE))
+                return;
+            PENDING.remove(PREF_SESSION_COOKIE);
             editor.putString(PREF_SESSION_COOKIE, stored);
+            if (expires != null)
+                editor.putString(COOKIE_EXPIRE_KEY, expires);
             editor.commit();
         }
+    }
+
+    private static long generation(String key) {
+        Long generation = GENERATIONS.get(key);
+        return generation == null ? 0 : generation;
+    }
+
+    /** What is still being sealed for [key] is not written any more. */
+    private static long supersede(String key) {
+        long next = generation(key) + 1;
+        GENERATIONS.put(key, next);
+        PENDING.remove(key);
+        return next;
+    }
+
+    /** For whoever removes or replaces session [keys] in the preferences himself, under {@link #locked}. */
+    public static void supersede(Collection<String> keys) {
+        synchronized (COOKIE_LOCK) {
+            for (String key : keys)
+                if (isCookieKey(key))
+                    supersede(key);
+        }
+    }
+
+    /** [stored] and the keys of the cookies which are not stored yet but may be on their way. */
+    static Set<String> withPendingKeys(Collection<String> stored) {
+        Set<String> keys = new HashSet<>(stored);
+        synchronized (COOKIE_LOCK) {
+            keys.addAll(PENDING.keySet());
+        }
+        return keys;
     }
 
     /**
@@ -205,15 +260,36 @@ public class SessionUtil {
 
     /** Takes over the session of [serverName]'s own scope when this one has none. */
     public final void adoptSession(String serverName) {
-        String cookie = readCookie(DEFAULT_PREF_SESSION_COOKIE + "_" + serverScope(serverName));
-        if (getSessionCookie().isEmpty() && !cookie.isEmpty()) putSessionCookie(cookie);
+        String sourceKey = DEFAULT_PREF_SESSION_COOKIE + "_" + serverScope(serverName);
+        long ticket;
+        String own;
+        String source;
+        synchronized (COOKIE_LOCK) {
+            ticket = generation(PREF_SESSION_COOKIE);
+            own = prefs.getString(PREF_SESSION_COOKIE, "");
+            source = prefs.getString(sourceKey, "");
+        }
+        if (!open(PREF_SESSION_COOKIE, own).isEmpty())
+            return;
+        String cookie = open(sourceKey, source);
+        if (cookie.isEmpty())
+            return;
+        String stored = sealed(PREF_SESSION_COOKIE, cookie);
+        synchronized (COOKIE_LOCK) {
+            // an old cookie: it takes no ticket of its own, so a put which is under way still wins
+            if (ticket == generation(PREF_SESSION_COOKIE) && own.equals(prefs.getString(PREF_SESSION_COOKIE, ""))
+                    && source.equals(prefs.getString(sourceKey, ""))) {
+                editor.putString(PREF_SESSION_COOKIE, stored);
+                editor.commit();
+            }
+        }
     }
 
     /** Removes every stored session whose scope starts with [scopePrefix]. */
     public static void removeSessions(SharedPreferences prefs, String scopePrefix) {
         String cookie = DEFAULT_PREF_SESSION_COOKIE + "_";
         String expire = DEFAULT_COOKIE_EXPIRE_KEY + "_";
-        for (String key : new ArrayList<>(prefs.getAll().keySet())) {
+        for (String key : withPendingKeys(prefs.getAll().keySet())) {
             for (String start : new String[]{cookie, expire}) {
                 if (key.startsWith(start + scopePrefix))
                     removeSession(prefs, key.substring(start.length()));
@@ -223,15 +299,26 @@ public class SessionUtil {
 
     public final void clearSessionCookie() {
         synchronized (COOKIE_LOCK) {
-            editor.putString(PREF_SESSION_COOKIE, "");
-            editor.commit();
+            supersede(PREF_SESSION_COOKIE);
+            writeEmpty();
         }
+    }
+
+    private void writeEmpty() {
+        editor.putString(PREF_SESSION_COOKIE, "");
+        editor.commit();
     }
 
     /** Clears the session which a refused request sent, unless another one was stored since. */
     public final void clearIfStill(String sent) {
         synchronized (COOKIE_LOCK) {
-            if (!sent.isEmpty() && sent.equals(getSessionCookie())) clearSessionCookie();
+            if (sent.isEmpty() || !sent.equals(getSessionCookie()))
+                return;
+            // a newer cookie which is still being sealed was not refused
+            String coming = PENDING.get(PREF_SESSION_COOKIE);
+            if (coming == null || coming.equals(sent))
+                supersede(PREF_SESSION_COOKIE);
+            writeEmpty();
         }
     }
 
@@ -246,21 +333,18 @@ public class SessionUtil {
         if (headers.containsKey(SET_COOKIE_KEY) &&
                 (headers.get(SET_COOKIE_KEY).startsWith(OLD_SESSION_COOKIE) || headers.get(SET_COOKIE_KEY).startsWith(NEW_SESSION_COOKIE))) {
             String cookie = headers.get(SET_COOKIE_KEY);
-            String expires = "";
+            String expires = null;
 
             if (cookie.length() > 0) {
                 String[] splitCookie = cookie.split(";");
                 cookie = splitCookie[0];
-                putSessionCookie(cookie);
-
                 for (String s : splitCookie) {
                     if (s.indexOf("Expires") > 0) {
                         String[] splitExpires = s.split("=");
                         expires = splitExpires[1];
-                        editor.putString(COOKIE_EXPIRE_KEY, expires);
-                        editor.commit();
                     }
                 }
+                put(cookie, expires);
                 return true;
             }
         }
@@ -276,7 +360,10 @@ public class SessionUtil {
 
     /** A sealed cookie which cannot be read counts as none; it is left as it is, and the app signs in again. */
     private String readCookie(String key) {
-        String stored = prefs.getString(key, "");
+        return open(key, prefs.getString(key, ""));
+    }
+
+    private static String open(String key, String stored) {
         if (!isSealed(stored))
             return stored;
         LoginVault.Opened opened = LoginVaults.get().open("cookie:" + key, stored);

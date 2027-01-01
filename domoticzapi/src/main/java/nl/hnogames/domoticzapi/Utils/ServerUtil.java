@@ -1022,7 +1022,7 @@ public class ServerUtil {
         StoredServers before = readStored(oldList, oldActive, true);
         StoredServers after = readStored(newList, newActive, true);
         if (before == null || after == null) {
-            for (String key : stored)
+            for (String key : SessionUtil.withPendingKeys(stored))
                 if (SessionUtil.isSessionKey(key))
                     stale.add(key);
             return stale;

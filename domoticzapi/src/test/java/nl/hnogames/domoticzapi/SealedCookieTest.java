@@ -9,6 +9,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -163,6 +164,111 @@ public class SealedCookieTest {
         keys.onEncrypt = () -> prefs.map.put("SID", "SID=newer");
         migrate();
         assertEquals("SID=newer", stored("SID"));
+    }
+
+    /** Does [meanwhile] once, while the next cookie is sealed. */
+    private void whileSealing(Runnable meanwhile) {
+        keys.onEncrypt = () -> {
+            keys.onEncrypt = null;
+            meanwhile.run();
+        };
+    }
+
+    private static Map<String, String> setCookie(String cookie) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Set-Cookie", cookie + "; Expires=tomorrow");
+        return headers;
+    }
+
+    @Test
+    public void aSignOutWhileACookieIsSealedWins() {
+        SessionUtil session = new SessionUtil(prefs, null);
+        whileSealing(() -> new SessionUtil(prefs, null).clearSessionCookie());
+        session.putSessionCookie(COOKIE);
+        assertEquals("", stored("SID"));
+    }
+
+    @Test
+    public void aCookieOfASessionRemovedWhileItIsSealedStaysAway() {
+        whileSealing(() -> SessionUtil.removeSession(prefs, "one"));
+        new SessionUtil(prefs, "one").checkSessionCookie(setCookie(COOKIE));
+        assertFalse(prefs.map.containsKey("SID_one"));
+        assertFalse(prefs.map.containsKey("CookieExpire_one"));
+
+        // also when nothing was stored for it yet
+        restart();
+        whileSealing(() -> SessionUtil.removeSessions(prefs, "one"));
+        new SessionUtil(prefs, "one").putSessionCookie(COOKIE);
+        assertFalse(prefs.map.containsKey("SID_one"));
+
+        restart();
+        whileSealing(() -> SessionUtil.supersede(Collections.singletonList("SID_one")));
+        new SessionUtil(prefs, "one").putSessionCookie(COOKIE);
+        assertFalse(prefs.map.containsKey("SID_one"));
+    }
+
+    @Test
+    public void theNewerOfTwoPutsWins() {
+        whileSealing(() -> new SessionUtil(prefs, null).putSessionCookie("SID=newer"));
+        new SessionUtil(prefs, null).putSessionCookie(COOKIE);
+        assertSealed("SID", "SID=newer");
+    }
+
+    @Test
+    public void anotherSessionDoesNotDropAPut() {
+        whileSealing(() -> {
+            new SessionUtil(prefs, "two").putSessionCookie("SID=other");
+            SessionUtil.removeSession(prefs, "three");
+        });
+        new SessionUtil(prefs, "one").putSessionCookie(COOKIE);
+        assertSealed("SID_one", COOKIE);
+    }
+
+    @Test
+    public void aRefusedCookieClearedWhileANewerOneIsSealedDoesNotDropIt() {
+        prefs.map.put("SID", "SID=older");
+        whileSealing(() -> new SessionUtil(prefs, null).clearIfStill("SID=older"));
+        new SessionUtil(prefs, null).putSessionCookie(COOKIE);
+        assertSealed("SID", COOKIE);
+    }
+
+    @Test
+    public void aRefusedCookieWhichIsBeingStoredAgainStaysCleared() {
+        prefs.map.put("SID", COOKIE);
+        whileSealing(() -> new SessionUtil(prefs, null).clearIfStill(COOKIE));
+        new SessionUtil(prefs, null).putSessionCookie(COOKIE);
+        assertEquals("", stored("SID"));
+    }
+
+    private String adoptWhile(Runnable meanwhile) {
+        seal("SID_" + SessionUtil.serverScope("Home"));
+        whileSealing(meanwhile);
+        new SessionUtil(prefs, null).adoptSession("Home");
+        return new SessionUtil(prefs, null).getSessionCookie();
+    }
+
+    @Test
+    public void aCookieStoredWhileOneIsAdoptedIsKept() {
+        assertEquals("SID=newer", adoptWhile(() -> new SessionUtil(prefs, null).putSessionCookie("SID=newer")));
+    }
+
+    @Test
+    public void aSignOutWhileACookieIsAdoptedWins() {
+        assertEquals("", adoptWhile(() -> new SessionUtil(prefs, null).clearSessionCookie()));
+    }
+
+    @Test
+    public void aSessionRemovedWhileItIsAdoptedIsNotBroughtBack() {
+        String scope = SessionUtil.serverScope("Home");
+        assertEquals("", adoptWhile(() -> SessionUtil.removeSession(prefs, scope)));
+    }
+
+    @Test
+    public void sealedCookiesAreOpenedAtStart() {
+        seal("SID");
+        migrate();
+        keys.failing = true;
+        assertEquals(COOKIE, new SessionUtil(prefs, null).getSessionCookie());
     }
 
     @Test

@@ -190,6 +190,7 @@ object RoutineImport {
                     removed.addAll(ServerLogins.OLD_PASSWORD_KEYS)
                 }
                 removed.forEach { editor.remove(it) }
+                SessionUtil.supersede(removed)
                 plan.values.forEach { (key, value) -> editor.put(key, value) }
                 val stored = editor.commit()
                 if (!stored) putBack(prefs, device, removed + plan.values.keys)
