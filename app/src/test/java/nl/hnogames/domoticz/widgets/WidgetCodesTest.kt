@@ -88,10 +88,23 @@ class WidgetCodesTest {
         assertEquals("9999", WidgetCodes.toStore("9999", stored, true))
     }
 
-    @Test fun aSaveAddsNoCodeOfItsOwn() {
-        assertNull(WidgetCodes.toStore(null, stored, true))
-        assertNull(WidgetCodes.toStore(null, "1234", true))
+    @Test fun aSaveKeepsAReadableCodeOfTheSameTargetOnly() {
+        assertEquals(stored, WidgetCodes.toStore(null, stored, true))
+        assertEquals("1234", WidgetCodes.toStore(null, "1234", true))
+        assertNull(WidgetCodes.toStore(null, stored, false))
         assertNull(WidgetCodes.toStore(null, null, true))
+    }
+
+    /** The setup screen picks no code when it cannot read it, and the keys work again before the save. */
+    @Test fun aCodeWhichCanBeReadAgainAtTheSaveIsKept() {
+        val key = keys.key
+        unreadable()
+        val picked = WidgetCodes.open(stored)
+        assertNull(picked)
+        keys.key = key
+        LoginVaults.use(LoginVault(keys))
+        assertEquals("1234", WidgetCodes.open(stored))
+        assertEquals(stored, WidgetCodes.toStore(picked, stored, true))
     }
 
     @Test fun aSealedCodeComesBack() {

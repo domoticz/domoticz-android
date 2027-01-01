@@ -45,10 +45,11 @@ object WidgetCodes {
     }
 
     /**
-     * The value a save writes: the [picked] code, else the [previous] one when it could not be read and the widget
-     * keeps the same protected entity ([sameTarget]).
+     * The value a save writes: the [picked] code, else the [previous] one when the widget keeps the same protected
+     * entity ([sameTarget]). No code is picked while the stored one cannot be read, and it may be readable again by
+     * the save.
      */
     @JvmStatic
     fun toStore(picked: String?, previous: String?, sameTarget: Boolean): String? =
-        picked ?: previous?.takeIf { sameTarget && open(it) == null }
+        picked ?: previous?.takeIf { sameTarget }
 }
